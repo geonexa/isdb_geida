@@ -141,6 +141,29 @@ def buffer_point(lon, lat, km):
     return MultiPolygon(circle, srid=4326)
 
 
+def buffer_points(points, km):
+    """A circle of km around each [lon, lat], merged into one area (overlapping circles join)."""
+    if not points:
+        raise GeometryError("No sites given.")
+    shapes = [buffer_point(lon, lat, km) for lon, lat in points]
+    merged = shapes[0]
+    for s in shapes[1:]:
+        merged = merged.union(s)
+    if merged.geom_type == "Polygon":
+        merged = MultiPolygon(merged, srid=4326)
+    return merged
+
+
+def area_sites(area):
+    """The project's location points [[lon, lat], ...] (from imported coordinates or a point + buffer area)."""
+    b = (area.buffer or {}) if area is not None else {}
+    if b.get("points"):
+        return [list(p) for p in b["points"]]
+    if b.get("lon") is not None and b.get("lat") is not None and area.method == "buffer":
+        return [[b["lon"], b["lat"]]]
+    return []
+
+
 # Uploads ---------------------------------------------------------------------
 
 def read_upload(uploaded):

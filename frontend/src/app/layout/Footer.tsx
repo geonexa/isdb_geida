@@ -11,7 +11,7 @@ export function Footer() {
       <div className="footer-top">
         <div className="footer-brand">
           <Link to="/" className="footer-logo" aria-label="GEIDA home"><img src="/img/geida-logo.png" alt="GEIDA" /></Link>
-          <p>The Islamic Development Bank's geoinformatics data platform, developed with Terra, Expo City Dubai.</p>
+          <p>The Islamic Development Bank's geoinformatics data platform.</p>
         </div>
         <nav className="footer-cols" aria-label="Footer">
           <div>

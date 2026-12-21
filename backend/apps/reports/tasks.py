@@ -20,7 +20,7 @@ def generate_now(version):
         shutil.rmtree(folder)
     folder.mkdir(parents=True)
     ctx = snapshot.build(report, version.created_by)
-    version.html_path.write_text(render.render_html(ctx, mode="web", pdf_url=PDF_URL), encoding="utf-8")
+    version.html_path.write_text(render.render_web(report, ctx, pdf_url=PDF_URL), encoding="utf-8")
     pages = render.write_pdf(ctx, version.pdf_path)
     size = sum(f.stat().st_size for f in folder.iterdir() if f.is_file())
     ReportVersion.objects.filter(pk=version.pk).update(

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ report.title }} · {{ project.code }}</title>
+<meta name="description" content="{{ project.code }} {{ project.title }}: project dashboard">
+<meta name="generator" content="GEIDA (IsDB Geoinformatics Data Platform)">
+<style>{{ fonts_css|safe }}</style>
+<style>{{ map_css|safe }}</style>
+<style>{{ css|safe }}</style>
+</head>
+<body>
+<header class="db-head">
+  <div class="db-brand">
+    {% if isdb_logo %}<img src="{{ isdb_logo }}" alt="Islamic Development Bank">{% endif %}
+    {% if geida_logo %}<img src="{{ geida_logo }}" alt="GEIDA">{% endif %}
+  </div>
+  <div class="db-title">
+    <p class="db-kicker">{{ project.code }} · {{ project.country }}</p>
+    <h1>{{ project.title }}</h1>
+    <p class="db-sub">{{ report.title }}{% if report.subtitle %}: {{ report.subtitle }}{% endif %} · {{ report.date }}</p>
+  </div>
+  <div class="db-actions">
+    {% if status %}<span class="db-status">{{ status }}</span>{% endif %}
+    {% if pdf_url %}<a class="db-btn" href="{{ pdf_url }}" target="_blank" rel="noopener">Full report (PDF)</a>{% endif %}
+  </div>
+</header>
+
+<div class="db-body">
+  <aside class="db-layers" aria-label="Map layers">
+    <div class="db-pane-head">
+      <h2>Map layers</h2>
+      <button type="button" class="db-icon db-layers-toggle" aria-expanded="true" aria-controls="db-layer-list" title="Show or hide the layer list">&#x2630;</button>
+    </div>
+    <div id="db-layer-list" class="db-layer-list">
+      <label class="db-field">Basemap <select id="db-basemap"></select></label>
+      <div id="db-layer-tree"></div>
+    </div>
+  </aside>
+
+  <main class="db-map-wrap">
+    <div id="db-map" class="db-map" role="region" aria-label="Project map"></div>
+    {% if globe %}<div class="db-globe" aria-hidden="true">{{ globe|safe }}</div>{% endif %}
+    <div id="db-legend" class="db-legend" hidden></div>
+  </main>
+
+  <section class="db-panel" aria-label="Figures and analyses">
+    <nav class="db-tabs" role="tablist">
+      <button type="button" role="tab" data-tab="overview" aria-selected="true">Overview</button>
+      <button type="button" role="tab" data-tab="analyses" aria-selected="false">Analyses</button>
+      <button type="button" role="tab" data-tab="results" aria-selected="false">Results</button>
+    </nav>
+    <div class="db-tab" data-pane="overview" id="db-overview"></div>
+    <div class="db-tab" data-pane="analyses" id="db-analyses" hidden></div>
+    <div class="db-tab" data-pane="results" id="db-results" hidden></div>
+  </section>
+</div>
+
+<noscript><p class="db-noscript">This dashboard needs JavaScript. The full report is available as PDF.</p></noscript>
+<script type="application/json" id="geida-dashboard">{{ data|safe }}</script>
+<script>{{ js|safe }}</script>
+</body>
+</html>

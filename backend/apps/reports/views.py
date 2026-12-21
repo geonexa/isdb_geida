@@ -206,7 +206,7 @@ def report_preview(request, report_id):
         return err
     from . import render, snapshot
     ctx = snapshot.build(r, request.user)
-    return HttpResponse(render.render_html(ctx, mode="web", status="Preview: not yet generated"))
+    return HttpResponse(render.render_web(r, ctx, status="Preview: not yet generated"))
 
 
 @require_POST

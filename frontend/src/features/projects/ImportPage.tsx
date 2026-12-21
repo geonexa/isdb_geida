@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, Download, FileSpreadsheet, FileUp } from "lucide-react";
+import { ChevronLeft, Download, FileSpreadsheet, FileUp, Info } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, Navigate } from "react-router-dom";
 
@@ -71,6 +71,32 @@ export default function ImportPage() {
       <h1>Import projects</h1>
       <p className="muted">Load several projects at once. Every row is checked first; nothing is saved until you confirm. Imported projects start as drafts.</p>
 
+      <details className="import-guide">
+        <summary><Info aria-hidden="true" />How to import projects</summary>
+        <div className="import-guide-body">
+          <ol>
+            <li><strong>Choose the source.</strong> <em>GEIDA template</em>: download it below and fill one project per row.
+              <em> Submission form export</em>: the Excel file Microsoft Forms gives for the Project Data Submission Form, as it is.</li>
+            <li><strong>Give each project a location</strong> (optional; it can also be set later in the project's Area step):
+              <ul>
+                <li><strong>Coordinates in the Excel file</strong>: <code>Latitude</code> and <code>Longitude</code> in decimal degrees,
+                  e.g. 2.5345 and 34.6543. For several sites, separate with <code>;</code> in the same order (2.53;2.61 and 34.65;34.70).
+                  The area becomes a circle around each site (<code>Area radius (km)</code>, 5 km if empty), and the sites are kept as
+                  the project's location points for analyses, the Toolbox and Analytics. In the submission form, coordinates written in
+                  the answers (e.g. 2.5345, 34.6543 or 2.53° N, 34.65° E) are found too.</li>
+                <li><strong>Or boundary files</strong>: a <code>.zip</code> with one file per project, named by project code:
+                  <code>UGA1072.geojson</code>, <code>AZE1028.kml</code>, <code>MLI1045.kmz</code>, <code>TCD1052.gpkg</code>, or a zipped
+                  shapefile <code>UGA1080.zip</code>. Text after an underscore is ignored (<code>UGA1072_scheme.kml</code>). Several
+                  shapes in one file are merged. Up to 50 MB per file. A boundary file wins over coordinates.</li>
+              </ul></li>
+            <li><strong>Check file.</strong> Every row is checked; nothing is saved yet. Each row shows <em>New</em>, <em>Update</em>
+              (same project code: the project is updated, not duplicated) or <em>Error</em>, and its area: the boundary file found, or
+              the circle from coordinates (untick it to skip). Boundary files that match no project code are listed.</li>
+            <li><strong>Import.</strong> Keep the rows you want and import. Projects start as drafts; open each one to review it and submit.</li>
+          </ol>
+        </div>
+      </details>
+
       <form className="import-form" onSubmit={onPreview}>
         <div className="mtabs" role="tablist">
           <button type="button" role="tab" aria-selected={kind === "template"} onClick={() => { setKind("template"); setPreview(null); }}><FileSpreadsheet aria-hidden="true" />GEIDA template</button>
@@ -89,7 +115,7 @@ export default function ImportPage() {
           </label>
           <label className="dropzone">
             <FileUp aria-hidden="true" />
-            <span>{zip ? zip.name : "Boundaries (.zip, optional): one file per project named by code, e.g. AZE1028.kml"}</span>
+            <span>{zip ? zip.name : "Boundaries (.zip, optional): one file per project named by code, e.g. AZE1028.kml. Not needed for rows with coordinates"}</span>
             <input type="file" accept=".zip" onChange={(e) => { setZip(e.target.files?.[0] ?? null); setPreview(null); }} />
           </label>
         </div>

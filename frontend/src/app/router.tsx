@@ -13,10 +13,9 @@ import Home from "@/features/site/Home";
 import ModulePage from "@/features/site/ModulePage";
 import NotFound from "@/features/site/NotFound";
 
-// /geoportal = the Data Catalog (OpenLayers: catalog, cloud-optimised layers via TiTiler, area tools,
-// saved areas, toolbox). /analytics = the GIS workspace (GeoLibre).
+// /analytics = the GIS workspace (GeoLibre). /geoportal (the Data Catalog page, features/geoportal) is hidden
+// and redirects to Projects; its layers are in each project's Analyses tab.
 const GisWorkspacePage = lazy(() => import("@/features/gis/GisWorkspacePage"));
-const GeoPortalPage = lazy(() => import("@/features/geoportal/GeoPortalPage"));
 const ProjectListPage = lazy(() => import("@/features/projects/ProjectListPage"));
 const ProjectDetailPage = lazy(() => import("@/features/projects/ProjectDetailPage"));
 const ProjectWizard = lazy(() => import("@/features/projects/ProjectWizard"));
@@ -50,7 +49,8 @@ export const router = createBrowserRouter([
       {
         element: <Layout footer={false} />,
         children: [
-          { path: "/geoportal", element: <Suspense fallback={null}><GeoPortalPage /></Suspense> },
+          // The Data Catalog is hidden: its layers are in each project's Analyses tab.
+          { path: "/geoportal", element: <Navigate to="/projects" replace /> },
           { path: "/analytics", element: <Suspense fallback={null}><GisWorkspacePage /></Suspense> },
           // Projects: list + map, onboarding wizard, project workspace (full height).
           { path: "/projects", element: signedIn(<ProjectListPage />) },
@@ -59,8 +59,8 @@ export const router = createBrowserRouter([
           { path: "/projects/:code/edit", element: signedIn(<ProjectWizard />) },
           { path: "/projects/:code", element: signedIn(<ProjectDetailPage />) },
           // Old addresses
-          { path: "/geo-portal", element: <Navigate to="/geoportal" replace /> },
-          { path: "/geo-portal/classic", element: <Navigate to="/geoportal" replace /> },
+          { path: "/geo-portal", element: <Navigate to="/projects" replace /> },
+          { path: "/geo-portal/classic", element: <Navigate to="/projects" replace /> },
         ],
       },
       {

@@ -126,6 +126,49 @@ class OnboardingTests(TestCase):
         self.assertEqual(p.themes, ["water", "agriculture"])
         self.assertTrue(hasattr(p, "area"))
 
+    def test_template_import_with_coordinates(self):
+        from openpyxl import Workbook
+
+        wb = Workbook()
+        ws = wb.active
+        ws.title = "Projects"
+        ws.append(["Project code", "Title", "Country (ISO3)", "Latitude", "Longitude", "Area radius (km)"])
+        ws.append(["UGA1072", "Moroto irrigation", "UGA", "2.5345", "34.6543", ""])
+        ws.append(["UGA1080", "Two schemes", "UGA", "2.53;2.80", "34.65;34.90", 2])
+        ws.append(["UGA1090", "Swapped", "UGA", "120.5", "2.53", ""])
+        ws.append(["UGA1091", "Unequal", "UGA", "2.5;2.6", "34.6", ""])
+        buf = io.BytesIO()
+        wb.save(buf)
+        d = self.client.post("/api/projects/import/preview/", {
+            "kind": "template", "file": SimpleUploadedFile("p.xlsx", buf.getvalue())}).json()
+        rows = {x["row"]: x for x in d["rows"]}
+        self.assertEqual([rows[n]["action"] for n in (2, 3, 4, 5)], ["new", "new", "error", "error"])
+        self.assertIn("swapped", rows[4]["errors"][0])
+        self.assertEqual(rows[2]["suggestion"]["label"], "5 km around 2.53450, 34.65430")
+        self.assertEqual(rows[3]["suggestion"]["points"], [[34.65, 2.53], [34.9, 2.8]])
+        r = self.post("/api/projects/import/commit/", {"token": d["token"], "rows": [
+            {"row": 2, "apply_suggestion": True}, {"row": 3, "apply_suggestion": True}]}).json()
+        self.assertEqual(r["created"], 2)
+        one, two = Project.objects.get(code="UGA1072").area, Project.objects.get(code="UGA1080").area
+        self.assertAlmostEqual(one.area_km2, 78.5, delta=1.5)              # π × 5²
+        self.assertAlmostEqual(two.area_km2, 2 * 12.57, delta=0.5)         # two separate 2 km circles
+        self.assertEqual(len(two.geom), 2)
+        layers = {l["id"]: l for l in self.client.get("/api/projects/UGA1080/layers/").json()["layers"]}
+        self.assertEqual((layers["location"]["geometry"], layers["location"]["features"]), ("point", 2))
+        fc = json.loads(self.client.get("/api/projects/UGA1080/layers/location/").content)
+        self.assertEqual(fc["features"][1]["geometry"]["coordinates"], [34.9, 2.8])
+
+    def test_site_parsing(self):
+        from .importer import find_point, parse_sites
+
+        sug, errs = parse_sites("2.53° N", "34.65 E")
+        self.assertEqual((sug["points"], errs), ([[34.65, 2.53]], []))
+        self.assertEqual(parse_sites("-1,25", "36.8")[0]["points"], [[36.8, -1.25]])   # decimal comma
+        self.assertEqual(parse_sites("", ""), (None, []))
+        self.assertIn("isn't a number", parse_sites("abc", "34")[1][0])
+        self.assertEqual(find_point("Site at 2.5345, 34.6543 near Moroto"), (2.5345, 34.6543))
+        self.assertIsNone(find_point("Budget 1200.5000, 3400.1234"))
+
 
 class MapLayoutTests(TestCase):
     """Map export layouts are kept per user in the database, so they follow the user to any computer."""

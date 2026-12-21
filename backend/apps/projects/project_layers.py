@@ -5,6 +5,7 @@ tools can work on them.
 
     GET /api/projects/<code>/layers/        {project, layers: [{id, group, title, source, kind, format, url, ...}]}
     GET /api/projects/<code>/layers/area/   the area of influence as GeoJSON
+    GET /api/projects/<code>/layers/location/   the project's location points (sites), when it has them
     GET /api/projects/<code>/layers/<id>/raster/   a raster layer's GeoTIFF for display, with its colours
 
 Rasters keep their values, so Analytics tools can work on them. How to colour them goes in the X-GEIDA-Style
@@ -22,6 +23,7 @@ from django.views.decorators.http import require_GET
 from apps.core.api import error
 
 from .access import can_view
+from .geometry import area_sites
 from .models import Project
 
 MAX_RUNS = 200
@@ -67,6 +69,11 @@ def vector_layer_features(p, layer_id):
             raise LookupError("The project has no area of influence.")
         return {"type": "FeatureCollection", "features": [
             {"type": "Feature", "properties": {"name": "Area of influence"}, "geometry": json.loads(area.geom.geojson)}]}
+    if layer_id == "location":
+        fc = location_geojson(p)
+        if not fc["features"]:
+            raise LookupError("The project has no location points.")
+        return fc
     from apps.analysis.models import ModuleRun
     from apps.toolbox.models import ToolRun
     kind, _, rest = layer_id.partition("-")
@@ -93,6 +100,11 @@ def project_layers_list(p):
         out.append({"id": "area", "group": "Project", "title": "Area of influence", "source": p.code,
                     "kind": "vector", "format": "geojson", "url": f"/api/projects/{p.code}/layers/area/",
                     "geometry": "polygon", "area_km2": area.area_km2})
+        sites = area_sites(area)
+        if sites:
+            out.append({"id": "location", "group": "Project", "title": "Project location" if len(sites) == 1 else "Project sites",
+                        "source": p.code, "kind": "vector", "format": "geojson",
+                        "url": f"/api/projects/{p.code}/layers/location/", "geometry": "point", "features": len(sites)})
 
     from apps.analysis.models import ModuleRun
     runs = (ModuleRun.objects.filter(project=p, status="done").select_related("module")
@@ -154,6 +166,25 @@ def project_area_geojson(request, code):
     fc = {"type": "FeatureCollection", "features": [{
         "type": "Feature", "geometry": json.loads(area.geom.geojson),
         "properties": {"project": p.code, "title": p.title, "area_km2": area.area_km2, "method": area.method}}]}
+    return HttpResponse(json.dumps(fc), content_type="application/geo+json")
+
+
+def location_geojson(p):
+    sites = area_sites(getattr(p, "area", None))
+    return {"type": "FeatureCollection", "features": [
+        {"type": "Feature", "geometry": {"type": "Point", "coordinates": pt},
+         "properties": {"project": p.code, "name": f"{p.code} site {i}" if len(sites) > 1 else p.code, "site": i}}
+        for i, pt in enumerate(sites, start=1)]}
+
+
+@require_GET
+def project_location_geojson(request, code):
+    p, err = _project(request, code)
+    if err:
+        return err
+    fc = location_geojson(p)
+    if not fc["features"]:
+        return error("The project has no location points.", status=404)
     return HttpResponse(json.dumps(fc), content_type="application/geo+json")
 
 

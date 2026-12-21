@@ -108,9 +108,20 @@ class ReportTests(TestCase):
         self.assertEqual(pdf["Content-Type"], "application/pdf")
         self.assertTrue(b"".join(pdf.streaming_content).startswith(b"%PDF"))
         html = self.client.get(v["html_url"]).content.decode()
-        for text in ("Screening", "Our summary.", "Mostly gentle slopes.", "Slope classes", "<svg", "Figure"):
-            self.assertIn(text, html)
         self.assertNotIn("__GEIDA_PDF_URL__", html)
+        self.assertIn(f'href="/api/reports/versions/{v["id"]}/pdf"', html)
+        # The web report is the dashboard: every layer, figure and table of the analyses, as data in the page.
+        data = json.loads(html.split('id="geida-dashboard">')[1].split("</script>")[0])
+        self.assertEqual((data["report"]["title"], data["report"]["summary"]), ("Screening", "Our summary."))
+        a = data["analyses"][0]
+        self.assertEqual((a["title"], a["summary"], a["category_id"]), ("Slope", "Mostly gentle slopes.", "terrain"))
+        self.assertEqual([m["value"] for m in a["metrics"]], ["4.2"])
+        self.assertEqual({l["kind"] for l in a["layers"]}, {"raster", "vector"})
+        raster = next(l for l in a["layers"] if l["kind"] == "raster")
+        self.assertTrue(raster["image"].startswith("data:image/png;base64,"))
+        self.assertEqual(a["tables"][0]["title"], "Slope classes")
+        self.assertEqual(a["tables"][0]["bar"]["unit"], "%")
+        self.assertIsNotNone(data["base"]["area"])
         from .models import ReportVersion
         snap = ReportVersion.objects.get(pk=v["id"]).snapshot
         self.assertNotIn("<svg", json.dumps(snap))                 # pictures stay in the files, not the database

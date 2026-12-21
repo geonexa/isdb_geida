@@ -12,6 +12,22 @@ How to add an entry: [Maintaining the documentation](development/documentation.m
 Changes merged but not yet deployed go here, then move under a dated heading at release.
 
 ### Added
+- **Web report as an interactive project dashboard** (`apps/reports/dashboard.py`, `dashboard.html`, `dashboard.js`,
+  `dashboard.css`): a large map with every map layer of the report's analyses (layer list by category and analysis,
+  opacity, legend, feature details, basemap, globe), an Overview tab (area, key figures, summary, project facts), an
+  Analyses tab (per analysis: show on map, figures, interactive charts, bar charts, sortable and filterable tables
+  with CSV download) and a Results tab (indicators, baseline, target, evidence). The PDF is unchanged and keeps the
+  full text. Raster overlays are resampled to Web Mercator so they line up exactly; the page is self-contained, so
+  versions and share links work on their own. Preview uses the dashboard too.
+- **Project location from coordinates in Excel imports.** The GEIDA template has `Latitude`, `Longitude` and
+  `Area radius (km)` columns (several sites separated by `;`); the submission form export reads latitude and
+  longitude columns and coordinates written in its answers (including plain "2.5345, 34.6543"). The area of
+  influence becomes a circle around each site (5 km by default), ticked by default in the preview; a boundary
+  file still wins. The preview flags unequal or out-of-range coordinates as errors and warns about sites outside
+  the project's country (often swapped latitude and longitude). The sites are kept as the project's location
+  points: a **Project location** layer in Analytics and for analyses (`/api/projects/<code>/layers/location/`)
+  and a Toolbox input, e.g. to buffer them.
+- **How to import projects** guide on the Import page: sources, coordinates or boundary zip, checking and importing.
 - **WaPOR time series** analysis (Water resources, `backend/analyses/water/wapor_series/`): any FAO WaPOR v3 level 1
   layer (precipitation, reference and actual evapotranspiration, transpiration, evaporation, interception, net
   primary production, total biomass production, gross and net biomass water productivity, relative soil moisture)
@@ -161,6 +177,8 @@ Changes merged but not yet deployed go here, then move under a dated heading at 
   `area_baseline` modules that used it; Population, Access to services, Slope and Land cover replace them.
 
 ### Changed
+- **Data Catalog page hidden**: removed from the navbar and home page; `/geoportal` opens Projects. Its layers are in each project's Analyses tab (code kept; `HIDDEN` in `apps/core/modules.py`).
+- **No limits on runs**: the caps of 5 analysis runs and 4 Toolbox runs at once per project are removed; runs wait in the worker queue.
 - **Analytics page trimmed** (GeoLibre's UI profile in `frontend/gis/apps/web/public/deployment.json`, locked so
   users can't undo it): US and France data portals, PostgreSQL, SQL Server and Iceberg, the Mapbox, ArcGIS and
   Cesium engines, visual effects and demos (weather, sun, flight simulator, God's eye view, spinning globe, route
@@ -254,6 +272,7 @@ Changes merged but not yet deployed go here, then move under a dated heading at 
   *2D map* (country, region or around the main map).
 
 ### Fixed
+- Analytics: the Layers and Browser labels in the left icon bar showed upside down in some browsers; they now sit upright under the icon in every browser (rotation removed from the markup, not only overridden in CSS).
 - Project header: the ⋮ actions menu sat inside a paragraph (invalid HTML, a console warning).
 - Analytics: GeoLibre's `deployment.json` and `admin-profile.json` were fetched from the site root instead of
   `/gis-assets/`, so they were never applied (`frontend/vite.config.ts` now rewrites the cast form of

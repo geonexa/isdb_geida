@@ -1,6 +1,7 @@
 """
-One template, two outputs: the report HTML (Django template + report.css) is the web report as it is, and
-WeasyPrint prints the same HTML to PDF (A4, running header and footer, page numbers, contents with page
+Two outputs: the web report is an interactive project dashboard (dashboard.py: map with every analysis layer,
+key figures, charts and tables), and the PDF is the full document: the report template (report.html +
+report.css) printed by WeasyPrint (A4, running header and footer, page numbers, contents with page
 numbers). Fonts and logos are embedded, so the HTML file stands alone.
 """
 import base64
@@ -62,6 +63,19 @@ def render_html(context, mode="web", pdf_url="", status=""):
         "isdb_logo": _data_uri("img/isdb-logo.png", "image/png"),
         "geida_logo": _data_uri("img/geida-logo.png", "image/png"),
     })
+
+
+def _fonts_css():
+    return _css().split("/* GEIDA report theme")[0]
+
+
+def render_web(report, context, pdf_url="", status=""):
+    """The web report: the project dashboard, one self-contained HTML file."""
+    from . import dashboard
+    return dashboard.render(context, dashboard.data(report, context), pdf_url=pdf_url, status=status,
+                            fonts_css=_fonts_css(),
+                            logos={"isdb": _data_uri("img/isdb-logo.png", "image/png"),
+                                   "geida": _data_uri("img/geida-logo.png", "image/png")})
 
 
 def write_pdf(context, path):

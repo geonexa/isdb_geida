@@ -208,7 +208,8 @@ export function SharedSidebar({
           )}
         >
           {entry.icon}
-          <span className="geida-rail-label text-[10px] font-semibold uppercase tracking-wide md:[writing-mode:vertical-rl] md:rotate-180">
+          {/* GEIDA: labels sit upright under the icon (no vertical, rotated text). */}
+          <span className="geida-rail-label text-[10px] font-semibold">
             {entry.title}
           </span>
         </button>

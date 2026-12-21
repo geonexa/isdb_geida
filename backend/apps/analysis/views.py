@@ -31,8 +31,6 @@ from .tasks import enqueue
 
 log = logging.getLogger(__name__)
 
-MAX_ACTIVE_RUNS_PER_PROJECT = 5
-
 
 def _project(request, code):
     p = Project.objects.select_related("area").filter(code=(code or "").upper()).first()
@@ -145,8 +143,6 @@ def runs(request):
     params, errs = _clean_params(m, data.get("params") or {}, area=p.area.geom, project=p)
     if errs:
         return JsonResponse({"error": next(iter(errs.values())), "errors": errs}, status=400)
-    if p.runs.filter(status__in=("queued", "running")).count() >= MAX_ACTIVE_RUNS_PER_PROJECT:
-        return error("Several analyses are already running for this project. Wait for them to finish.")
     module = Module.objects.get(pk=m["id"])
     r = ModuleRun.objects.create(project=p, module=module, module_version=module.version, phase=phase,
                                  params=params, created_by=request.user)

@@ -104,13 +104,25 @@ The **Reports** tab turns finished analysis runs into a report to download or sh
 A report has a cover (IsDB and GEIDA logos, title, project, area map), contents with page numbers, a summary with
 key figures and one line per analysis, the project section, one section per analysis (question, note, key
 figures, maps with legend, scale bar and north arrow, bar charts from class tables, tables, how it was done,
-data, run number and settings, optionally the method) and the annex. The web report has the same content in a
-page with a contents bar and an **Open PDF** button (the PDF opens in a browser tab, where it can be saved or printed).
-Its maps are **interactive**: pan and zoom, satellite or light basemap, the result layer on or off with an
-opacity slider, the area of influence on or off, feature details on click (vector results), full screen and back
-to the full view. The cover map keeps its globe locator. The maps are built into the page (Leaflet), so a version
-or a share link works on its own; very large vector layers are simplified, or merged by legend class, to keep the
-page light. Without JavaScript the static maps show, and the PDF keeps the static maps.
+data, run number and settings, optionally the method) and the annex: this is the **PDF**, the full document.
+
+The **web report is an interactive project dashboard**, kept short: the text stays in the PDF.
+
+- **Map** (most of the screen) with **every map layer of the report's analyses**, all outputs, not only those chosen
+  for the PDF. A layer list grouped by category and analysis turns each layer on or off, with an opacity slider.
+  A legend shows the layers on the map; clicking a feature shows its details. Also a satellite or light basemap,
+  the area of influence, and a globe locator.
+- **Overview tab:** the area of influence, the number of analyses and layers, the report summary, key figures
+  (click one to open its analysis), analyses by category, and the project's facts and components.
+- **Analyses tab:** one card per analysis, filterable by category, with **Show on map**, the summary line, all its
+  figures, **charts** (a hover readout per period; click a series name to hide it), bar charts from class tables,
+  and **tables** that sort by column, filter by text and download as CSV (up to 500 rows), and the data used.
+- **Results tab:** the project's indicators with CRI, baseline, target and accepted evidence.
+- **Full report (PDF)** button. On phones the map comes first, then the layers (folded) and the tabs.
+
+Everything is built into one page (Leaflet, data and raster images), so a version or a share link works on its
+own; very large vector layers are simplified, or merged by legend class, to keep the page light. Versions
+generated before 15 Dec 2026 keep their earlier web page.
 
 A version never changes: figures, maps and texts are copied when it is generated, so deleting or re-running an
 analysis doesn't change it. **Share** (the report's author or a reviewer) creates a link that opens the latest

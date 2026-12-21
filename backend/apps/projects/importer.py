@@ -27,7 +27,7 @@ from apps.core.api import BadRequest, error, json_body
 
 from . import choices as C
 from .access import can_edit
-from .geometry import GeometryError, buffer_point, clean, merge_features, read_path, summary
+from .geometry import GeometryError, buffer_points, clean, merge_features, read_path, summary
 from .models import Project, ProjectArea, ProjectDocument, ProjectLog
 from .serializers import clean_identity
 
@@ -46,7 +46,11 @@ TEMPLATE_COLUMNS = [
     ("location", "Location", "Villages, towns, districts"),
     ("themes", "Themes", "Separate with ; e.g. water;agriculture"),
     ("components", "Components", "Separate with ;"),
+    ("latitude", "Latitude", "Optional. Decimal degrees, e.g. 2.5345; several sites: 2.53;2.61"),
+    ("longitude", "Longitude", "Optional. Decimal degrees, e.g. 34.6543; same order as latitude"),
+    ("radius_km", "Area radius (km)", "Optional. Circle around each site; default 5"),
 ]
+MAX_SITES = 50
 
 
 # Template -------------------------------------------------------------------------
@@ -68,7 +72,8 @@ def template(request):
     for cell in ws[2]:
         cell.font = Font(italic=True, color="5C5C60")
     ws.append(["UGA1072", "Example project – delete this row", "UGA", "education", "PIASR",
-               "2024-01-01", "2028-12-31", "", "Kampala", "Moroto District", "education", "Schools;Teacher training"])
+               "2024-01-01", "2028-12-31", "", "Kampala", "Moroto District", "education", "Schools;Teacher training",
+               "2.5345", "34.6543", 5])
     for i, _ in enumerate(TEMPLATE_COLUMNS):
         ws.column_dimensions[chr(65 + i)].width = 22
     ws.freeze_panes = "A3"
@@ -93,8 +98,13 @@ def template(request):
         "GEIDA bulk project import",
         "One row per project. Row 2 explains each column; data starts at row 3.",
         "A code that already exists updates that project (if you may edit it).",
-        "Boundaries: upload a separate .zip with one file per project named by code,",
-        "e.g. UGA1072.geojson, AZE1028.kml, TCD1052.gpkg or UGA1080.zip (zipped shapefile).",
+        "Location: either coordinates in this sheet or a boundary file (a file wins if both are given).",
+        "  Coordinates: Latitude and Longitude in decimal degrees (WGS 84), e.g. 2.5345 and 34.6543.",
+        "  Several sites: separate with ; in the same order, e.g. 2.53;2.61 and 34.65;34.70.",
+        "  The area of influence becomes a circle of 'Area radius (km)' around each site (default 5 km);",
+        "  the sites are kept as the project's location points for analyses and the Toolbox.",
+        "  Boundaries: upload a separate .zip with one file per project named by code,",
+        "  e.g. UGA1072.geojson, AZE1028.kml, TCD1052.gpkg or UGA1080.zip (zipped shapefile).",
     ]:
         info.append([line])
     buf = io.BytesIO()
@@ -140,6 +150,7 @@ HUB_WORDS = [("headquarters", "HQ"), ("jeddah", "HQ"), ("abuja", "Abuja"), ("alm
 COORD_RES = [
     re.compile(r"(-?\d{1,2}\.\d{3,})\s*°?\s*([NS])\s*[,;\s]\s*(-?\d{1,3}\.\d{3,})\s*°?\s*([EW])", re.I),
     re.compile(r"@(-?\d{1,2}\.\d{3,}),(-?\d{1,3}\.\d{3,}),"),  # Google Earth/Maps link
+    re.compile(r"(?<![\d.])(-?\d{1,2}\.\d{4,})\s*,\s*(-?\d{1,3}\.\d{4,})(?![\d.])"),  # "2.5345, 34.6543"
 ]
 
 
@@ -159,7 +170,63 @@ def find_point(text):
         if d and float(d.group(1)) > 50_000:
             return None
         return float(m.group(1)), float(m.group(2))
+    m = COORD_RES[2].search(text)
+    if m and abs(float(m.group(1))) <= 90 and abs(float(m.group(2))) <= 180:
+        return float(m.group(1)), float(m.group(2))
     return None
+
+
+def _num(text):
+    t = _str(text).replace("°", "").strip()
+    if not t:
+        return None
+    hemi = t[-1].upper() if t[-1].upper() in "NSEW" else ""
+    try:
+        v = float(t.rstrip("NSEWnsew ").replace(",", "."))
+    except ValueError:
+        raise ValueError(f"'{_str(text)}' isn't a number")
+    return -abs(v) if hemi in ("S", "W") else v
+
+
+def parse_sites(lat_text, lon_text, radius=None):
+    """Latitude / longitude cells (one value, or several separated by ;) -> (suggestion or None, errors)."""
+    lats = [x for x in re.split(r"[;\n]", _str(lat_text)) if x.strip()]
+    lons = [x for x in re.split(r"[;\n]", _str(lon_text)) if x.strip()]
+    if not lats and not lons:
+        return None, []
+    if len(lats) != len(lons):
+        return None, [f"Location: {len(lats)} latitude(s) but {len(lons)} longitude(s); give one of each per site."]
+    if len(lats) > MAX_SITES:
+        return None, [f"Location: more than {MAX_SITES} sites; use a boundary file instead."]
+    pts = []
+    try:
+        for a, b in zip(lats, lons):
+            lat, lon = _num(a), _num(b)
+            if not (-90 <= lat <= 90) and -90 <= lon <= 90:
+                return None, [f"Location: latitude {lat} is out of range; are latitude and longitude swapped?"]
+            if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+                return None, [f"Location: {lat}, {lon} is out of range (latitude ±90, longitude ±180)."]
+            pts.append([round(lon, 6), round(lat, 6)])
+    except ValueError as exc:
+        return None, [f"Location: {exc}."]
+    try:
+        km = float(_num(radius)) if _str(radius) else 5.0
+    except (TypeError, ValueError):
+        return None, [f"Area radius '{_str(radius)}' isn't a number."]
+    if not (0.05 <= km <= 200):
+        return None, ["Area radius must be between 0.05 and 200 km."]
+    return site_suggestion(pts, km), []
+
+
+def site_suggestion(points, km, source=""):
+    """A point area suggestion: a circle of km around each [lon, lat]."""
+    km_txt = f"{km:g} km"
+    if len(points) == 1:
+        lon, lat = points[0]
+        label = f"{km_txt} around {lat:.5f}, {lon:.5f}{source}"
+    else:
+        label = f"{km_txt} around each of {len(points)} sites{source}"
+    return {"type": "point", "points": points, "lon": points[0][0], "lat": points[0][1], "km": km, "label": label}
 
 
 def _country_from(code, location):
@@ -224,6 +291,8 @@ def parse_template(fileobj):
             elif t.strip():
                 rec["warnings"].append(f"Theme '{t.strip()}' isn't in the list; skipped.")
         rec["data"]["themes"] = themes
+        sug, errs = parse_sites(vals.get("latitude"), vals.get("longitude"), vals.get("radius_km"))
+        rec["suggestion"], rec["site_errors"] = sug, errs
         out.append(rec)
     return out
 
@@ -245,6 +314,7 @@ def parse_form(fileobj):
         "boundary": col("upload the project location", "upload the project"), "maps": col("add a project map"),
         "name": col("full name"), "email": col("email address"), "work": col("your work location"),
         "dept": col("department"), "done": col("completion time"),
+        "lat": col("latitude", "lat "), "lon": col("longitude", "long ", "lon "),
     }
     if idx["code"] is None or idx["title"] is None:
         raise BadRequest("This doesn't look like the Project Data Submission Form export.")
@@ -288,13 +358,15 @@ def parse_form(fileobj):
             rec["documents"].append({"doc_type": "map", "title": "Project map (from submission form)", "url": maps})
         rec["boundary_text"] = boundary
         texts = " ".join([location, boundary, maps])
+        sites, rec["site_errors"] = parse_sites(get(r, "lat"), get(r, "lon"))
         point = find_point(texts)
-        if "entire country" in texts.lower() and country:
+        if sites:
+            rec["suggestion"] = {**sites, "label": sites["label"] + " (from the form)"}
+        elif "entire country" in texts.lower() and country:
             rec["suggestion"] = {"type": "country", "label": f"Use the whole of {country['name']} as the area"}
         elif point:
             lat, lon = point
-            rec["suggestion"] = {"type": "point", "lat": lat, "lon": lon, "km": 5,
-                                 "label": f"5 km around {lat:.5f}, {lon:.5f} (from the form)"}
+            rec["suggestion"] = site_suggestion([[lon, lat]], 5, " (from the form)")
         rec["boundary_is_link"] = boundary.startswith("http")
         out.append(rec)
     return out
@@ -333,10 +405,31 @@ def _extract_boundaries(upload, dest):
 
 # Views ----------------------------------------------------------------------------
 
+def _check_sites(rec, iso3):
+    """Warn when imported sites fall outside the project's country (often swapped latitude and longitude)."""
+    sug = rec.get("suggestion") or {}
+    rec["warnings"] = [w for w in rec["warnings"] if not w.startswith("Location: ")]
+    if sug.get("type") != "point" or not iso3:
+        return
+    from django.contrib.gis.geos import Point
+    from apps.boundaries.models import AdminUnit
+
+    unit = AdminUnit.objects.filter(level=0, iso3=iso3, disputed=False).first()
+    if unit is None:
+        return
+    country = unit.geom_display or unit.geom
+    outside = [pt for pt in sug.get("points") or [[sug["lon"], sug["lat"]]]
+               if not country.intersects(Point(*pt, srid=4326))]
+    if outside:
+        lon, lat = outside[0]
+        rec["warnings"].append(f"Location: {len(outside)} site(s) lie outside {unit.name} (first at latitude {lat}, "
+                               f"longitude {lon}); check the coordinates, latitude and longitude may be swapped.")
+
+
 def _row_check(rec, user, boundaries):
     errors = {}
     data = clean_identity({k: rec["data"].get(k) for k in rec["data"]}, errors)
-    rec["errors"] = [f"{k.replace('_', ' ').title()}: {v[0]}" for k, v in errors.items()]
+    rec["errors"] = [f"{k.replace('_', ' ').title()}: {v[0]}" for k, v in errors.items()] + list(rec.get("site_errors") or [])
     rec["clean"] = {k: (v.isoformat() if isinstance(v, date) else v) for k, v in data.items()}
     code = data.get("code")
     existing = Project.objects.filter(code=code).first() if code else None
@@ -351,6 +444,7 @@ def _row_check(rec, user, boundaries):
         d["doc_type"] == "boundary" for d in rec["documents"]) else "none")
     if rec["boundary"] == "file":
         rec["boundary_file"] = os.path.basename(boundaries[code])
+    _check_sites(rec, data.get("country_iso3"))
     link_msg = "Boundary was sent as a link, not a file: download it and add it to the boundaries zip, or upload it in step 2 after import."
     rec["warnings"] = [w for w in rec["warnings"] if w != link_msg]
     if rec.get("boundary_is_link") and rec["boundary"] != "file":
@@ -408,9 +502,12 @@ def _apply_area(project, path=None, suggestion=None):
         mp, notes = clean(merged, notes + more)
         method, meta = "upload", {"source_name": os.path.basename(path)}
     elif suggestion and suggestion["type"] == "point":
-        mp = buffer_point(suggestion["lon"], suggestion["lat"], suggestion.get("km", 5))
-        notes = [f"Circle of {suggestion.get('km', 5)} km radius from the submission form coordinates."]
-        method, meta = "buffer", {"buffer": {k: suggestion[k] for k in ("lon", "lat")} | {"km": suggestion.get("km", 5)}}
+        km = suggestion.get("km", 5)
+        points = suggestion.get("points") or [[suggestion["lon"], suggestion["lat"]]]
+        mp = buffer_points(points, km)
+        n = len(points)
+        notes = [f"Circle of {km:g} km radius around {'the site' if n == 1 else f'each of {n} sites'} from the imported coordinates."]
+        method, meta = "buffer", {"buffer": {"lon": points[0][0], "lat": points[0][1], "km": km, "points": points}}
     elif suggestion and suggestion["type"] == "country":
         from apps.boundaries.models import AdminUnit
 

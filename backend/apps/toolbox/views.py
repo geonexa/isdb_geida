@@ -32,7 +32,6 @@ from . import engine, inputs, runner
 from .models import ToolRun, ToolUpload
 from .tasks import enqueue
 
-MAX_ACTIVE_PER_PROJECT = 4
 MAX_UPLOAD_BYTES = 200 * 1024 * 1024
 VECTOR_EXT = {".geojson", ".json", ".gpkg", ".kml", ".kmz", ".zip", ".shp", ".fgb", ".gml", ".gpx", ".parquet"}
 RASTER_EXT = {".tif", ".tiff", ".vrt", ".img", ".asc"}
@@ -106,8 +105,6 @@ def project_runs(request, code):
     m = runner.tool_manifest(tool)
     if m is None:
         return error("This tool isn't available in the engine.")
-    if p.tool_runs.filter(status__in=("queued", "running")).count() >= MAX_ACTIVE_PER_PROJECT:
-        return error("Several tools are already running for this project. Wait for them to finish.")
     params = data.get("params") if isinstance(data.get("params"), dict) else {}
     ins = data.get("inputs") if isinstance(data.get("inputs"), dict) else {}
     # Required values and layers are checked here, so the form shows the problem at once.

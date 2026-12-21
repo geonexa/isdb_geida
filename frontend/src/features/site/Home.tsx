@@ -1,17 +1,14 @@
-import { ArrowLeft, ArrowRight, Check, ChevronRight, ImageOff, RefreshCw } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ImageOff, RefreshCw } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Link } from "react-router-dom";
 
-import { NamedIcon } from "@/shared/components/icons";
 import { useBodyClass, useTitle } from "@/shared/lib/dom";
-import { useAuth } from "@/features/auth/AuthContext";
-import { forUser, useSite } from "@/shared/lib/site";
+import { useSite } from "@/shared/lib/site";
 
 export default function Home() {
   useTitle("Home");
   useBodyClass("page-home");
   const site = useSite();
-  const { user } = useAuth();
   const [stage, setStage] = useState("pcn");
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const cycle = site.data?.cycle ?? [];
@@ -45,7 +42,7 @@ export default function Home() {
               <span className="h1-main">GEIDA</span><span className="visually-hidden">: </span>
               <span className="h1-sub">IsDB Geoinformatics Data Platform</span>
             </h1>
-            <p className="hero-tagline">Earth observation for every stage of an IsDB project</p>
+            <p className="hero-tagline">Evidence-based decision-making through geospatial intelligence across the IsDB project lifecycle.</p>
             <div className="hero-actions">
               <Link className="btn btn-light" to="/projects">Open projects</Link>
               <a className="btn btn-ghost-light" href="#project-cycle">See how it works</a>
@@ -57,8 +54,8 @@ export default function Home() {
       <section className="section components" aria-labelledby="comp-h">
         <div className="wrap">
           <div className="section-head">
-            <h2 id="comp-h">Technology, practice and people</h2>
-            <p>GEIDA brings satellite evidence into how the Bank designs, supervises and evaluates its projects: a shared platform, applied in real operations, used by trained staff.</p>
+            <h2 id="comp-h">Integrating geospatial intelligence into development operations</h2>
+            <p>GEIDA brings together geospatial technology, operational applications and institutional capacity development to mainstream Earth Observation across IsDB operations and support informed development decisions in its member countries.</p>
           </div>
           <div className="comp-grid">
             {(site.data?.components ?? []).map((c) => (
@@ -82,8 +79,8 @@ export default function Home() {
         <div className="wrap">
           <div className="section-head lc-head">
             <p className="eyebrow">Project lifecycle</p>
-            <h2 id="cycle-h">From first idea to lasting impact</h2>
-            <p>GEIDA follows an IsDB project through all six stages of the project cycle. At each one, Earth observation answers the question that stage asks, and the evidence stays with the project.</p>
+            <h2 id="cycle-h">Geospatial intelligence across the project lifecycle</h2>
+            <p>GEIDA integrates Earth Observation and geospatial evidence into each stage of the IsDB project lifecycle, supporting better project design, effective supervision, results monitoring and impact assessment.</p>
           </div>
 
           <ol className="lc-rail" role="tablist" aria-label="Project lifecycle stages">
@@ -114,13 +111,13 @@ export default function Home() {
                 <p className="lc-sub">In GEIDA: the project's <strong>{current.phase}</strong> workspace</p>
                 <p className="panel-label">What GEIDA provides</p>
                 <ul className="check-list">{current.outputs.map((o) => <li key={o}>{o}</li>)}</ul>
-                <p className="panel-label">Why it matters</p>
+                <p className="panel-label">Operational value</p>
                 <p className="panel-value">{current.value}</p>
                 <div className="lc-nav">
                   <button type="button" className="icon-btn" aria-label="Previous stage" disabled={active === 0} onClick={() => setStage(cycle[active - 1].key)}><ArrowLeft aria-hidden="true" /></button>
                   <button type="button" className="icon-btn" aria-label="Next stage" disabled={active === cycle.length - 1} onClick={() => setStage(cycle[active + 1].key)}><ArrowRight aria-hidden="true" /></button>
                   {active === cycle.length - 1
-                    ? <span className="lc-loop"><RefreshCw aria-hidden="true" />Lessons feed the next project's identification</span>
+                    ? <span className="lc-loop"><RefreshCw aria-hidden="true" />Lessons inform the identification and design of future projects.</span>
                     : <span className="lc-next">Next: {cycle[active + 1].stage}</span>}
                 </div>
               </div>
@@ -129,29 +126,6 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="section modules" aria-labelledby="modules-h">
-        <div className="wrap modules-grid">
-          <div className="modules-intro">
-            <h2 id="modules-h">One platform, from data to decision</h2>
-            <p>GEIDA turns the EO Toolkit's library into tools staff use in their daily work. Every map, number and report traces back to its source data.</p>
-            <Link className="text-link" to="/geoportal">Browse the Data Catalog</Link>
-          </div>
-          <ul className="module-list">
-            {forUser(site.data?.primary, user).map((m) => (
-              <li key={m.slug}>
-                <Link className="module-row" to={`/${m.slug}`}>
-                  <span className="module-icon"><NamedIcon name={m.icon} /></span>
-                  <span className="module-text">
-                    <span className="module-name">{m.name}</span>
-                    <span className="module-sum">{m.summary}</span>
-                  </span>
-                  <ChevronRight className="module-go" aria-hidden="true" />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
 
     </>
   );

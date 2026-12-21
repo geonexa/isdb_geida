@@ -15,7 +15,7 @@ export default function NotFound() {
         <p className="nf-lead">The link may be old, or the page may have moved. Try one of these instead.</p>
         <div className="nf-actions">
           <Link className="btn btn-dark" to="/">Go to home</Link>
-          <Link className="btn btn-outline" to="/geoportal">Open Data Catalog</Link>
+          <Link className="btn btn-outline" to="/projects">Open Projects</Link>
         </div>
         <ul className="nf-links">
           {(site.data?.primary ?? []).map((m) => (

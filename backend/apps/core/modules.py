@@ -6,7 +6,8 @@ placeholder pages all read from here, so a module is added in one place.
 PRIMARY = [
     # Order follows the development plan: the IsDB project cycle is the spine, so
     # Projects comes first (its Results tab is where evidence meets the Results Framework);
-    # Data Catalog (the Geo-Portal, at /geoportal) is the everyday (curated) map; Analytics is the full GIS toolbox.
+    # Analytics is the full GIS toolbox. The Data Catalog (/geoportal) is hidden: its layers are in each
+    # project's Analyses tab. To show it again, add back the "geoportal" entry kept in HIDDEN below.
     {
         "slug": "projects",
         "name": "Projects",
@@ -17,18 +18,6 @@ PRIMARY = [
             "Area of influence and Results Framework with CRI codes",
             "Curated analyses by phase: preparation, implementation, completion",
             "Evidence records reviewed before they reach an indicator",
-        ],
-    },
-    {
-        "slug": "geoportal",
-        "name": "Data Catalog",
-        "icon": "map",
-        "summary": "Browse raster and vector layers for every member country, compare dates and download clipped data.",
-        "features": [
-            "Layer catalogue by country, theme and date",
-            "Time slider and side-by-side date comparison",
-            "Draw or upload a project boundary",
-            "Download data clipped to your area",
         ],
     },
     {
@@ -71,6 +60,22 @@ KNOWLEDGE_HUB = [
     },
 ]
 
+# Sections hidden from the navbar, home page and module pages (code kept).
+HIDDEN = [
+    {
+        "slug": "geoportal",
+        "name": "Data Catalog",
+        "icon": "map",
+        "summary": "Browse raster and vector layers for every member country, compare dates and download clipped data.",
+        "features": [
+            "Layer catalogue by country, theme and date",
+            "Time slider and side-by-side date comparison",
+            "Draw or upload a project boundary",
+            "Download data clipped to your area",
+        ],
+    },
+]
+
 ALL = {m["slug"]: m for m in PRIMARY + KNOWLEDGE_HUB}
 
 # The IsDB project cycle, generalized for every sector. Images live in
@@ -81,97 +86,97 @@ PROJECT_CYCLE = [
         "key": "pcn",
         "stage": "Identification",
         "instrument": "PCN",
-        "question": "Is this the right place?",
+        "question": "Where should we invest?",
         "phase": "Preparation",
         "image": "/img/cycle/pcn.jpg",
         "alt": "Aerial view over a semi-arid river valley with villages and farmland",
         "outputs": [
-            "Site screening and suitability",
-            "Terrain, land cover and water at a glance",
-            "Exposure to floods, drought and heat",
-            "Access to roads, settlements and services",
+            "Identification and screening of potential project locations",
+            "Assessment of geographic context and development needs",
+            "Analysis of climate, environmental and hazard exposure",
+            "Assessment of accessibility to infrastructure and essential services",
         ],
-        "value": "Stronger concept notes, fewer unsuitable sites and better-prepared missions.",
+        "value": "Supports informed project identification, prioritisation and concept development.",
     },
     {
         "key": "pprr",
         "stage": "Preparation",
         "instrument": "PPRR",
-        "question": "What is the starting point?",
+        "question": "What are the baseline conditions?",
         "phase": "Preparation",
         "image": "/img/cycle/pprr.jpg",
         "alt": "Field team with a tablet talking with community members at the edge of a village",
         "outputs": [
-            "Baseline of land, people and services",
-            "Who the project can reach",
-            "Climate and hazard context",
-            "Data gaps flagged early",
+            "Establishment of spatial and socioeconomic baselines",
+            "Delineation of the potential project area of influence",
+            "Assessment of environmental and climate conditions",
+            "Identification of data gaps and preparation requirements",
         ],
-        "value": "A clearer project area and an evidence-based case for the investment.",
+        "value": "Strengthens project feasibility assessments and evidence-based investment planning.",
     },
     {
         "key": "pad",
-        "stage": "Appraisal and design",
+        "stage": "Appraisal and Design",
         "instrument": "PAD",
-        "question": "How will success be measured?",
+        "question": "How can we design a better project?",
         "phase": "Preparation",
         "image": "/img/cycle/pad.jpg",
         "alt": "Planning team around a table with a large satellite map of the project area",
         "outputs": [
-            "Agreed area of influence",
-            "Results Framework linked to IsDB Core Result Indicators",
-            "Environmental and social screening",
-            "Baseline values kept for later comparison",
+            "Refinement of project boundaries and areas of influence",
+            "Support for Results Framework and Core Result Indicator (CRI) definition",
+            "Environmental, social and climate risk screening",
+            "Establishment of measurable baseline conditions",
         ],
-        "value": "Better design decisions and indicators that can be verified later.",
+        "value": "Enables informed project design, risk management and measurable development objectives.",
     },
     {
         "key": "piasr",
         "stage": "Implementation",
         "instrument": "PIASR",
-        "question": "Is it on track?",
+        "question": "Is the project progressing as planned?",
         "phase": "Implementation",
         "image": "/img/cycle/piasr.jpg",
         "alt": "Aerial view of construction works in progress with machinery and workers",
         "outputs": [
-            "Works progress seen from space",
-            "Change and anomaly alerts before missions",
-            "Indicator progress backed by evidence",
-            "Better-targeted field visits",
+            "Monitoring of observable physical progress using satellite imagery",
+            "Detection of changes and potential implementation risks",
+            "Support for indicator monitoring with geospatial evidence",
+            "Prioritisation of supervision missions and field verification",
         ],
-        "value": "Issues spotted earlier, and supervision missions that go where they are needed.",
+        "value": "Supports proactive supervision, timely corrective action and evidence-based progress reporting.",
     },
     {
         "key": "pcr",
         "stage": "Completion",
         "instrument": "PCR",
-        "question": "What was delivered?",
+        "question": "What has the project delivered?",
         "phase": "Completion",
         "image": "/img/cycle/pcr.jpg",
         "alt": "Completed infrastructure in use: green irrigated fields along a new canal",
         "outputs": [
-            "Before-and-after evidence",
-            "Outputs checked against the Results Framework",
-            "Indicator values with their data and method",
-            "Maps ready for the completion report",
+            "Comparison of baseline and completion conditions",
+            "Support for verification of physical project outputs",
+            "Assessment of measurable changes against the Results Framework",
+            "Geospatial evidence for completion reporting",
         ],
-        "value": "Objective verification of outputs and a credible results story.",
+        "value": "Strengthens verification, accountability and the documentation of project results.",
     },
     {
         "key": "pper",
-        "stage": "Post-evaluation",
+        "stage": "Post-Evaluation",
         "instrument": "PPER",
-        "question": "Did the benefits last?",
+        "question": "Are the development benefits sustained?",
         "phase": "Completion",
         "image": "/img/cycle/pper.jpg",
         "alt": "Thriving farmland and a busy village years after the project ended",
         "outputs": [
-            "Long-term trends inside the project area",
-            "Comparison with similar areas outside it",
-            "Persistence of outcomes",
-            "Lessons for the next project",
+            "Assessment of long-term changes within project areas",
+            "Comparison of trends with relevant reference areas",
+            "Examination of the sustainability of observable outcomes",
+            "Documentation of lessons to inform future investments",
         ],
-        "value": "Independent evidence of impact, and better design of future projects.",
+        "value": "Supports evaluation of development outcomes, sustainability and institutional learning.",
     },
 ]
 
@@ -182,30 +187,31 @@ COMPONENTS = [
     {
         "key": "A",
         "name": "Technology",
-        "title": "One platform for Earth observation",
+        "title": "Geospatial platform and intelligence",
         "image": "/img/comp-technology.jpg",
-        "text": "Satellite data, ready-made analyses and maps in one secure place, built into the way projects "
-                "are prepared, supervised and evaluated.",
-        "items": ["Data Catalog of global and national layers", "Analyses for every sector",
-                  "Interactive maps and print layouts", "Reports traced to their data"],
+        "text": "An integrated platform providing access to satellite imagery, geospatial datasets, analytical "
+                "tools and sector-specific applications.",
+        "items": ["Geospatial data catalog", "Earth Observation analytics", "Interactive maps and visualisation",
+                  "Evidence-based reporting"],
     },
     {
         "key": "B",
-        "name": "Practice",
-        "title": "Evidence inside real projects",
+        "name": "Operations",
+        "title": "Project lifecycle integration",
         "image": "/img/comp-action.jpg",
-        "text": "Earth observation applied across sectors and regions, from site screening to post-evaluation, "
-                "with results checked against information from the field.",
-        "items": ["Projects across all sectors", "Sector deep-dives", "Evidence for the Results Framework",
-                  "Field validation"],
+        "text": "Embedding geospatial evidence into project identification, preparation, appraisal, supervision "
+                "and evaluation.",
+        "items": ["Project-level spatial analysis", "Sector-specific applications", "Results Framework monitoring",
+                  "Field validation and verification"],
     },
     {
         "key": "C",
-        "name": "People",
-        "title": "Skills that stay with the Bank",
+        "name": "Capacity Development",
+        "title": "Building institutional capabilities",
         "image": "/img/comp-people.jpg",
-        "text": "Training and certification so staff and partners can use Earth observation in their own work, "
-                "supported by Regional Hubs and a shared Knowledge Hub.",
-        "items": ["Foundation and advanced training", "Certification", "Regional Hubs", "GEIDA Knowledge Hub"],
+        "text": "Strengthening the ability of IsDB staff and partners to apply geospatial intelligence effectively "
+                "in their daily operations.",
+        "items": ["Training and certification", "Regional Hub engagement", "Knowledge exchange",
+                  "Operational guidance"],
     },
 ]

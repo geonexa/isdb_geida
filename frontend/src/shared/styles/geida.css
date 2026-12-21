@@ -154,6 +154,7 @@ button, input { font: inherit; color: inherit; }
   position: relative; color: #fff;
   min-height: calc(100vh - var(--header-h)); min-height: calc(100dvh - var(--header-h));
   display: flex; flex-direction: column; justify-content: flex-end; padding: 72px var(--gutter);
+  padding-bottom: clamp(72px, 15vh, 170px);   /* text sits a little above the bottom edge */
   background:
     linear-gradient(100deg, rgba(8,14,12,.86) 0%, rgba(8,14,12,.5) 48%, rgba(8,14,12,.12) 100%),
     linear-gradient(0deg, rgba(8,14,12,.55) 0%, rgba(8,14,12,0) 40%),

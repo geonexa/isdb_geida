@@ -20,6 +20,7 @@ urlpatterns = [
     path("<str:code>/map-layout/", map_layouts.map_layout),
     path("<str:code>/layers/", project_layers.project_layers),
     path("<str:code>/layers/area/", project_layers.project_area_geojson),
+    path("<str:code>/layers/location/", project_layers.project_location_geojson),
     path("<str:code>/layers/<str:layer_id>/raster/", project_layers.project_layer_raster),
     path("<str:code>/satellite/", project_rs.satellite_list),
     path("<str:code>/satellite/<slug:layer_id>/tiles/", project_rs.satellite_tiles),

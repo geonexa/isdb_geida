@@ -7,6 +7,7 @@ tables CSV.
 
 References (stored with each run):
     {"kind": "area"}                                the area of influence
+    {"kind": "location"}                            the project's location points (imported or point + buffer)
     {"kind": "admin", "level": 1 | 2}               admin units cut to the area
     {"kind": "catalog", "id": "elevation", "year": 2021}   a Data Catalog raster
     {"kind": "osm", "layer": "schools"}             an OpenStreetMap layer
@@ -47,7 +48,13 @@ def available(project, user):
     from apps.boundaries.models import AdminUnit
     from apps.projects.access import can_view
 
+    from apps.projects.geometry import area_sites
+
     out = [{"ref": {"kind": "area"}, "label": "Area of influence", "kind": "vector", "group": "Project"}]
+    sites = area_sites(project.area)
+    if sites:
+        out.append({"ref": {"kind": "location"}, "label": "Project location" if len(sites) == 1 else f"Project sites ({len(sites)})",
+                    "kind": "vector", "group": "Project"})
     for level in (1, 2, 3):
         if AdminUnit.objects.filter(iso3=project.country_iso3, level=level, geom__intersects=project.area.geom).exists():
             out.append({"ref": {"kind": "admin", "level": level}, "label": f"Admin units, level {level} (cut to the area)",
@@ -110,13 +117,15 @@ def align_rasters(paths):
 
 
 def write_vector(path, geoms, epsg, rows=None, layer="layer"):
-    """GEOS geometries (EPSG:4326) -> a GeoPackage in `epsg` (multi-part polygons), with optional attribute rows."""
+    """GEOS geometries (EPSG:4326) -> a GeoPackage in `epsg` (multi-part polygons, or points when all are points),
+    with optional attribute rows."""
     gdal, ogr = _gdal()
     from osgeo import osr
     sr = osr.SpatialReference()
     sr.ImportFromEPSG(int(epsg))
     ds = ogr.GetDriverByName("GPKG").CreateDataSource(str(path))
-    lyr = ds.CreateLayer(Path(path).stem, sr, ogr.wkbMultiPolygon)
+    points = bool(geoms) and all(g.geom_type == "Point" for g in geoms)
+    lyr = ds.CreateLayer(Path(path).stem, sr, ogr.wkbPoint if points else ogr.wkbMultiPolygon)
     keys = list((rows or [{}])[0].keys()) if rows else []
     for k in keys:
         lyr.CreateField(ogr.FieldDefn(k, ogr.OFTString))
@@ -126,7 +135,8 @@ def write_vector(path, geoms, epsg, rows=None, layer="layer"):
         f = ogr.Feature(lyr.GetLayerDefn())
         for k in keys:
             f.SetField(k, str(rows[i].get(k, "")))
-        f.SetGeometry(ogr.ForceToMultiPolygon(ogr.CreateGeometryFromWkb(bytes(g.wkb))))
+        og = ogr.CreateGeometryFromWkb(bytes(g.wkb))
+        f.SetGeometry(og if points else ogr.ForceToMultiPolygon(og))
         lyr.CreateFeature(f)
     ds = None
     return path
@@ -204,6 +214,14 @@ def prepare(ref, project, work, stem, log=print):
     try:
         if kind == "area":
             return write_vector(work / f"{stem}.gpkg", [project.area.geom], epsg, [{"code": project.code}], "area").name
+        if kind == "location":
+            from django.contrib.gis.geos import Point
+            from apps.projects.geometry import area_sites
+            sites = area_sites(project.area)
+            if not sites:
+                raise InputError("The project has no location points.")
+            return write_vector(work / f"{stem}.gpkg", [Point(*pt, srid=4326) for pt in sites], epsg,
+                                [{"code": project.code, "site": str(i)} for i in range(1, len(sites) + 1)], "location").name
         if kind == "admin":
             from django.contrib.gis.db.models.functions import Intersection
             from apps.boundaries.models import AdminUnit
