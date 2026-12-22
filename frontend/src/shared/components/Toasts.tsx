@@ -2,17 +2,18 @@ import { CircleAlert, CircleCheck, Info, X } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
 type Kind = "success" | "error" | "info";
-type Toast = { id: number; kind: Kind; text: string };
+type Place = "top" | "bottom";   // both on the right; "bottom" is for signed in / signed out
+type Toast = { id: number; kind: Kind; text: string; place: Place };
 
-const ToastContext = createContext<(text: string, kind?: Kind) => void>(() => {});
+const ToastContext = createContext<(text: string, kind?: Kind, place?: Place) => void>(() => {});
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const seq = useRef(0);
   const dismiss = useCallback((id: number) => setToasts((t) => t.filter((x) => x.id !== id)), []);
-  const push = useCallback((text: string, kind: Kind = "info") => {
+  const push = useCallback((text: string, kind: Kind = "info", place: Place = "top") => {
     const id = ++seq.current;
-    setToasts((t) => [...t, { id, kind, text }]);
+    setToasts((t) => [...t, { id, kind, text, place }]);
     if (kind !== "error") setTimeout(() => dismiss(id), 6000);
   }, [dismiss]);
   // Plain-JS code (the Geo-Portal engine) shows toasts with
@@ -26,9 +27,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={push}>
       {children}
-      {toasts.length > 0 && (
-        <div className="toasts" role="status" aria-live="polite">
-          {toasts.map((t) => {
+      {(["top", "bottom"] as const).map((place) => toasts.some((t) => t.place === place) && (
+        <div key={place} className={`toasts toasts-${place}`} role="status" aria-live="polite">
+          {toasts.filter((t) => t.place === place).map((t) => {
             const I = Icon[t.kind];
             return (
               <div key={t.id} className={`toast toast-${t.kind}`}>
@@ -41,7 +42,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             );
           })}
         </div>
-      )}
+      ))}
     </ToastContext.Provider>
   );
 }

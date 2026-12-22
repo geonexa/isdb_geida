@@ -28,7 +28,7 @@ class AdminUnit(models.Model):
     class Meta:
         ordering = ["iso3", "level", "name"]
         indexes = [models.Index(fields=["iso3", "level"])]
-        verbose_name = "admin unit"
+        verbose_name = "administrative unit"
 
     def __str__(self):
         return f"{self.name} ({self.gid})"

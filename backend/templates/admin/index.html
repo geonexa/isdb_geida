@@ -1,0 +1,36 @@
+{% extends "admin/base_site.html" %}
+{% load admin_urls log %}
+{% block bodyclass %}{{ block.super }} overview{% endblock %}
+{% block coltype %}colM{% endblock %}
+{% block nav-breadcrumbs %}{% endblock %}
+
+{% block content %}
+<div class="cards">
+  {% for c in cards %}<a class="card{% if c.alert and c.number %} is-alert{% endif %}" href="{{ c.url }}">
+    <span class="card-title">{{ c.title }}</span><strong>{{ c.number }}</strong><span class="card-note">{{ c.note }}</span></a>{% endfor %}
+</div>
+
+<div class="panels">
+  {% if waiting is not None %}<section class="panel"><h2>Projects waiting for review</h2>
+    {% for p in waiting %}<a class="line" href="{% url 'admin:projects_project_change' p.pk %}"><span><b>{{ p.code }}</b> {{ p.title }}</span><small>{{ p.country_name }}{% if p.submitted_at %} · {{ p.submitted_at|date:"j M Y" }}{% endif %}</small></a>
+    {% empty %}<p class="none">No projects are waiting.</p>{% endfor %}</section>{% endif %}
+
+  {% if new_users is not None %}<section class="panel"><h2>Newest users</h2>
+    {% for u in new_users %}<a class="line" href="{% url 'admin:auth_user_change' u.pk %}"><span><b>{% firstof u.get_full_name u.get_username %}</b></span><small>{{ u.email }} · {{ u.date_joined|date:"j M Y" }}</small></a>
+    {% endfor %}</section>{% endif %}
+
+  {% if failed is not None %}<section class="panel"><h2>Analyses that failed this week</h2>
+    {% for r in failed %}<a class="line" href="{% url 'admin:analysis_modulerun_change' r.pk %}"><span><b>{{ r.module.title }}</b></span><small>{{ r.project.code }} · {{ r.created|date:"j M Y, H:i" }}</small></a>
+    {% empty %}<p class="none">Nothing failed.</p>{% endfor %}</section>{% endif %}
+
+  {% get_admin_log 6 as admin_log for_user user %}
+  <section class="panel"><h2>Your recent changes</h2>
+    {% for e in admin_log %}{% if e.is_deletion or not e.get_admin_url %}<div class="line"><span><b>{{ e.object_repr }}</b></span><small>{{ e.get_action_flag_display }} · {{ e.action_time|date:"j M Y, H:i" }}</small></div>
+    {% else %}<a class="line" href="{{ e.get_admin_url }}"><span><b>{{ e.object_repr }}</b></span><small>{{ e.get_change_message|truncatechars:70 }} · {{ e.action_time|date:"j M Y, H:i" }}</small></a>{% endif %}
+    {% empty %}<p class="none">No changes yet.</p>{% endfor %}</section>
+</div>
+
+<h2 class="all-tables">All tables</h2>
+<div id="content-main" class="app-list table-grid">{% include "admin/app_list.html" with app_list=app_list %}</div>
+{% endblock %}
+{% block sidebar %}{% endblock %}

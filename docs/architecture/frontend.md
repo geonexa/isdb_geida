@@ -55,7 +55,7 @@ to `shared/`; imports across features use the `@/` alias (`@/shared/api/client`)
 | `/projects/review` | Review queue | Reviewers |
 | `/projects/:code` | Project workspace | Depends on project status |
 | `/geoportal` | Data Catalog | Public |
-| `/analytics` | GIS workspace (GeoLibre) | Public today; can be limited to analysts |
+| `/analytics` | GIS workspace (GeoLibre) | Signed-in users only |
 | `/accounts/sign-in`, `/accounts/register`, `/accounts/verify`, `/accounts/password-reset/…` | Accounts | Public |
 
 `/geo-portal` and `/geo-portal/classic` redirect to `/geoportal`.

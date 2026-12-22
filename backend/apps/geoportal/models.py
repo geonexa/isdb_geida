@@ -16,7 +16,7 @@ class ProjectArea(models.Model):
 
     class Meta:
         ordering = ["-updated"]
-        verbose_name = "project area"
+        verbose_name = "saved map area"
 
     def __str__(self):
         return self.name

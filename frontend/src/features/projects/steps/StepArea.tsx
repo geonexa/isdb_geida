@@ -136,7 +136,7 @@ export function StepArea({ meta, project, onBack, onNext }: Props) {
     <div className="wizard-body">
       <div className="wizard-panel">
         <h2>Country and area of influence</h2>
-        <p className="muted">Where the project works in {project.country_name}. Analyses and indicators use this area.</p>
+        <p className="muted">Define the project area in {project.country_name}. Maps and analyses will use this area.</p>
 
         {saved && !preview && (
           <div className="area-card is-saved">

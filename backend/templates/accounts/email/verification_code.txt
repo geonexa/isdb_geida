@@ -1,9 +1,13 @@
-Hello {{ user.first_name|default:user.username }},
+{% autoescape off %}Dear {{ user.first_name|default:user.username }},
 
-Your GEIDA verification code is:
+Use the code below to verify your email address and activate your GEIDA account:
 
     {{ code }}
 
-It expires in {{ minutes }} minutes. If you didn't create a GEIDA account, you can ignore this email.
+This code expires in {{ minutes }} minutes. Do not share it with anyone.
+
+If you did not create a GEIDA account, you can ignore this email.
 
 GEIDA - IsDB Geoinformatics Data Platform
+This is an automated message. Please do not reply to this email.
+{% endautoescape %}

@@ -1,3 +1,6 @@
+import logging
+import re
+
 from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import (
@@ -6,8 +9,15 @@ from django.contrib.auth.forms import (
     SetPasswordForm,
     UserCreationForm,
 )
+from django.db import IntegrityError, transaction
+from django.db.models import Q
 
+from . import emails, otp
+
+log = logging.getLogger(__name__)
 User = get_user_model()
+# Names go into the emails GEIDA sends to an address nobody has verified yet: no links or markup.
+NOT_A_NAME = re.compile(r"[<>/\\:@\[\]{}|\x00-\x1f]|www\.|\.(com|net|org|info|io)\b", re.I)
 
 
 class StyledMixin:
@@ -41,9 +51,10 @@ class SignInForm(StyledMixin, AuthenticationForm):
 
 
 class RegisterForm(StyledMixin, UserCreationForm):
-    first_name = forms.CharField(label="First name", max_length=150)
-    last_name = forms.CharField(label="Last name", max_length=150)
+    first_name = forms.CharField(label="First name", max_length=60)
+    last_name = forms.CharField(label="Last name", max_length=60)
     email = forms.EmailField(label="Work email")
+    REGISTERED = "This email is already registered. Please sign in."
     accept = forms.BooleanField(label="I agree to use GEIDA data for IsDB project work", required=True)
 
     class Meta:
@@ -63,10 +74,27 @@ class RegisterForm(StyledMixin, UserCreationForm):
             self.fields[f].widget.attrs.update({"autocomplete": "new-password"})
         self.style_fields()
 
+    def _clean_name(self, field):
+        name = self.cleaned_data[field].strip()
+        if NOT_A_NAME.search(name):
+            raise forms.ValidationError("Enter a name without links or special characters.")
+        return name
+
+    def clean_first_name(self):
+        return self._clean_name("first_name")
+
+    def clean_last_name(self):
+        return self._clean_name("last_name")
+
     def clean_email(self):
         email = self.cleaned_data["email"].strip().lower()
-        if User.objects.filter(email__iexact=email).exists() or User.objects.filter(username__iexact=email).exists():
-            raise forms.ValidationError("An account with this email already exists. Sign in or reset your password.")
+        user = User.objects.filter(Q(email__iexact=email) | Q(username__iexact=email)).order_by("id").first()
+        if user and otp.is_unverified(user) and user.username == user.email == email:
+            # Registered but never verified (a typo, a lost code, or someone else using this address):
+            # registering again replaces it. Codes sent for the earlier password stop working.
+            self.instance = user
+        elif user:
+            raise forms.ValidationError(self.REGISTERED, code="registered")
         return email
 
     def _post_clean(self):
@@ -81,7 +109,11 @@ class RegisterForm(StyledMixin, UserCreationForm):
         user.email = self.cleaned_data["email"]
         user.is_active = False  # activated after email verification
         if commit:
-            user.save()
+            with transaction.atomic():
+                # Replacing an unverified registration: it may have been verified a moment ago.
+                if user.pk and not otp.is_unverified(User.objects.select_for_update().get(pk=user.pk)):
+                    raise IntegrityError("verified in the meantime")
+                user.save()
         return user
 
 
@@ -95,6 +127,13 @@ class ResetRequestForm(StyledMixin, PasswordResetForm):
         self.fields["email"].label = "Work email"
         self.fields["email"].widget.attrs.update({"autocomplete": "email", "autofocus": True, "placeholder": "name@isdb.org"})
         self.style_fields()
+
+    def send_mail(self, subject_template_name, email_template_name, context, from_email, to_email, **kwargs):
+        """GEIDA's own email. A failure is logged, not raised: an error would reveal that the account exists."""
+        try:
+            emails.send("password_reset", "Reset your GEIDA password", context, to_email)
+        except Exception:  # noqa: BLE001
+            log.exception("Couldn't send the password reset email to user %s", context["user"].pk)
 
 
 class NewPasswordForm(StyledMixin, SetPasswordForm):

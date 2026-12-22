@@ -19,6 +19,10 @@ Django admin under `/admin/`. It never renders the web app's pages.
 Each app has the same shape: `models.py`, `views.py` (plain JSON views), `urls.py`,
 `admin.py`, `tests*.py`, and `management/commands/` for data loaders.
 
+The admin is Django's own with GEIDA's look: `apps/core/admin_site.py` (menu and overview),
+`apps/core/admin_ui.py` (status labels, read-only tables), `templates/admin/` and
+`apps/core/static/admin/geida/`. A new table goes in its app's `admin.py` and in `MENU`.
+
 ## Settings
 
 ```

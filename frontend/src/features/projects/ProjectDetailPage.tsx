@@ -1,5 +1,5 @@
 import type * as maplibregl from "maplibre-gl";
-import { BadgeCheck, CheckCircle2, ChevronLeft, FileBarChart, FileText, FlaskConical, History, LayoutDashboard, MoreVertical, Pencil, Send, Target, Trash2, Undo2, Wrench } from "lucide-react";
+import { BadgeCheck, CheckCircle2, ChevronLeft, FileBarChart, FileText, FlaskConical, History, LayoutDashboard, Lock, MoreVertical, Pencil, Send, Target, Trash2, Undo2, Users, Wrench } from "lucide-react";
 import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
@@ -11,9 +11,9 @@ import { useToast } from "@/shared/components/Toasts";
 import { useBodyClass, useTitle } from "@/shared/lib/dom";
 import { applyVectorOverride, loadStyles, saveStyles, type LayerStyles } from "@/features/projects/layerStyle";
 import { legendSwatches } from "@/features/projects/vectorStyle";
-import { label, StatusChip, useMeta, useProject, useSetProject } from "@/features/projects/data";
+import { label, StatusChip, VisibilityTag, useMeta, useProject, useSetProject } from "@/features/projects/data";
 import { ProjectMap } from "@/features/projects/ProjectMap";
-import type { Evidence, PointPicker, Project, RunOutput } from "@/features/projects/types";
+import type { Evidence, PointPicker, Project, RunOutput, Visibility } from "@/features/projects/types";
 import { AnalysesTab } from "@/features/projects/workspace/AnalysesTab";
 import { ACTIVE, fileUrl, STAGE_PHASE, useEvidence, useReviewEvidence, useRun, useRuns } from "@/features/projects/workspace/data";
 import { LayerPanel, TableDrawer } from "@/features/projects/workspace/MapOverlays";
@@ -319,6 +319,23 @@ function Header({ p, meta }: { p: Project; meta: ReturnType<typeof useMeta>["dat
       toast(e instanceof ApiError ? e.message : "Couldn't do that.", "error");
     } finally { setBusy(false); }
   }
+  async function setVisibility(visibility: Visibility) {
+    const shared = visibility === "shared", when = p.status === "published" ? "" : " once it is published";
+    if (!(await confirm({
+      title: shared ? `Share ${p.code} with GEIDA users?` : `Make ${p.code} private?`,
+      message: shared ? `Anyone signed in to GEIDA will be able to view the project, its analyses and reports${when}. They can't edit it.`
+        : "Only the owner, reviewers and administrators will see it. Report links that were already shared keep working until they are revoked in Reports.",
+      confirmLabel: shared ? "Share" : "Make private",
+    }))) return;
+    setBusy(true);
+    try {
+      const res = await api<{ project: Project }>(`/api/projects/${p.code}/visibility/`, { method: "POST", body: { visibility } });
+      setProject(res.project);
+      toast(shared ? `Shared with GEIDA users${when}.` : "The project is private.", "success");
+    } catch (e) {
+      toast(e instanceof ApiError ? e.message : "Couldn't do that.", "error");
+    } finally { setBusy(false); }
+  }
   async function remove() {
     if (!(await confirm({ title: `Delete the draft ${p.code}?`, message: "The project, its area of influence, results framework and analyses are removed. This can't be undone.", confirmLabel: "Delete draft", tone: "danger" }))) return;
     await api(`/api/projects/${p.code}/`, { method: "DELETE" });
@@ -337,11 +354,15 @@ function Header({ p, meta }: { p: Project; meta: ReturnType<typeof useMeta>["dat
             {perms.can_submit && <MenuButton icon={Send} disabled={busy || p.missing_to_submit.length > 0} hint={p.missing_to_submit.length ? "Complete the project first" : ""} onClick={() => act("submit")}>Submit for review</MenuButton>}
             {perms.can_return && <MenuButton icon={Undo2} disabled={busy} onClick={() => setReturning((v) => !v)}>Return to owner</MenuButton>}
             {perms.can_publish && <MenuButton icon={CheckCircle2} disabled={busy || p.missing_to_submit.length > 0} hint={p.missing_to_submit.length ? "Complete the project first" : ""} onClick={() => act("publish")}>Publish</MenuButton>}
+            {perms.can_set_visibility && (p.visibility === "shared"
+              ? <MenuButton icon={Lock} disabled={busy} onClick={() => setVisibility("private")}>Make private</MenuButton>
+              : <MenuButton icon={Users} disabled={busy} onClick={() => setVisibility("shared")}>Share with GEIDA users</MenuButton>)}
             {perms.can_delete && <MenuButton icon={Trash2} danger onClick={remove}>Delete draft</MenuButton>}
           </ActionsMenu>
         </div>
         <h1 title={p.title}>{p.title}</h1>
         <p className="muted small">{p.country_name} · {label(meta?.sectors, p.sector) || "Sector not set"} · {p.stage ? label(meta?.stages, p.stage) : "Stage not set"}</p>
+        {perms.can_set_visibility && <VisibilityTag project={p} long />}
       </div>
       {returning && (
         <form className="return-box pw-return" onSubmit={(e) => { e.preventDefault(); act("return", { comment }); }}>

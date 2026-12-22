@@ -36,7 +36,7 @@ export function StepThemes({ meta, project, onBack, onNext }: Props) {
     <div className="wizard-body">
       <div className="wizard-panel">
         <h2>Themes and components</h2>
-        <p className="muted">Themes decide which analyses GEIDA offers for this project.</p>
+        <p className="muted">Select the project themes and list its main components. Themes decide which analyses GEIDA offers for this project.</p>
         <FormAlert text={alert} />
         <div className="chips" role="group" aria-label="Themes">
           {meta.themes.map((t) => (

@@ -1,11 +1,9 @@
 import { Link } from "react-router-dom";
 
-import { useAuth } from "@/features/auth/AuthContext";
-import { forUser, useSite } from "@/shared/lib/site";
+import { useSite } from "@/shared/lib/site";
 
 export function Footer() {
   const site = useSite();
-  const { user } = useAuth();
   return (
     <footer className="site-footer">
       <div className="footer-top">
@@ -16,7 +14,7 @@ export function Footer() {
         <nav className="footer-cols" aria-label="Footer">
           <div>
             <h2>Platform</h2>
-            <ul>{forUser(site.data?.primary, user).map((m) => <li key={m.slug}><Link to={`/${m.slug}`}>{m.name}</Link></li>)}</ul>
+            <ul>{site.data?.primary.map((m) => <li key={m.slug}><Link to={`/${m.slug}`}>{m.name}</Link></li>)}</ul>
           </div>
           <div>
             <h2>Knowledge Hub</h2>

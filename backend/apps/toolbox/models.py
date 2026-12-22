@@ -33,6 +33,7 @@ class ToolRun(models.Model):
 
     class Meta:
         ordering = ["-created"]
+        verbose_name = "toolbox run"
 
     def __str__(self):
         return f"#{self.pk} {self.tool} ({self.project_id})"
@@ -57,6 +58,10 @@ class ToolUpload(models.Model):
 
     class Meta:
         ordering = ["-created"]
+        verbose_name = "toolbox file"
+
+    def __str__(self):
+        return self.name
 
     @property
     def folder(self):

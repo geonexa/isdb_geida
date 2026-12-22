@@ -19,7 +19,8 @@ alignment" from *GEIDA Platform Development Working Plan* (27 Oct 2026).
 
 - Status: `draft → review → published`; reviewers can return (with a comment) or publish.
 - Owners edit their drafts; reviewers (staff or group **GEIDA reviewers**) edit anything.
-- Anyone sees published projects; drafts only by owner and reviewers.
+- `visibility`: `shared` (default) or `private`. Signed-in users see published, shared projects; everything
+  else is for the owner and reviewers. Owner or reviewer changes it: `POST /api/projects/<code>/visibility/`.
 - Code is unique, `AAA…` + digits (e.g. UGA1072); a duplicate offers "open it" (wizard) or *update* (import).
 - Valid draft = code, title, country. Submit/publish also needs sector, stage and an area.
 - Every record keeps `source` (manual / import / form) and `source_info` (e.g. form submitter).

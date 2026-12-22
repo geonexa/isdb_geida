@@ -1,0 +1,40 @@
+{% extends "admin/base.html" %}
+{% load static %}
+{% block title %}{% if cl %}{{ menu_name|default:cl.opts.verbose_name_plural|capfirst }}{% else %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }}{% endif %} | {{ site_title }}{% endblock %}
+
+{# GEIDA has one light theme. #}
+{% block dark-mode-vars %}{% endblock %}
+
+{% block extrahead %}{{ block.super }}
+<link rel="icon" href="{% static "admin/geida/favicon.ico" %}">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+{% endblock %}
+{# Last stylesheet of the page: page styles (forms, lists, login) come in earlier blocks. #}
+{% block responsive %}{{ block.super }}<link rel="stylesheet" href="{% static "admin/geida/admin.css" %}?v={{ look_version }}"><script src="{% static "admin/geida/admin.js" %}?v={{ look_version }}" defer></script>{% endblock %}
+
+{# Lists: "Users", not "Select user to change". #}
+{% block content_title %}{% if cl %}<h1>{{ menu_name|default:cl.opts.verbose_name_plural|capfirst }}</h1>{% else %}{{ block.super }}{% endif %}{% endblock %}
+
+{% block branding %}
+<a class="mark" href="{% url 'admin:index' %}" title="{{ site_header }}">
+  <img src="{% static "admin/geida/isdb-logo.png" %}" alt="Islamic Development Bank" class="mark-isdb">
+  <span class="mark-rule"></span>
+  <img src="{% static "admin/geida/geida-logo.png" %}" alt="GEIDA" class="mark-geida">
+  <span class="mark-name">Administration</span>
+</a>
+{% endblock %}
+
+{% block usertools %}{% if has_permission %}
+<div id="user-tools">
+  <a class="top-link" href="{{ site_url }}">Back to GEIDA</a>
+  <details class="account">
+    <summary aria-label="Account" title="{{ user.get_username }}">{{ user.get_username|first|upper }}</summary>
+    <div class="account-menu">
+      <p>{% firstof user.get_full_name user.get_username %}{% if user.email %}<span>{{ user.email }}</span>{% endif %}</p>
+      {% if user.has_usable_password %}<a href="{% url 'admin:password_change' %}">Change password</a>{% endif %}
+      <form id="logout-form" method="post" action="{% url 'admin:logout' %}">{% csrf_token %}<button type="submit">Sign out</button></form>
+    </div>
+  </details>
+</div>
+{% endif %}{% endblock %}

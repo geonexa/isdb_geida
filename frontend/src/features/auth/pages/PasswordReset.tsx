@@ -4,6 +4,8 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { ApiError, api } from "@/shared/api/client";
 import { Field, FormAlert } from "@/shared/components/Field";
+import { SubmitButton } from "@/shared/components/SubmitButton";
+import { useBusy } from "@/shared/lib/busy";
 import { useTitle } from "@/shared/lib/dom";
 
 export function ResetRequest() {
@@ -12,10 +14,11 @@ export function ResetRequest() {
   const [email, setEmail] = useState("");
   const [errors, setErrors] = useState<string[]>([]);
   const [err, setErr] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const { busy, begin, end } = useBusy();
   async function submit(e: FormEvent) {
     e.preventDefault();
-    setBusy(true); setErr(null); setErrors([]);
+    if (!begin()) return;
+    setErr(null); setErrors([]);
     try {
       await api("/api/auth/password-reset/", { method: "POST", body: { email } });
       navigate("/accounts/password-reset/sent");
@@ -23,7 +26,7 @@ export function ResetRequest() {
       if (ex instanceof ApiError && ex.fieldErrors.email) setErrors(ex.fieldErrors.email);
       else setErr(ex instanceof Error ? ex.message : String(ex));
     } finally {
-      setBusy(false);
+      end();
     }
   }
   return (
@@ -34,7 +37,7 @@ export function ResetRequest() {
       <FormAlert text={err} />
       <form className="form" noValidate onSubmit={submit}>
         <Field label="Work email" type="email" autoComplete="email" autoFocus placeholder="name@isdb.org" value={email} onChange={(e) => setEmail(e.target.value)} errors={errors} />
-        <button className="btn btn-dark btn-block" type="submit" disabled={busy}>Send reset link</button>
+        <SubmitButton busy={busy} label="Send reset link" busyLabel="Sending…" />
       </form>
       <p className="auth-switch">Remembered it? <Link to="/accounts/sign-in">Back to sign in</Link></p>
     </>
@@ -67,13 +70,14 @@ export function ResetConfirm() {
   const [form, setForm] = useState({ new_password1: "", new_password2: "" });
   const [errors, setErrors] = useState<Record<string, string[]>>({});
   const [err, setErr] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const { busy, begin, end } = useBusy();
 
   useEffect(() => { api<{ valid: boolean }>(url).then((r) => setValid(r.valid)).catch(() => setValid(false)); }, [url]);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    setBusy(true); setErr(null); setErrors({});
+    if (!begin()) return;
+    setErr(null); setErrors({});
     try {
       await api(url, { method: "POST", body: form });
       navigate("/accounts/password-reset/complete", { replace: true });
@@ -82,7 +86,7 @@ export function ResetConfirm() {
       else if (ex instanceof ApiError && Object.keys(ex.fieldErrors).length) setErrors(ex.fieldErrors);
       else setErr(ex instanceof Error ? ex.message : String(ex));
     } finally {
-      setBusy(false);
+      end();
     }
   }
 
@@ -108,7 +112,7 @@ export function ResetConfirm() {
           value={form.new_password1} onChange={(e) => setForm({ ...form, new_password1: e.target.value })} errors={errors.new_password1} />
         <Field label="Confirm new password" type="password" autoComplete="new-password"
           value={form.new_password2} onChange={(e) => setForm({ ...form, new_password2: e.target.value })} errors={errors.new_password2} />
-        <button className="btn btn-dark btn-block" type="submit" disabled={busy}>Save new password</button>
+        <SubmitButton busy={busy} label="Save new password" busyLabel="Saving…" />
       </form>
     </>
   );

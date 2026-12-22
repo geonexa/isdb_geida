@@ -22,6 +22,8 @@ class Module(models.Model):
 
     class Meta:
         ordering = ["title"]
+        verbose_name = "analysis"
+        verbose_name_plural = "available analyses"
 
     def __str__(self):
         return f"{self.id} {self.version}"
@@ -47,6 +49,10 @@ class ModuleRun(models.Model):
 
     class Meta:
         ordering = ["-created"]
+        verbose_name = "analysis run"
+
+    def __str__(self):
+        return f"#{self.pk} {self.module_id} ({self.project_id})"
 
     @property
     def workdir(self):
@@ -81,3 +87,6 @@ class Evidence(models.Model):
     class Meta:
         ordering = ["-created"]
         verbose_name_plural = "evidence"
+
+    def __str__(self):
+        return self.label

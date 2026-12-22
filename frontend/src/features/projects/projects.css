@@ -21,6 +21,17 @@ select.input { padding: 0 10px; }
 .pchip { display: inline-flex; align-items: center; height: 24px; padding: 0 9px; font-size: .78rem; font-weight: 700; letter-spacing: .02em; border: 1px solid var(--line); background: var(--sand); color: var(--ink-2); white-space: nowrap; vertical-align: middle; }
 .pchip-published, .pchip-new { background: #E7F3EB; border-color: #BFDDC8; color: #1F6B39; }
 .pchip-review, .pchip-update { background: #FBF4E6; border-color: #EAD6AE; color: #6B4E12; }
+.pvis { display: inline-flex; align-items: center; gap: 4px; font-size: .8rem; color: var(--ink-muted); white-space: nowrap; }
+.pvis .lucide { width: 13px; height: 13px; }
+.ptable .pvis { display: flex; margin-top: 4px; }
+.pvis-choice { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.pvis-choice legend { padding: 0; font-weight: 700; letter-spacing: -.02em; line-height: 1.1; }
+.pvis-choice label { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--line); cursor: pointer; }
+.pvis-choice label:hover { border-color: var(--ink-muted); }
+.pvis-choice label.is-on { border-color: var(--ink); background: var(--sand); }
+.pvis-choice input { width: 17px; height: 17px; margin: 3px 0 0; accent-color: var(--ink); flex: none; }
+.pvis-choice small { display: block; margin-top: 2px; font-size: .86rem; color: var(--ink-muted); }
+.pvis-choice p { margin: 4px 0 20px; }
 .pchip-error { background: #FDECEC; border-color: #F5C2C2; color: #8E1B1B; }
 .role { display: inline-block; padding: 1px 7px; font-size: .74rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; background: var(--sand); color: var(--ink-muted); }
 .role-measure { background: var(--teal); color: #fff; }
@@ -78,7 +89,7 @@ select.input { padding: 0 10px; }
 .plist-head h1 .lucide { width: 28px; height: 28px; }
 .plist-head p { margin: 0; }
 .plist-actions { display: flex; gap: 10px; }
-.pfilters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 14px 0; }
+.pfilters { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; padding: 14px 0; }
 .pfilters .psearch { grid-column: 1 / -1; }
 .pfilters .input { height: 40px; font-size: .9rem; }
 .psearch { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 10px; border: 1px solid #CFCFD3; background: var(--paper); }
@@ -123,8 +134,10 @@ select.input { padding: 0 10px; }
 .wizard-loading { padding: 40px var(--gutter); }
 .wizard-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(380px, 470px) 1fr; }
 .wizard-body.is-wide { grid-template-columns: 1fr 320px; }
-.wizard-body.is-wide:not(:has(.support-panel)) { grid-template-columns: minmax(0, 980px); justify-content: center; }
 .wizard-panel { display: flex; flex-direction: column; gap: 14px; min-height: 0; overflow: auto; padding: 24px 26px 0; border-right: 1px solid var(--line); background: var(--paper); }
+/* Without a side panel the whole step scrolls, so the scrollbar is at the window's edge. */
+.wizard-body.is-wide:not(:has(.support-panel)) { display: block; overflow: auto; }
+.wizard-body.is-wide:not(:has(.support-panel)) > .wizard-panel { box-sizing: border-box; max-width: 980px; min-height: 100%; margin: 0 auto; overflow: visible; border: 0; }
 .wizard-panel h2 { margin: 0; font-size: 1.4rem; }
 .wizard-panel > p.muted { margin: -6px 0 0; }
 .wizard-panel .input { height: 42px; }

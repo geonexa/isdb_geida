@@ -1,0 +1,29 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+{% block bodyclass %}{{ block.super }} login{% endblock %}
+{% block header %}{% endblock %}
+{% block nav-breadcrumbs %}{% endblock %}
+{% block nav-sidebar %}{% endblock %}
+{% block messages %}{% endblock %}
+{% block content_title %}{% endblock %}
+{% block content_subtitle %}{% endblock %}
+{% block content %}
+<div class="auth">
+  <aside class="auth-visual" style="--hero-img: url('{% static "admin/geida/hero.jpg" %}')"><p class="auth-brand"><span>GEIDA</span>Administration</p></aside>
+  <div class="auth-main">
+    <div class="mark"><img src="{% static "admin/geida/isdb-logo.png" %}" alt="Islamic Development Bank" class="mark-isdb"><span class="mark-rule"></span><img src="{% static "admin/geida/geida-logo.png" %}" alt="GEIDA" class="mark-geida"></div>
+    <div class="auth-card">
+      <h1>Sign in</h1>
+      <p class="auth-lead">For GEIDA administrators. Use your GEIDA account.</p>
+      {% if user.is_authenticated %}<p class="errornote">You're signed in as {{ user.get_username }}, which can't open the administration. Sign in with an administrator account, or <a href="{{ site_url }}">go back to GEIDA</a>.</p>{% endif %}
+      {% if form.errors %}{% for e in form.non_field_errors %}<p class="errornote">{{ e }}</p>{% empty %}<p class="errornote">Enter your email (or username) and password.</p>{% endfor %}{% endif %}
+      <form action="{{ app_path }}" method="post" id="login-form">{% csrf_token %}
+        <label for="id_username">Email or username</label>{{ form.username }}
+        <div class="field-top"><label for="id_password">Password</label><a href="/accounts/password-reset">Forgot password?</a></div>{{ form.password }}
+        <input type="hidden" name="next" value="{{ next }}">
+        <button type="submit" class="btn-block">Sign in</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

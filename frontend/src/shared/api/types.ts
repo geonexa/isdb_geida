@@ -7,14 +7,12 @@ export type User = {
   full_name: string;
   is_staff: boolean;
   is_reviewer: boolean;
-  is_analyst: boolean;
 };
 
 export type VerifyState = {
   masked_email: string;
   resend_wait: number;
   minutes: number;
-  dev_code: string | null;
 };
 
 export type Module = {
@@ -24,8 +22,6 @@ export type Module = {
   summary: string;
   features: string[];
   url?: string;
-  /** Only shown to users with one of these roles (e.g. "analyst"). */
-  roles?: string[];
 };
 
 export type CycleStage = {

@@ -23,14 +23,12 @@ PRIMARY = [
     {
         "slug": "analytics",
         "name": "Analytics",
-        # Add "roles": ["analyst"] to show it only to staff, reviewers and the "GEIDA analysts" group.
         "icon": "scan-search",
-        "summary": "The full GIS toolbox for analysts and trainers: layers, styling, processing and models.",
+        "summary": "The full GIS toolbox: layers, styling, processing and models.",
         "features": [
             "Full GeoLibre workspace with processing tools",
             "Build and test analysis chains",
             "Promote a proven chain to a curated module",
-            "For analysts and trainers",
         ],
     },
 ]
@@ -40,7 +38,7 @@ KNOWLEDGE_HUB = [
         "slug": "training",
         "name": "Training and certification",
         "icon": "graduation-cap",
-        "summary": "Foundation and Advanced GEIDA certification for IsDB staff and Regional Hubs.",
+        "summary": "Courses and professional certification.",
         "url": "https://geida-lms.terrawatch.net/",  # GEIDA LMS (external site)
         "features": [],
     },
@@ -48,14 +46,14 @@ KNOWLEDGE_HUB = [
         "slug": "case-studies",
         "name": "Case studies",
         "icon": "book-open",
-        "summary": "How Earth observation has supported real development projects.",
+        "summary": "Applications in development projects.",
         "features": [],
     },
     {
         "slug": "user-guide",
         "name": "User guide",
         "icon": "life-buoy",
-        "summary": "Step-by-step help for each part of GEIDA.",
+        "summary": "Guidance on using the platform.",
         "features": [],
     },
 ]

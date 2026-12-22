@@ -388,7 +388,7 @@ function ReportEditor({ p, id, onBack, onCreated }: { p: Project; id: number | n
               <h3 className="rep-h">Share</h3>
               {report.data.share.active ? (
                 <div className="rep-share">
-                  <p className="muted">Anyone with this link can open the latest version, without signing in{report.data.share.expires ? `, until ${fmtDate(report.data.share.expires)}` : ""}.</p>
+                  <p className="muted">Anyone with this link can open the latest version, without signing in, even if the project is private{report.data.share.expires ? `, until ${fmtDate(report.data.share.expires)}` : ""}.</p>
                   <div className="rep-share-row">
                     <input className="input" readOnly value={shareUrl} onFocus={(e) => e.target.select()} aria-label="Share link" />
                     <button type="button" className="btn btn-outline btn-sm" onClick={() => navigator.clipboard?.writeText(shareUrl).then(() => toastOk("Link copied."))}><Copy aria-hidden="true" />Copy</button>

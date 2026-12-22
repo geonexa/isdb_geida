@@ -1,0 +1,14 @@
+{% extends "accounts/email/base.html" %}
+{% block preview %}Use this code to verify your email address. It expires in {{ minutes }} minutes.{% endblock %}
+{% block heading %}Verify your email address{% endblock %}
+{% block body %}
+      <p style="margin:0 0 14px;">Dear {{ user.first_name|default:user.username }},</p>
+      <p style="margin:0 0 22px;">Use the code below to verify your email address and activate your GEIDA account.</p>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+        <tr><td align="center" bgcolor="#eef4f2" style="background-color:#eef4f2;border:1px solid #cfdeda;padding:20px 12px;">
+          <span style="font-family:Consolas,Menlo,'Courier New',monospace;font-size:34px;line-height:40px;font-weight:700;letter-spacing:8px;color:#0b3b47;">{{ code }}</span>
+        </td></tr>
+      </table>
+      <p style="margin:22px 0 14px;">This code expires in <strong>{{ minutes }} minutes</strong>. Do not share it with anyone.</p>
+      <p style="margin:0;color:#667073;font-size:13px;line-height:21px;">If you did not create a GEIDA account, you can ignore this email.</p>
+{% endblock %}

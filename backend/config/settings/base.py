@@ -53,7 +53,7 @@ SESSION_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SAMESITE = "Lax"
 
 INSTALLED_APPS = [
-    "django.contrib.admin",
+    "apps.core.admin_config.GeidaAdminConfig",  # django.contrib.admin with GEIDA's look
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
@@ -167,6 +167,17 @@ AUTH_PASSWORD_VALIDATORS = [
 AUTHENTICATION_BACKENDS = ["apps.accounts.backends.EmailOrUsernameBackend"]
 PASSWORD_RESET_TIMEOUT = 60 * 60 * 24  # reset links last 24 hours
 
+# Counters for apps/accounts/limits.py, shared by all web workers. Other caching stays per process.
+CACHES = {
+    "default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"},
+    "limits": {
+        "BACKEND": "django.core.cache.backends.redis.RedisCache",
+        "LOCATION": os.getenv("REDIS_URL", "redis://localhost:6379/0"),
+        "KEY_PREFIX": "geida-limits",
+        "OPTIONS": {"socket_connect_timeout": 1, "socket_timeout": 1},
+    },
+}
+
 OTP_TTL_SECONDS = 600
 OTP_MAX_ATTEMPTS = 5
 OTP_RESEND_COOLDOWN = 60
@@ -175,6 +186,7 @@ OTP_RESEND_COOLDOWN = 60
 LANGUAGE_CODE = "en"
 TIME_ZONE = "Asia/Riyadh"
 USE_I18N = True
+FORMAT_MODULE_PATH = "config.formats"
 USE_TZ = True
 
 # Static files are only the admin's; the React app has its own build.

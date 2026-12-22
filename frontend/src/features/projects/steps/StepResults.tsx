@@ -75,7 +75,7 @@ export function StepResults({ meta, project, onBack, onNext }: Props) {
     <div className="wizard-body is-wide">
       <div className="wizard-panel">
         <h2>Results Framework</h2>
-        <p className="muted">Indicators from the project logframe. Link each to an IsDB Core Result Indicator (CRI) where one applies; leave the CRI blank for project-specific indicators.</p>
+        <p className="muted">Add the project indicators and link them to IsDB Core Result Indicators (CRIs) where applicable.</p>
         <FormAlert text={alert} />
         <ol className="ind-list">
           {rows.map((r, i) => {

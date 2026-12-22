@@ -11,6 +11,8 @@ cell drains to the edge. D8 pointers use WhiteboxTools' encoding (1 NE, 2 E, 4 S
 128 N).
 """
 import json
+import os
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -46,11 +48,16 @@ def flow(ctx, dem):
         ctx.log("Flow direction and accumulation reused from the cache")
         return f
     folder.mkdir(parents=True, exist_ok=True)
-    whitebox.plain_tif(dem, f.dem)
-    wbt = whitebox.tools(folder, log=ctx.log)
-    whitebox.call(wbt, "breach_depressions_least_cost", f.dem.name, f.filled.name, dist=BREACH_MAX_CELLS, fill=True)
-    whitebox.call(wbt, "d8_pointer", f.filled.name, f.dir.name)
-    whitebox.call(wbt, "d8_flow_accumulation", f.filled.name, f.acc.name, out_type="cells")
+    # Built aside and moved in when complete, so another run on the same DEM never reads an unfinished file.
+    with tempfile.TemporaryDirectory(prefix="building-", dir=folder) as tmp:
+        new = Flow(tmp, dem.grid)
+        whitebox.plain_tif(dem, new.dem)
+        wbt = whitebox.tools(tmp, log=ctx.log)
+        whitebox.call(wbt, "breach_depressions_least_cost", f.dem.name, f.filled.name, dist=BREACH_MAX_CELLS, fill=True)
+        whitebox.call(wbt, "d8_pointer", f.filled.name, f.dir.name)
+        whitebox.call(wbt, "d8_flow_accumulation", f.filled.name, f.acc.name, out_type="cells")
+        for name in ("dem", "filled", "dir", "acc"):   # acc last: the check above looks for it
+            os.replace(getattr(new, name), getattr(f, name))
     return f
 
 

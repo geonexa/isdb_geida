@@ -42,7 +42,8 @@ stateDiagram-v2
 
 - **Draft**: visible to the owner and reviewers only.
 - **Under review**: waiting in the review queue (`/projects/review`).
-- **Published**: visible to every signed-in user. Projects are never shown to visitors who are not
+- **Published**: visible to every signed-in user, or only to the owner and reviewers when the owner
+  chose **Private** (asked in the last onboarding step; changed later from the project's ⋮ menu). Projects are never shown to visitors who are not
   signed in: project pages send them to sign in first.
 
 Every action is recorded in the project's Activity log.
@@ -179,8 +180,8 @@ project (analysis happens in a project's [Analyses](../analyses/index.md) and [T
 ## Analytics
 
 `/analytics` is the full GIS workspace (GeoLibre): add data from files and services,
-style layers, run processing tools and models, and print maps. It is intended for
-analysts and trainers, and can be limited to them (see [Users and roles](roles.md)).
+style layers, run processing tools and models, and print maps. It is open to every
+signed-in user.
 
 **Project layers.** At the top of the Layers panel (first on the left rail; drag its edge to widen it), choose one of your projects: the panel lists its area of
 influence, the map outputs of its finished analysis runs (rasters and vectors) and its Toolbox results, newest

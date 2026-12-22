@@ -57,7 +57,7 @@ tar czf geida-media-$(date +%F).tar.gz -C ~/isdb_geida/backend media
 | Refresh a country's OSM data | Delete `DATA_DIR/osm/<region>.osm.pbf`; the next run downloads the current extract |
 | Free disk space | Delete the contents of `DATA_DIR` (`.cache/`, rebuilt on demand) |
 | Renew the certificate | Automatic with certbot's timer; check with `sudo certbot renew --dry-run` |
-| Add a reviewer or analyst | `/admin` → *Users* → groups `GEIDA reviewers` / `GEIDA analysts` |
+| Add a reviewer | `/admin` → *Users* → the person's page → *Role* |
 
 ## Monitoring
 

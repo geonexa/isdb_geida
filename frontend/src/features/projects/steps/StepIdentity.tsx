@@ -67,12 +67,12 @@ export function StepIdentity({ meta, project, onDone }: Props) {
     <div className="wizard-body">
       <form className="wizard-panel" onSubmit={submit} noValidate>
         <h2>Identity</h2>
-        <p className="muted">The minimum to start: code, title and country. Everything else can be filled in later.</p>
+        <p className="muted">Enter the project information. You can edit these details later.</p>
         <FormAlert text={alert} />
         {exists && (
           <div className="alert alert-warn" role="alert">
             <div>
-              <strong>{exists.code} already exists</strong> ({exists.title}).{" "}
+              <strong>{exists.code} already exists</strong>{exists.title ? ` (${exists.title})` : ""}.{" "}
               {exists.can_edit ? <Link className="text-link" to={`/projects/${exists.code}/edit`}>Open it to update it</Link>
                 : exists.visible ? <Link className="text-link" to={`/projects/${exists.code}`}>View it</Link>
                 : "Ask its owner or a reviewer to update it."}

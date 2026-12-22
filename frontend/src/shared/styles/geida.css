@@ -108,6 +108,7 @@ button, input { font: inherit; color: inherit; }
 .menu-item:hover, .menu-item.is-active { background: var(--sand); }
 .menu-item .lucide, .menu-item [data-lucide] { margin-top: 2px; color: var(--teal); }
 .menu-title { display: block; }
+.menu-title .menu-ext { display: inline-block; margin-top: 0; }
 .menu-ext { width: 14px; height: 14px; margin-left: 4px; vertical-align: -2px; opacity: .6; }
 .menu-desc { display: block; font-weight: 400; font-size: .85rem; line-height: 1.4; color: var(--ink-muted); margin-top: 2px; }
 .menu-user { margin: 0; padding: 10px 12px 8px; border-bottom: 1px solid var(--line); font-weight: 700; }
@@ -316,6 +317,8 @@ button, input { font: inherit; color: inherit; }
    ========================================================================== */
 .toasts { font-family: var(--font); line-height: 1.55; color: var(--ink); position: fixed; top: calc(var(--header-h) + 16px); right: 16px; z-index: 80; display: grid; gap: 10px; width: min(420px, calc(100vw - 32px)); }
 .page-auth .toasts { top: 16px; }
+/* Signed in / signed out. */
+.toasts.toasts-bottom, .page-auth .toasts.toasts-bottom { top: auto; bottom: 16px; }
 .toast { display: flex; align-items: flex-start; gap: 10px; padding: 14px 14px 14px 16px; background: var(--paper); border: 1px solid var(--line); border-left: 3px solid var(--teal); box-shadow: var(--shadow-pop); font-size: .95rem; animation: toast-in .25s ease; }
 .toast > .lucide { margin-top: 2px; color: var(--teal); }
 .toast span { flex: 1; }
@@ -399,6 +402,10 @@ button, input { font: inherit; color: inherit; }
 .checkbox { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--ink); flex: none; }
 .check.has-error { color: var(--danger); }
 .btn-block { width: 100%; min-height: 50px; font-size: 1rem; }
+.btn.btn-block:disabled { opacity: 1; background: #6b6b70; color: #fff; cursor: not-allowed; }
+.btn-block[aria-busy="true"] { cursor: progress; }
+.btn-spin { width: 18px; height: 18px; animation: gis-spin .8s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .btn-spin { animation-duration: 2.4s; } }
 .link-btn { border: 0; background: none; padding: 0; font-weight: 600; color: var(--ink); cursor: pointer; box-shadow: inset 0 -1px 0 currentColor; }
 .link-btn:disabled { color: var(--ink-muted); box-shadow: none; cursor: default; }
 .alert { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; margin-bottom: 20px; font-size: .95rem; border: 1px solid var(--line); background: var(--sand); }
@@ -459,6 +466,3 @@ button, input { font: inherit; color: inherit; }
 .gis-loading .tb-spin { width: 18px; height: 18px; border: 2px solid var(--line); border-top-color: var(--teal); border-radius: 50%; animation: gis-spin .8s linear infinite; }
 @keyframes gis-spin { to { transform: rotate(360deg); } }
 
-/* Analytics workspace, for users without the analyst role */
-.gis-locked { max-width: 640px; }
-.gis-locked > .lucide { width: 36px; height: 36px; color: var(--teal); margin-bottom: 12px; }

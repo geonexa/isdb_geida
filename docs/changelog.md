@@ -177,6 +177,15 @@ Changes merged but not yet deployed go here, then move under a dated heading at 
   `area_baseline` modules that used it; Population, Access to services, Slope and Land cover replace them.
 
 ### Changed
+- **Registration steps**: the verification code is checked when **Verify email** is clicked, not as soon as the sixth digit is typed. Registering an email that already has an account shows a message with a link to sign in.
+- **Analyst role removed**: it gave nothing beyond User. Roles are User, Reviewer, Staff and Administrator; anyone in the old `GEIDA analysts` group becomes a User (migration `projects/0006`).
+- **Who sees a published project**: the last onboarding step asks, **Shared with GEIDA users** (default, as before) or **Private** (owner, reviewers, administrators). Changed later from the project's ⋮ menu or the administration, and kept in the project history. Label and filter in the project list. New migration `projects/0005`.
+- **Administration (`/admin/`) in GEIDA's look**: same logos, font, colours and sign-in page; side menu by subject; an overview page with projects waiting for review, new users and failed analyses. Every table is there, including indicators, documents, report versions and admin activity. Users have one role (User, Reviewer, Staff, Administrator) and actions to change it, activate, deactivate and send a password reset. Records GEIDA writes itself (runs, history, activity) are read-only. A project's status can only move forward with its identity fields and area, and the change is kept in its history. New migrations change names only.
+- **Account security**: the verification code is only ever in the email (removed from the page, the API and the session, in development too: read it in the runserver console). Password guesses, registrations, codes and reset emails are limited, on `/admin/` too (`apps/accounts/limits.py`, counters in Redis). An account deactivated by an administrator can't be reactivated with a code. Registering again replaces an unverified account, and earlier codes stop working. Links after sign-in stay on GEIDA.
+- **Account emails restyled**: the verification code and password reset emails have an HTML design with the IsDB and GEIDA logos (one 17 KB image inside the message, nothing to download), clearer text and a plain-text version (`apps/accounts/emails.py`, `templates/accounts/email/`). Needs Django 6.0 or later.
+- **Account forms show progress**: sign in, create account, verify email and password reset show a spinner and "Signing in…", "Creating account…" while they run, and send one request however often the button is clicked.
+- **Analytics needs sign-in**, like Projects: visitors opening `/analytics` go to the sign-in page and come back afterwards.
+- **Project onboarding text**: shorter, clearer introductions on all five steps.
 - **Data Catalog page hidden**: removed from the navbar and home page; `/geoportal` opens Projects. Its layers are in each project's Analyses tab (code kept; `HIDDEN` in `apps/core/modules.py`).
 - **No limits on runs**: the caps of 5 analysis runs and 4 Toolbox runs at once per project are removed; runs wait in the worker queue.
 - **Analytics page trimmed** (GeoLibre's UI profile in `frontend/gis/apps/web/public/deployment.json`, locked so
@@ -272,6 +281,12 @@ Changes merged but not yet deployed go here, then move under a dated heading at 
   *2D map* (country, region or around the main map).
 
 ### Fixed
+- **Administration**: the title no longer covers the search box on tables without an Add button; evidence, map layouts
+  and map templates with empty details can be saved; pages carry the same names as the menu; a changed stylesheet is
+  fetched at once. Deleting a run, Toolbox file, report or project now also deletes its files, from the administration too.
+- **Water analyses started at the same moment could fail** ("Failed to parse config_file.json"): runs shared one
+  WhiteboxTools settings file. Each run now uses its own temporary copy of the program, and flow files kept for reuse
+  are moved into place only when complete. The system's temporary folder must allow executables.
 - Analytics: the Layers and Browser labels in the left icon bar showed upside down in some browsers; they now sit upright under the icon in every browser (rotation removed from the markup, not only overridden in CSS).
 - Project header: the ⋮ actions menu sat inside a paragraph (invalid HTML, a console warning).
 - Analytics: GeoLibre's `deployment.json` and `admin-profile.json` were fetched from the site root instead of

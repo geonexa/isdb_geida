@@ -7,7 +7,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "@/shared/api/client";
 import { useAuth } from "@/features/auth/AuthContext";
 import { useTitle } from "@/shared/lib/dom";
-import { label, StatusChip, useMeta } from "@/features/projects/data";
+import { label, StatusChip, VISIBILITIES, VisibilityTag, useMeta } from "@/features/projects/data";
 import { ProjectMap } from "@/features/projects/ProjectMap";
 import type { BBox, ProjectItem } from "@/features/projects/types";
 
@@ -25,6 +25,7 @@ export default function ProjectListPage({ tab: initialTab = "all" }: { tab?: Tab
   const [sector, setSector] = useState("");
   const [stage, setStage] = useState("");
   const [status, setStatus] = useState("");
+  const [visibility, setVisibility] = useState("");
 
   const params = new URLSearchParams();
   if (q) params.set("q", q);
@@ -33,6 +34,7 @@ export default function ProjectListPage({ tab: initialTab = "all" }: { tab?: Tab
   if (stage) params.set("stage", stage);
   if (tab === "review") params.set("status", "review");
   else if (status) params.set("status", status);
+  if (visibility && tab !== "review") params.set("visibility", visibility);
   if (tab === "mine") params.set("mine", "1");
 
   const list = useQuery({
@@ -105,6 +107,12 @@ export default function ProjectListPage({ tab: initialTab = "all" }: { tab?: Tab
               {meta.data?.statuses.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
           )}
+          {tab !== "review" && user && (
+            <select className="input" value={visibility} onChange={(e) => setVisibility(e.target.value)} aria-label="Visibility">
+              <option value="">Any visibility</option>
+              {VISIBILITIES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
+          )}
         </div>
 
         <div className="ptable-wrap">
@@ -131,7 +139,7 @@ export default function ProjectListPage({ tab: initialTab = "all" }: { tab?: Tab
                     <td>{label(meta.data?.sectors, p.sector)}</td>
                     <td>{p.stage}</td>
                     <td className="nowrap">{p.area ? `${Math.round(p.area.area_km2).toLocaleString()} km²` : <span className="muted">—</span>}</td>
-                    <td><StatusChip status={p.status} /></td>
+                    <td><StatusChip status={p.status} /><VisibilityTag project={p} /></td>
                   </tr>
                 ))}
               </tbody>

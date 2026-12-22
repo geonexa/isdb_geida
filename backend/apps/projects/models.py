@@ -44,6 +44,7 @@ class Project(models.Model):
     components = models.JSONField(default=list, blank=True)  # [{name, description}]
 
     status = models.CharField(max_length=10, choices=C.STATUSES, default="draft", db_index=True)
+    visibility = models.CharField("visible after publishing", max_length=10, choices=C.VISIBILITIES, default="shared")
     source = models.CharField(max_length=10, choices=C.SOURCES, default="manual")
     source_info = models.JSONField(default=dict, blank=True)  # e.g. form submitter, import file
     review_comment = models.TextField(blank=True)
@@ -75,7 +76,10 @@ class ProjectArea(models.Model):
     updated = models.DateTimeField(auto_now=True)
 
     class Meta:
-        verbose_name = "project area of influence"
+        verbose_name = "project area"
+
+    def __str__(self):
+        return f"Area of {self.project}"
 
 
 class Indicator(models.Model):
@@ -97,6 +101,9 @@ class Indicator(models.Model):
     class Meta:
         ordering = ["order", "id"]
 
+    def __str__(self):
+        return self.statement
+
 
 class ProjectDocument(models.Model):
     project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name="documents")
@@ -108,6 +115,9 @@ class ProjectDocument(models.Model):
     class Meta:
         ordering = ["order", "id"]
 
+    def __str__(self):
+        return self.title or self.url
+
 
 class ProjectLog(models.Model):
     project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name="log")
@@ -118,6 +128,11 @@ class ProjectLog(models.Model):
 
     class Meta:
         ordering = ["-created"]
+        verbose_name = "project history entry"
+        verbose_name_plural = "project history"
+
+    def __str__(self):
+        return f"{self.project}: {self.action}"
 
 
 # Map export layouts: kept per user, so they follow the user to any computer or browser ----------------------
@@ -132,6 +147,9 @@ class MapLayout(models.Model):
     class Meta:
         constraints = [models.UniqueConstraint(fields=["user", "project"], name="unique_map_layout_per_user_project")]
 
+    def __str__(self):
+        return f"{self.user}: {self.project}"
+
 
 class MapTemplate(models.Model):
     """A map export layout a user saved under a name, to reuse on any project."""
@@ -145,9 +163,18 @@ class MapTemplate(models.Model):
         ordering = ["-saved"]
         constraints = [models.UniqueConstraint(fields=["user", "name"], name="unique_map_template_name_per_user")]
 
+    def __str__(self):
+        return self.name
+
 
 class MapSettings(models.Model):
     """A user's map export settings (export resolution)."""
 
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, primary_key=True, related_name="map_settings")
     dpi = models.PositiveSmallIntegerField(default=300)
+
+    class Meta:
+        verbose_name = verbose_name_plural = "map settings"
+
+    def __str__(self):
+        return f"Map settings of {self.user}"

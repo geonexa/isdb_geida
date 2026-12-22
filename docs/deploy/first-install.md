@@ -122,5 +122,5 @@ directory is private: `chmod o+x /home/ecduser`.
 | Worker | Run *Area profile* on a test project | Run finishes; `journalctl -u geida-worker` shows it |
 | Email | Register a test account | Verification code arrives |
 
-Then create the reviewer and analyst accounts ([Users and roles](../introduction/roles.md))
+Then create the reviewer accounts ([Users and roles](../introduction/roles.md))
 and record the installation in the [Changelog](../changelog.md).

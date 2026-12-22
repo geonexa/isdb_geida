@@ -33,13 +33,13 @@ four working weeks. **Production first, new features second.**
 |---|---|---|---|
 | S1 | If `DJANGO_ENV` is missing on the server, Django loads **development settings** (DEBUG on, dev secret key). The systemd units don't set it; it relies on `.env` | `config/settings/__init__.py`, `deploy/systemd/*.service` | Default to production; require an explicit `DJANGO_ENV=development` locally; set it in both units |
 | S2 | Toolbox accepts **`.vrt` uploads**. A VRT can make GDAL read any file on the server (other projects, `.env`) or fetch URLs (SSRF) | `toolbox/views.py:38`, `toolbox/inputs.py` | Drop `.vrt`; open uploads with an allowed-driver list; block `/vsicurl/` for uploaded files |
-| S3 | **No sign-in throttling**: unlimited password guessing on `/api/auth/sign-in/` and `/admin/` | `accounts/views.py` | Per-IP and per-account limit (django-axes or cache-based); restrict `/admin/` by IP in Apache |
+| S3 | **No sign-in throttling**: unlimited password guessing on `/api/auth/sign-in/` and `/admin/` | `accounts/views.py` | **Done 22 Dec** (limits on sign-in and `/admin/`; restricting `/admin/` by IP is still open). Per-IP and per-account limit (django-axes or cache-based); restrict `/admin/` by IP in Apache |
 
 ### Security, medium
 
 | # | Loophole | Fix |
 |---|---|---|
-| S4 | Open sign-up, verification and password-reset emails unthrottled (email flooding); resend cooldown is per session | Rate limit per IP and email; decide invite-only or IsDB domain allow-list |
+| S4 | Open sign-up, verification and password-reset emails unthrottled (email flooding); resend cooldown is per session | **Limits done 22 Dec**; who may register is still to be decided. Rate limit per IP and email; decide invite-only or IsDB domain allow-list |
 | S5 | `layer_clip`, tile proxy, place search, unit union work **without sign-in**: anyone can trigger heavy raster clips and Nominatim searches (IP ban risk) | Require sign-in and throttle |
 | S6 | Project owner can **accept evidence from their own runs** (self-approval) | Accept/reject for reviewers only |
 | S7 | Import Excel and boundaries zip have **no size or unzip limits** (zip bomb) | Cap upload size, uncompressed size and file count |

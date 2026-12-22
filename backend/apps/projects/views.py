@@ -40,6 +40,7 @@ def _perms(user, p):
         "can_submit": editable and p.status == "draft",
         "can_return": reviewer and p.status in ("review", "published"),
         "can_publish": reviewer and p.status in ("draft", "review"),
+        "can_set_visibility": user.is_authenticated and (reviewer or p.owner_id == user.id),
         "can_delete": user.is_authenticated and p.status == "draft" and (reviewer or p.owner_id == user.id),
     }
 
@@ -112,6 +113,10 @@ def project_list(request):
         qs = qs.filter(sector=g["sector"])
     if g.get("stage"):
         qs = qs.filter(stage=g["stage"])
+    if g.get("visibility") == "shared":     # what other users can really see now
+        qs = qs.filter(status="published", visibility="shared")
+    elif g.get("visibility") == "private":
+        qs = qs.exclude(status="published", visibility="shared")
     if g.get("mine") and request.user.is_authenticated:
         qs = qs.filter(owner=request.user)
     if g.get("q"):
@@ -145,7 +150,8 @@ def _create(request):
     if existing:
         return JsonResponse({
             "error": f"{existing.code} already exists. Open it to update it instead.",
-            "exists": {"code": existing.code, "title": existing.title,
+            "exists": {"code": existing.code,
+                       "title": existing.title if can_view(request.user, existing) else "",
                        "can_edit": can_edit(request.user, existing),
                        "visible": can_view(request.user, existing)},
         }, status=409)
@@ -382,6 +388,17 @@ def project_action(request, code, action):
         if missing:
             return error("The project needs its identity fields and an area before publishing.", missing=missing)
         p.status, p.published_at, p.review_comment = "published", now, ""
+    elif action == "visibility":
+        if not perms["can_set_visibility"]:
+            return error("Only the project's owner or a reviewer can change who sees it.", status=403)
+        value = data.get("visibility")
+        if value not in dict(C.VISIBILITIES):
+            return error("Choose who can see the project.")
+        if value != p.visibility:
+            p.visibility = value
+            p.save(update_fields=["visibility", "updated"])
+            log(p, request.user, "visibility changed", visibility=value)
+        return _detail(request, p)
     else:
         return error("Unknown action.", status=404)
     p.save()

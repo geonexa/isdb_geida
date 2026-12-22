@@ -1,0 +1,6 @@
+{% url "admin:index" as index_path %}<button class="sticky toggle-nav-sidebar" id="toggle-nav-sidebar" aria-label="Show or hide the menu"></button>
+<nav class="sticky" id="nav-sidebar" aria-label="Sidebar">
+  <a class="nav-home{% if request.path == index_path %} is-active{% endif %}" href="{% url 'admin:index' %}">Overview</a>
+  <input type="search" id="nav-filter" placeholder="Find a table" aria-label="Find a table">
+  {% include 'admin/app_list.html' with app_list=available_apps %}
+</nav>

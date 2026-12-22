@@ -5,7 +5,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/features/auth/AuthContext";
 import { NamedIcon } from "@/shared/components/icons";
 import { useToast } from "@/shared/components/Toasts";
-import { forUser, useSite } from "@/shared/lib/site";
+import { useSite } from "@/shared/lib/site";
 
 export function Logos() {
   return (
@@ -46,7 +46,9 @@ export function Navbar() {
 
   async function onSignOut() {
     await signOut();
-    toast("You've signed out.", "success");
+    setOpen(null);      // already on the home page: no route change to close the menu
+    setNavOpen(false);
+    toast("You've signed out.", "success", "bottom");
     navigate("/");
   }
 
@@ -55,7 +57,7 @@ export function Navbar() {
       <Logos />
       <nav className={`primary-nav${navOpen ? " is-open" : ""}`} id="primary-nav" aria-label="Main">
         <ul className="nav-list">
-          {forUser(site.data?.primary, user).map((m) => (
+          {site.data?.primary.map((m) => (
             <li key={m.slug}>
               <Link to={`/${m.slug}`} className={`nav-link${active === m.slug ? " is-active" : ""}`} aria-current={active === m.slug ? "page" : undefined}>
                 {m.name}

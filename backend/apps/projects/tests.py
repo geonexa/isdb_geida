@@ -314,3 +314,61 @@ class ProjectLayersTests(TestCase):
             res = self.client.get(f"/api/projects/AZE1028/layers/run-{r.pk}-ramp/raster/")
             self.assertEqual(json.loads(res["X-GEIDA-Style"])["palette"], ["#FFFFCC", "#006837"])
             self.assertEqual(self.client.get(f"/api/projects/AZE1028/layers/run-{r.pk}-nope/raster/").status_code, 404)
+
+
+class VisibilityTests(TestCase):
+    """Every role against every status and visibility, on the project and on what hangs from it."""
+
+    @classmethod
+    def setUpTestData(cls):
+        U = get_user_model()
+        make = lambda name, **kw: U.objects.create_user(name, f"{name}@example.org", "pw-123456!", **kw)  # noqa: E731
+        cls.owner, cls.other, cls.reviewer = make("ow"), make("ot"), make("rv", is_staff=True)
+        cls.p = Project.objects.create(code="AZE1", title="Secret canal", country_iso3="AZE", country_name="Azerbaijan", owner=cls.owner)
+
+    def post(self, user, body, url="/api/projects/AZE1/visibility/"):
+        self.client.force_login(user)
+        return self.client.post(url, json.dumps(body), content_type="application/json")
+
+    def test_who_sees_what(self):
+        self.assertEqual(self.p.visibility, "shared")
+        urls = ["/api/projects/AZE1/", "/api/projects/AZE1/layers/", "/api/analysis/runs/?project=AZE1",
+                "/api/analysis/evidence/?project=AZE1", "/api/toolbox/AZE1/runs/", "/api/reports/AZE1/"]
+        for status in ("draft", "review", "published"):
+            for visibility in ("shared", "private"):
+                Project.objects.update(status=status, visibility=visibility)
+                open_to_all = (status, visibility) == ("published", "shared")
+                for user, sees in ((self.owner, True), (self.reviewer, True), (self.other, open_to_all), (None, False)):
+                    with self.subTest(status=status, visibility=visibility, user=user and user.username):
+                        self.client.logout()
+                        if user:
+                            self.client.force_login(user)
+                        for url in urls:
+                            self.assertEqual(self.client.get(url).status_code == 200, sees, url)
+                        if user:
+                            for query, listed in (("", sees), ("?visibility=shared", open_to_all), ("?visibility=private", sees and not open_to_all)):
+                                found = [p["code"] for p in self.client.get(f"/api/projects/{query}").json()["projects"]]
+                                self.assertEqual(found == ["AZE1"], listed, query)
+
+    def test_change(self):
+        Project.objects.update(status="published")
+        self.assertEqual(self.post(self.other, {"visibility": "private"}).status_code, 403)
+        self.assertEqual(self.post(self.owner, {"visibility": "everyone"}).status_code, 400)
+        r = self.post(self.owner, {"visibility": "private"})
+        self.assertEqual((r.status_code, r.json()["project"]["visibility"]), (200, "private"))
+        self.assertEqual(self.post(self.other, {"visibility": "shared"}).status_code, 404)
+        self.assertEqual(self.post(self.reviewer, {"visibility": "shared"}).status_code, 200)
+        self.assertEqual(self.p.log.filter(action="visibility changed").count(), 2)
+
+    def test_title_of_a_hidden_project_is_not_told(self):
+        r = self.post(self.other, {"code": "AZE1", "title": "x", "country_iso3": "AZE"}, "/api/projects/")
+        self.assertEqual(r.status_code, 409)
+        self.assertNotIn("Secret", r.content.decode())
+
+    def test_admin_action(self):
+        boss = get_user_model().objects.create_superuser("boss", "boss@example.org", "pw-123456!")
+        self.client.force_login(boss)
+        self.client.post("/admin/projects/project/", {"action": "make_private", "_selected_action": [self.p.pk]})
+        self.p.refresh_from_db()
+        self.assertEqual(self.p.visibility, "private")
+        self.assertTrue(self.p.log.filter(action="visibility changed", user=boss).exists())

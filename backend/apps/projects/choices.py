@@ -55,6 +55,8 @@ HUBS = [
 ]
 
 STATUSES = [("draft", "Draft"), ("review", "Under review"), ("published", "Published")]
+# Who sees a project once it is published (access.py). Drafts and projects under review are always private.
+VISIBILITIES = [("shared", "Shared with GEIDA users"), ("private", "Private")]
 SOURCES = [("manual", "Manual entry"), ("import", "Bulk import"), ("form", "Submission form")]
 AREA_METHODS = [
     ("upload", "Uploaded file"),

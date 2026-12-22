@@ -21,7 +21,7 @@ const ProjectDetailPage = lazy(() => import("@/features/projects/ProjectDetailPa
 const ProjectWizard = lazy(() => import("@/features/projects/ProjectWizard"));
 const ImportPage = lazy(() => import("@/features/projects/ImportPage"));
 const lazyEl = (el: React.ReactNode) => <Suspense fallback={null}>{el}</Suspense>;
-/** Project pages: signed-in users only. */
+/** Project pages and Analytics: signed-in users only. */
 const signedIn = (el: React.ReactNode) => <RequireSignIn>{lazyEl(el)}</RequireSignIn>;
 
 function Root() {
@@ -51,7 +51,7 @@ export const router = createBrowserRouter([
         children: [
           // The Data Catalog is hidden: its layers are in each project's Analyses tab.
           { path: "/geoportal", element: <Navigate to="/projects" replace /> },
-          { path: "/analytics", element: <Suspense fallback={null}><GisWorkspacePage /></Suspense> },
+          { path: "/analytics", element: signedIn(<GisWorkspacePage />) },
           // Projects: list + map, onboarding wizard, project workspace (full height).
           { path: "/projects", element: signedIn(<ProjectListPage />) },
           { path: "/projects/review", element: signedIn(<ProjectListPage tab="review" />) },

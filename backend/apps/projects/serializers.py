@@ -43,6 +43,7 @@ def project_list_item(p, user, can_edit):
         "stage": p.stage,
         "status": p.status,
         "status_label": _label(C.STATUSES, p.status),
+        "visibility": p.visibility,
         "source": p.source,
         "hub": p.hub,
         "owner": person(p.owner),

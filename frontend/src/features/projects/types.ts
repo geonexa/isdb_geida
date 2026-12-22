@@ -33,6 +33,8 @@ export type CRI = {
   notes: string;
 };
 
+export type Visibility = "shared" | "private";
+
 export type AreaBrief = { method: string; area_km2: number; centroid: [number, number]; bbox: BBox };
 
 export type ProjectItem = {
@@ -45,6 +47,7 @@ export type ProjectItem = {
   stage: string;
   status: "draft" | "review" | "published";
   status_label: string;
+  visibility: Visibility;       // who sees it once published
   source: "manual" | "import" | "form";
   hub: string;
   owner: string;
@@ -106,6 +109,7 @@ export type Project = ProjectItem & {
     can_submit: boolean;
     can_return: boolean;
     can_publish: boolean;
+    can_set_visibility: boolean;
     can_delete: boolean;
   };
 };

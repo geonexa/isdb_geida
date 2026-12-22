@@ -1,12 +1,11 @@
 from django.contrib import admin
 from django.urls import include, path, re_path
 
+from apps.accounts.limits import limit_admin_sign_in
 from apps.core.api import not_found
 
-admin.site.site_header = "GEIDA administration"
-admin.site.site_title = "GEIDA"
-
 urlpatterns = [
+    path("admin/login/", limit_admin_sign_in(admin.site.login)),
     path("admin/", admin.site.urls),
     path("api/auth/", include("apps.accounts.urls")),
     path("api/site/", include("apps.core.urls")),

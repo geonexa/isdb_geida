@@ -16,9 +16,7 @@
   (draft, under review, published) and the user's role; see [Users and roles](../introduction/roles.md). The
   same rules (`apps/projects/access.py`) guard every project endpoint, including analysis runs and their
   files, evidence, the Toolbox, map layouts and data-catalog downloads.
-- The Analytics workspace can be limited to analysts by giving its section roles in
-  `backend/apps/core/modules.py`;
-  it is open to everyone today.
+- The Analytics workspace is open to every signed-in user.
 
 ## Secrets
 

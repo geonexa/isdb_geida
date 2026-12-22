@@ -34,7 +34,7 @@ GEIDA turns that guidance into a working platform.
 | **Projects** | `/projects` | Signed-in users: onboarding, Results Framework, review |
 | **Project workspace** | `/projects/<code>` | Project teams: map, analyses and data layers, evidence, documents, map export |
 | **Data Catalog (Geo-Portal)** | `/geoportal` | Everyone: browse raster and vector layers for any member country, draw areas, download clipped data |
-| **Analytics** | `/analytics` | Analysts: full GIS workspace (layers, styling, processing, models) |
+| **Analytics** | `/analytics` | Full GIS workspace (layers, styling, processing, models) |
 | **Admin** | `/admin` | Administrators: users, groups, reference data |
 
 See [Features](features.md) for each area in detail and [Users and roles](roles.md) for

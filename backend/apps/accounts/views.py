@@ -18,9 +18,11 @@ import logging
 from django.conf import settings
 from django.contrib.auth import get_user_model, login, logout
 from django.contrib.auth.tokens import default_token_generator
+from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.http import JsonResponse
 from django.middleware.csrf import get_token
+from django.utils.crypto import constant_time_compare
 from django.utils.encoding import force_str
 from django.utils.http import urlsafe_base64_decode
 from django.views.decorators.csrf import ensure_csrf_cookie
@@ -28,7 +30,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 
 from apps.core.api import BadRequest, error, form_errors, json_body
 
-from . import otp
+from . import limits, otp
 from .forms import NewPasswordForm, RegisterForm, ResetRequestForm, SignInForm, VerifyForm
 
 log = logging.getLogger(__name__)
@@ -36,7 +38,7 @@ User = get_user_model()
 BACKEND = "apps.accounts.backends.EmailOrUsernameBackend"
 
 
-from apps.projects.access import is_analyst, is_reviewer  # noqa: E402
+from apps.projects.access import is_reviewer  # noqa: E402
 
 
 def _user(u):
@@ -51,7 +53,6 @@ def _user(u):
         "full_name": u.get_full_name() or u.get_username(),
         "is_staff": u.is_staff,
         "is_reviewer": is_reviewer(u),
-        "is_analyst": is_analyst(u),
     }
 
 
@@ -69,8 +70,6 @@ def _verify_state(request):
         "masked_email": _mask(data["email"]),
         "resend_wait": otp.seconds_until_resend(request),
         "minutes": otp.OTP_TTL // 60,
-        # Shown on the page in development only, to test without email.
-        "dev_code": data.get("dev_code") if settings.DEBUG else None,
     }
 
 
@@ -99,26 +98,39 @@ def sign_in(request):
         return error(str(exc))
     ident = str(data.get("username", "")).strip()
     password = str(data.get("password", ""))
+    if not ident or not password:
+        return error("Enter your email (or username) and password.")
+    wait = limits.sign_in_wait(request, ident)
+    if wait:
+        return limits.too_many(wait)
     form = SignInForm(request, data={"username": ident, "password": password})
     if form.is_valid():
         user = form.get_user()
         login(request, user, backend=BACKEND)
+        limits.signed_in(request, ident)
         if not data.get("remember", True):
             request.session.set_expiry(0)  # end when the browser closes
         return JsonResponse({"user": _user(user)})
 
     # Right password but unverified account: send a fresh code and go verify.
-    if ident and password:
-        user = User.objects.filter(Q(username__iexact=ident) | Q(email__iexact=ident)).first()
-        if user and not user.is_active and user.check_password(password) and user.email:
+    if "\x00" not in ident:
+        user = User.objects.filter(Q(username__iexact=ident) | Q(email__iexact=ident)).order_by("id").first()
+        if user and not user.is_active and user.check_password(password):
+            if not otp.is_unverified(user) or not user.email:
+                return error("This account has been deactivated. Contact the GEIDA team.", 403)
+            # A code sent less than a minute ago in this browser is still good: don't send another.
+            data = otp.pending(request)
+            if data and data["user_id"] == user.pk and otp.seconds_until_resend(request):
+                return JsonResponse({"verify": _verify_state(request)}, status=403)
             try:
                 otp.start(request, user)
+            except otp.TooSoon as exc:
+                return error("We've already sent a code to this address. "
+                             f"Try again in {limits.wait_text(exc.wait)}.", 429)
             except Exception:  # noqa: BLE001
                 log.exception("Couldn't send the verification email")
                 return error("We couldn't send the verification email. Try again in a few minutes.", 503)
             return JsonResponse({"verify": _verify_state(request)}, status=403)
-    if not ident or not password:
-        return error("Enter your email (or username) and password.")
     return error(SignInForm.error_messages["invalid_login"])
 
 
@@ -136,14 +148,28 @@ def register(request):
         data = json_body(request)
     except BadRequest as exc:
         return error(str(exc))
+    wait = limits.hit("register-ip", limits.client_ip(request))
+    if wait:
+        return limits.too_many(wait)
     form = RegisterForm(data={k: data.get(k, "") for k in ("first_name", "last_name", "email", "password1", "password2")}
                         | {"accept": "on" if data.get("accept") else ""})
+    if not form.is_valid() and form.has_error("email", "registered"):
+        return error(form.REGISTERED, 409, registered=True)
     if not form.is_valid():
         return form_errors(form)
-    user = form.save()
+    try:
+        otp.allow_email(form.cleaned_data["email"])
+    except otp.TooSoon as exc:
+        return error("We've already sent a code to this address. "
+                     f"Try again in {limits.wait_text(exc.wait)}.", 429)
+    try:
+        with transaction.atomic():
+            user = form.save()
+    except IntegrityError:      # the same form sent twice at the same moment
+        return error(form.REGISTERED, 409, registered=True)
     email_failed = False
     try:
-        otp.start(request, user)
+        otp.start(request, user, allowed=True)
     except Exception:  # noqa: BLE001
         log.exception("Couldn't send the verification email")
         email_failed = True
@@ -168,11 +194,17 @@ def verify(request):
     ok, message = otp.check(request, form.cleaned_data["code"])
     if not ok:
         return error(message, verify=_verify_state(request))
-    user = User.objects.get(pk=data["user_id"])
-    user.is_active = True
-    user.save(update_fields=["is_active"])
-    otp.clear(request)
-    login(request, user, backend=BACKEND)
+    otp.clear(request)      # a code works once
+    with transaction.atomic():
+        # Locked, so the account can't be registered again between this check and the activation.
+        user = User.objects.select_for_update().filter(pk=data["user_id"], email=data["email"]).first()
+        if (not user or not (user.is_active or otp.is_unverified(user))
+                or not constant_time_compare(user.get_session_auth_hash(), data["auth"])):
+            return error("This code is no longer valid. Sign in to get a new one.", 404)
+        if not user.is_active:
+            user.is_active = True
+            user.save(update_fields=["is_active"])
+        login(request, user, backend=BACKEND)
     return JsonResponse({"user": _user(user)})
 
 
@@ -185,11 +217,15 @@ def verify_resend(request):
     if wait:
         return error(f"Wait {wait} seconds before asking for another code.", 429, verify=_verify_state(request))
     user = User.objects.filter(pk=data["user_id"]).first()
-    if not user:
+    if not user or not otp.is_unverified(user) or not constant_time_compare(
+            user.get_session_auth_hash(), data.get("auth", "")):
         otp.clear(request)
-        return error("This account no longer exists. Register again.", 404)
+        return error("Your verification session has ended. Sign in again to continue.", 404)
     try:
         otp.start(request, user)
+    except otp.TooSoon as exc:
+        return error(f"Too many codes sent. Try again in {limits.wait_text(exc.wait)}.", 429,
+                     verify=_verify_state(request))
     except Exception:  # noqa: BLE001
         log.exception("Couldn't send the verification email")
         return error("We couldn't send the email. Try again in a few minutes.", 503)
@@ -202,15 +238,20 @@ def password_reset(request):
         data = json_body(request)
     except BadRequest as exc:
         return error(str(exc))
+    wait = limits.hit("reset-ip", limits.client_ip(request))
+    if wait:
+        return limits.too_many(wait)
     form = ResetRequestForm(data={"email": data.get("email", "")})
     if not form.is_valid():
         return form_errors(form)
+    # Over the limit for this mailbox: same answer, no email (it must not show whether the account exists).
+    email = form.cleaned_data["email"]
+    if limits.hit("email-gap", "reset", email) or limits.hit("email", "reset", email):
+        return JsonResponse({"sent": True})
     try:
         form.save(
             request=request,
             use_https=request.is_secure(),
-            subject_template_name="accounts/email/password_reset_subject.txt",
-            email_template_name="accounts/email/password_reset.txt",
             extra_email_context={"reset_base": f"{_frontend_url(request)}/accounts/password-reset"},
         )
     except Exception:  # noqa: BLE001
@@ -225,7 +266,7 @@ def _reset_user(uidb64, token):
         user = User.objects.get(pk=force_str(urlsafe_base64_decode(uidb64)))
     except (TypeError, ValueError, OverflowError, User.DoesNotExist):
         return None
-    return user if default_token_generator.check_token(user, token) else None
+    return user if user.is_active and default_token_generator.check_token(user, token) else None
 
 
 @require_http_methods(["GET", "POST"])

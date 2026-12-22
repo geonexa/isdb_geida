@@ -1,0 +1,32 @@
+{# GEIDA email frame: tables and inline styles, because mail apps ignore most other CSS. #}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light only">
+<meta name="supported-color-schemes" content="light only">
+<title>{{ subject }}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f3f5f4;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;">{% block preview %}{% endblock %}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f3f5f4" style="background-color:#f3f5f4;">
+<tr><td align="center" style="padding:32px 12px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;font-family:'Segoe UI',Helvetica,Arial,sans-serif;">
+    <tr><td bgcolor="#ffffff" style="background-color:#ffffff;padding:24px 32px;border:1px solid #dfe4e2;border-bottom:3px solid #c9a25b;">
+      <img src="{{ logos }}" width="242" height="52" alt="Islamic Development Bank | GEIDA" style="display:block;border:0;width:242px;height:52px;color:#0b3b47;font-size:16px;font-weight:bold;">
+    </td></tr>
+    <tr><td bgcolor="#ffffff" style="background-color:#ffffff;padding:32px;border:1px solid #dfe4e2;border-top:0;color:#33383a;font-size:15px;line-height:24px;">
+      <h1 style="margin:0 0 20px;color:#0b3b47;font-size:23px;line-height:30px;font-weight:700;">{% block heading %}{% endblock %}</h1>
+      {% block body %}{% endblock %}
+    </td></tr>
+    <tr><td align="center" style="padding:22px 24px 0;color:#667073;font-size:12px;line-height:19px;">
+      <strong style="color:#0b3b47;">GEIDA</strong> &middot; IsDB Geoinformatics Data Platform<br>
+      This is an automated message. Please do not reply to this email.<br>
+      &copy; {{ year }} Islamic Development Bank
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>
