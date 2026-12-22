@@ -53,6 +53,16 @@ def read_categories():
     return sorted(cats, key=lambda c: (c["order"], c["title"]))
 
 
+def analysis_order():
+    """{id: position} from the lists in categories.yaml, simple analyses first."""
+    path = analyses_dir() / "categories.yaml"
+    data = (yaml.safe_load(path.read_text(encoding="utf-8")) or {}) if path.exists() else {}
+    return {a: i for c in data.get("categories", []) or [] for i, a in enumerate(c.get("analyses") or [])}
+
+
+UNLISTED = 999      # position of an analysis that categories.yaml doesn't list
+
+
 def read_planned(built=()):
     """
     Planned analyses (modules/planned.yaml) not yet built: [{id, title, question, category, phases}].
@@ -64,6 +74,7 @@ def read_planned(built=()):
     data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     categories = {c["id"] for c in read_categories()}
     valid_phases = {"preparation", "implementation", "completion"}
+    order = analysis_order()
     out = []
     for p in data.get("planned", []) or []:
         if p["id"] in built:
@@ -74,8 +85,8 @@ def read_planned(built=()):
         if bad or not p.get("phases"):
             raise ValueError(f"planned.yaml: '{p['id']}' needs phases from {sorted(valid_phases)}")
         out.append({"id": p["id"], "title": p["title"], "question": p.get("question", ""),
-                    "category": p["category"], "phases": list(p["phases"])})
-    return out
+                    "category": p["category"], "phases": list(p["phases"]), "order": order.get(p["id"], UNLISTED)})
+    return sorted(out, key=lambda p: (p["order"], p["title"]))
 
 
 def read_manifests(errors=None):
@@ -185,6 +196,7 @@ def availability(manifest, project):
 
 def manifest_public(m):
     """What the UI needs to list a module and build its form."""
+    from ..data import periods
     inputs = []
     for group in ("required", "optional"):
         for inp in m.get("inputs", {}).get(group, []) or []:
@@ -192,11 +204,15 @@ def manifest_public(m):
             inputs.append({"name": inp["name"], "required": group == "required", "type": inp.get("type"),
                            "label": inp.get("label") or inp["name"],
                            "dataset": ds.describe() if ds else None})
+    # The data products named on the analysis card: what it needs, what it reads itself, then what it can add.
+    named = lambda required: [{"title": i["dataset"]["title"], "citation": i["dataset"].get("citation", "")}  # noqa: E731
+                              for i in inputs if i["dataset"] and i["required"] == required]
+    own = [{"title": d["title"], "citation": ", ".join(x for x in (d.get("citation"), d.get("resolution")) if x)} for d in m.get("data") or []]
     return {
         "id": m["id"], "version": str(m["version"]), "title": m["title"], "question": m.get("question", ""),
         "description": m.get("description", ""), "status": m.get("status", "curated"),
         "category": m.get("category", ""),
         "themes": m.get("themes", []), "phases": m.get("phases", []), "cri": m.get("cri", []),
-        "inputs": inputs, "parameters": m.get("parameters", []), "outputs": m.get("outputs", []),
+        "inputs": inputs, "data": named(True) + own + named(False), "parameters": [periods.public(p) if p.get("type") == "period" else p for p in m.get("parameters", []) or []], "outputs": m.get("outputs", []),
         "citations": m.get("citations", []),
     }

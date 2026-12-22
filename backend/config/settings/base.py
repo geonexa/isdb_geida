@@ -143,6 +143,11 @@ TOOLBOX_TIME_LIMIT = int(os.getenv("TOOLBOX_TIME_LIMIT", 600))  # seconds per To
 # a quick try without Redis).
 CELERY_BROKER_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
 CELERY_TASK_IGNORE_RESULT = True
+# "celery": analyses and Toolbox tools. "heavy": tools that may run long on very large rasters (zonal statistics), so they
+# don't hold up the others. A worker started without -Q takes both; the server runs one service for each (deploy/systemd).
+CELERY_TASK_DEFAULT_QUEUE = "celery"
+CELERY_TASK_QUEUES = {"celery": {"exchange": "celery", "routing_key": "celery"},
+                      "heavy": {"exchange": "heavy", "routing_key": "heavy"}}
 CELERY_TASK_ACKS_LATE = True  # a run whose worker dies is delivered again
 CELERY_TASK_REJECT_ON_WORKER_LOST = True
 CELERY_WORKER_PREFETCH_MULTIPLIER = 1  # runs are long: take one at a time

@@ -1,6 +1,7 @@
-# Shaded relief: 0 = in shadow, 255 = facing the sun.
+# Shaded relief: 0 = in shadow, 255 = facing the sun. The numbers mean nothing to a reader: shown in words.
 type: ramp
 palette: ["#000000", "#555555", "#AAAAAA", "#FFFFFF"]
 min: 0
 max: 255
 unit: ""
+labels: [In shadow, Turned away from the sun, Gently lit, Facing the sun]

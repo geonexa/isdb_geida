@@ -1,5 +1,5 @@
 id: slope
-version: 0.1.0
+version: 0.2.0
 title: Slope and slope classes
 question: How steep is the land, and how much of it falls in each slope class?
 description: >
@@ -16,8 +16,9 @@ inputs:
     - {name: dem, type: raster, default: elevation, label: Elevation (Copernicus DEM GLO-30)}
 parameters:
   - {name: units, type: choice, default: degrees, label: Units,
-     choices: [{value: degrees, label: Degrees}, {value: percent, label: Percent rise}]}
-  - {name: steep_threshold, type: number, default: 15, min: 1, max: 60, label: Steep from (degrees)}
+     choices: [{value: degrees, label: Degrees}, {value: percent, label: Percent}]}
+  - {name: steep_threshold, type: number, default: 15, min: 1, max: 60, label: Count as steep from (degrees), when: {units: [degrees]}}
+  - {name: steep_percent, type: number, default: 30, min: 1, max: 200, label: Count as steep from (%), when: {units: [percent]}}
   - {name: zone_level, type: choice, default: 2, label: Summarise by,
      choices: [{value: 1, label: Province / region (level 1)}, {value: 2, label: District (level 2)}, {value: 3, label: Sub-district (level 3)}]}
 outputs:
@@ -25,7 +26,7 @@ outputs:
   - {type: metric, name: steep_share}
   - {type: table, name: classes}
   - {type: table, name: per_zone}
-  - {type: raster, name: slope, legend: legend.yaml}
+  - {type: raster, name: slope}
 requires: [gdal]
 limits: {max_area_km2: 60000}
 queue: raster
@@ -34,5 +35,5 @@ citations: [Copernicus DEM GLO-30 (ESA)]
 steps:
   - read: dem with a 250 m margin, local UTM zone
   - slope: Horn's 3×3 method (as gdaldem)
-  - classes: flat, gentle, moderate, strong, steep, very steep
+  - classes: flat to very steep, in degrees or percent; the map uses the same classes
   - per_zone: mean slope and steep share per admin unit

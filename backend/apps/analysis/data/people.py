@@ -75,6 +75,8 @@ def _download(url, dest, log):
     req = urllib.request.Request(url, headers={"User-Agent": "GEIDA"})
     try:
         with urllib.request.urlopen(req, timeout=300) as resp, open(tmp, "wb") as fh:  # noqa: S310 (fixed public server)
+            if resp.headers.get_content_type() == "text/html":      # a notice page (JRC during maintenance), not the file
+                raise OSError("the server is closed for maintenance")
             while chunk := resp.read(1 << 20):
                 fh.write(chunk)
     except urllib.error.HTTPError as exc:

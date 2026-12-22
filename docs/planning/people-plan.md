@@ -45,7 +45,3 @@ Catalogue plan: [analysis-catalogue-plan.md](analysis-catalogue-plan.md) §4.5.
 | Analysis | Waiting for |
 |---|---|
 | Travel time to schools / clinics / markets (cost distance on MAP friction) | a cost-distance helper (GRASS `r.cost` or a Dijkstra on the friction grid) |
-| Electrification proxy (night lights) | NASA Black Marble needs an Earthdata token (free account) |
-| Relative wealth (Meta RWI) | Licence is CC BY-NC (non-commercial): to clear first |
-| Subnational development indicators (Global Data Lab), census uploads | table-join framework |
-| Built-up area and growth (GHS-BUILT-S, infrastructure category) | same GHSL access; small step after this wave |

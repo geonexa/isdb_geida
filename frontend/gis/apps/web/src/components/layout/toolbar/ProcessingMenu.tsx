@@ -19,6 +19,7 @@ import { isMobile } from "../../../lib/is-mobile";
 import type { ToolbarPanel } from "../../../hooks/useToolbarPanels";
 import type { ParseKeys } from "i18next";
 import { useDesktopSettingsStore } from "../../../hooks/useDesktopSettings";
+import { rasterToolRunsHere } from "../../../lib/raster-tools-here";
 import { masHidesMenuItem } from "../../../lib/mas-build";
 import { isMenuItemVisible } from "../../../lib/ui-profile";
 import { whiteboxMenuSubcategorySlug } from "../../../lib/processing-tool-i18n";
@@ -228,6 +229,15 @@ export function ProcessingMenu({
                 {t(cat.labelKey)}
               </DropdownMenuSubTrigger>
               <DropdownMenuSubContent>
+                {/* GEIDA: runs on the GEIDA server (GeidaZonalDialog) */}
+                {cat.key === "raster" && (
+                  <>
+                    <DropdownMenuItem onSelect={() => setRasterToolOpen("zonal")}>
+                      {t("toolbar.rasterTool.zonal")}
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                  </>
+                )}
                 {cat.subcategories.length === 1
                   ? cat.subcategories[0].tools.map((tool) => (
                       <DropdownMenuItem key={tool.id} onSelect={() => openWhiteboxTool(tool.id)}>
@@ -536,26 +546,34 @@ export function ProcessingMenu({
                         >
                           {t("toolbar.rasterTool.aspect")}
                         </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuLabel className="text-xs text-muted-foreground">
-                          {t("toolbar.item.subGroupReproject")}
-                        </DropdownMenuLabel>
-                        <DropdownMenuItem
-                          disabled={sidecarDenied}
-                          title={sidecarDenied ? sidecarDeniedTitle : undefined}
-                          aria-describedby={sidecarDeniedBy}
-                          onSelect={() => setRasterToolOpen("reproject")}
-                        >
-                          {t("toolbar.rasterTool.reproject")}
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          disabled={sidecarDenied}
-                          title={sidecarDenied ? sidecarDeniedTitle : undefined}
-                          aria-describedby={sidecarDeniedBy}
-                          onSelect={() => setRasterToolOpen("resample")}
-                        >
-                          {t("toolbar.rasterTool.resample")}
-                        </DropdownMenuItem>
+                        {rasterToolRunsHere("reproject") && (
+                          <>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuLabel className="text-xs text-muted-foreground">
+                              {t("toolbar.item.subGroupReproject")}
+                            </DropdownMenuLabel>
+                          </>
+                        )}
+                        {rasterToolRunsHere("reproject") && (
+                          <DropdownMenuItem
+                            disabled={sidecarDenied}
+                            title={sidecarDenied ? sidecarDeniedTitle : undefined}
+                            aria-describedby={sidecarDeniedBy}
+                            onSelect={() => setRasterToolOpen("reproject")}
+                          >
+                            {t("toolbar.rasterTool.reproject")}
+                          </DropdownMenuItem>
+                        )}
+                        {rasterToolRunsHere("resample") && (
+                          <DropdownMenuItem
+                            disabled={sidecarDenied}
+                            title={sidecarDenied ? sidecarDeniedTitle : undefined}
+                            aria-describedby={sidecarDeniedBy}
+                            onSelect={() => setRasterToolOpen("resample")}
+                          >
+                            {t("toolbar.rasterTool.resample")}
+                          </DropdownMenuItem>
+                        )}
                         <DropdownMenuSeparator />
                         <DropdownMenuLabel className="text-xs text-muted-foreground">
                           {t("toolbar.item.subGroupClip")}
@@ -568,58 +586,66 @@ export function ProcessingMenu({
                         >
                           {t("toolbar.rasterTool.clipExtent")}
                         </DropdownMenuItem>
-                        <DropdownMenuItem
-                          disabled={sidecarDenied}
-                          title={sidecarDenied ? sidecarDeniedTitle : undefined}
-                          aria-describedby={sidecarDeniedBy}
-                          onSelect={() => setRasterToolOpen("clip-mask")}
-                        >
-                          {t("toolbar.rasterTool.clipMask")}
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuLabel className="text-xs text-muted-foreground">
-                          {t("toolbar.item.subGroupRasterToVector")}
-                        </DropdownMenuLabel>
-                        <DropdownMenuItem
-                          disabled={sidecarDenied}
-                          title={sidecarDenied ? sidecarDeniedTitle : undefined}
-                          aria-describedby={sidecarDeniedBy}
-                          onSelect={() => setRasterToolOpen("polygonize")}
-                        >
-                          {t("toolbar.rasterTool.polygonize")}
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          disabled={sidecarDenied}
-                          title={sidecarDenied ? sidecarDeniedTitle : undefined}
-                          aria-describedby={sidecarDeniedBy}
-                          onSelect={() => setRasterToolOpen("contour")}
-                        >
-                          {t("toolbar.rasterTool.contour")}
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuLabel className="text-xs text-muted-foreground">
-                          {t("toolbar.item.subGroupVectorToRaster")}
-                        </DropdownMenuLabel>
-                        <DropdownMenuItem
-                          disabled={sidecarDenied}
-                          title={sidecarDenied ? sidecarDeniedTitle : undefined}
-                          aria-describedby={sidecarDeniedBy}
-                          onSelect={() => setRasterToolOpen("interpolate")}
-                        >
-                          {t("toolbar.rasterTool.interpolate")}
-                        </DropdownMenuItem>
+                        {rasterToolRunsHere("clip-mask") && (
+                          <DropdownMenuItem
+                            disabled={sidecarDenied}
+                            title={sidecarDenied ? sidecarDeniedTitle : undefined}
+                            aria-describedby={sidecarDeniedBy}
+                            onSelect={() => setRasterToolOpen("clip-mask")}
+                          >
+                            {t("toolbar.rasterTool.clipMask")}
+                          </DropdownMenuItem>
+                        )}
+                        {rasterToolRunsHere("polygonize") && (
+                          <>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuLabel className="text-xs text-muted-foreground">
+                              {t("toolbar.item.subGroupRasterToVector")}
+                            </DropdownMenuLabel>
+                          </>
+                        )}
+                        {rasterToolRunsHere("polygonize") && (
+                          <DropdownMenuItem
+                            disabled={sidecarDenied}
+                            title={sidecarDenied ? sidecarDeniedTitle : undefined}
+                            aria-describedby={sidecarDeniedBy}
+                            onSelect={() => setRasterToolOpen("polygonize")}
+                          >
+                            {t("toolbar.rasterTool.polygonize")}
+                          </DropdownMenuItem>
+                        )}
+                        {rasterToolRunsHere("contour") && (
+                          <DropdownMenuItem
+                            disabled={sidecarDenied}
+                            title={sidecarDenied ? sidecarDeniedTitle : undefined}
+                            aria-describedby={sidecarDeniedBy}
+                            onSelect={() => setRasterToolOpen("contour")}
+                          >
+                            {t("toolbar.rasterTool.contour")}
+                          </DropdownMenuItem>
+                        )}
+                        {rasterToolRunsHere("interpolate") && (
+                          <>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuLabel className="text-xs text-muted-foreground">
+                              {t("toolbar.item.subGroupVectorToRaster")}
+                            </DropdownMenuLabel>
+                          </>
+                        )}
+                        {rasterToolRunsHere("interpolate") && (
+                          <DropdownMenuItem
+                            disabled={sidecarDenied}
+                            title={sidecarDenied ? sidecarDeniedTitle : undefined}
+                            aria-describedby={sidecarDeniedBy}
+                            onSelect={() => setRasterToolOpen("interpolate")}
+                          >
+                            {t("toolbar.rasterTool.interpolate")}
+                          </DropdownMenuItem>
+                        )}
                         <DropdownMenuSeparator />
                         <DropdownMenuLabel className="text-xs text-muted-foreground">
                           {t("toolbar.item.subGroupAnalysis")}
                         </DropdownMenuLabel>
-                        <DropdownMenuItem
-                          disabled={sidecarDenied}
-                          title={sidecarDenied ? sidecarDeniedTitle : undefined}
-                          aria-describedby={sidecarDeniedBy}
-                          onSelect={() => setRasterToolOpen("zonal")}
-                        >
-                          {t("toolbar.rasterTool.zonal")}
-                        </DropdownMenuItem>
                         <DropdownMenuItem
                           disabled={sidecarDenied}
                           title={sidecarDenied ? sidecarDeniedTitle : undefined}
@@ -644,14 +670,16 @@ export function ProcessingMenu({
                         >
                           {t("toolbar.rasterTool.reclassify")}
                         </DropdownMenuItem>
-                        <DropdownMenuItem
-                          disabled={sidecarDenied}
-                          title={sidecarDenied ? sidecarDeniedTitle : undefined}
-                          aria-describedby={sidecarDeniedBy}
-                          onSelect={() => setRasterToolOpen("mosaic")}
-                        >
-                          {t("toolbar.rasterTool.mosaic")}
-                        </DropdownMenuItem>
+                        {rasterToolRunsHere("mosaic") && (
+                          <DropdownMenuItem
+                            disabled={sidecarDenied}
+                            title={sidecarDenied ? sidecarDeniedTitle : undefined}
+                            aria-describedby={sidecarDeniedBy}
+                            onSelect={() => setRasterToolOpen("mosaic")}
+                          >
+                            {t("toolbar.rasterTool.mosaic")}
+                          </DropdownMenuItem>
+                        )}
                         <DropdownMenuItem
                           disabled={sidecarDenied}
                           title={sidecarDenied ? sidecarDeniedTitle : undefined}

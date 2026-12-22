@@ -5,6 +5,7 @@ EPSG:4326, compute area, buffer points, union admin units.
 Every change made to a geometry is reported back as a note so the user can see
 it; nothing is fixed silently.
 """
+import json
 import os
 import re
 import tempfile
@@ -72,6 +73,36 @@ def clean(geom, notes=None):
     if x0 < -180 or x1 > 180 or y0 < -90 or y1 > 90:
         raise GeometryError("Coordinates are outside longitude/latitude range. Check the file's coordinate system.")
     return mp, notes
+
+
+DRAWN_MAX_POINTS = 5000
+
+
+def drawn_area(raw):
+    """
+    MultiPolygon (EPSG:4326) and notes from the GeoJSON Polygon or MultiPolygon of the drawing toolbox. Shapes that
+    overlap are joined (repairing them as one geometry would cut the overlap out).
+    """
+    from django.contrib.gis.geos import GEOSException
+    if not isinstance(raw, dict) or raw.get("type") not in ("Polygon", "MultiPolygon"):
+        raise GeometryError("Draw a polygon on the map first.")
+    try:
+        geom = GEOSGeometry(json.dumps(raw), srid=4326)
+        if geom.num_coords > DRAWN_MAX_POINTS:
+            raise GeometryError(f"The drawing has more than {DRAWN_MAX_POINTS:,} points. Draw a simpler shape.")
+        parts, notes = [], []
+        for part in geom if geom.geom_type == "MultiPolygon" else [geom]:
+            mp, notes = clean(part, notes)
+            parts += list(mp)
+        joined = to_multipolygon(MultiPolygon(parts, srid=4326).unary_union) if len(parts) > 1 else MultiPolygon(parts, srid=4326)
+    except (GEOSException, ValueError, TypeError) as exc:
+        if isinstance(exc, GeometryError):
+            raise
+        raise GeometryError("The drawn shape isn't valid.") from exc
+    joined.srid = 4326
+    if not joined.area:
+        raise GeometryError("The drawn shape has no area. Draw it again.")
+    return joined, list(dict.fromkeys(notes))
 
 
 def _flatten(ogr):

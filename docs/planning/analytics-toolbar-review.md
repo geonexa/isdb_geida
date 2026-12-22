@@ -12,7 +12,7 @@ site, is gone too. The AI Assistant and GeoAgent (`ai.enabled: false`), Share an
 (`sharing.shareUrl: "off"`), Street View, Mapillary, ArcGIS Portal, NASA Earthaccess, Hugging Face, Cesium Ion and
 CZML, Geocode Addresses, Directions, Turn-by-Turn Navigation and Reverse Geocode (with the right-click directions,
 drive and walk time), View in Google Maps / Google Earth (menu and right-click), the right-click "What's here"
-(Wikipedia), the Environment Variables and Manage Plugins settings, review comments, the Diagnostics badge (its
+(Wikipedia), the Environment Variables and (until December 2026) Manage Plugins settings, review comments, the Diagnostics badge (its
 dialog reports to GeoLibre's GitHub), the Command Palette's Help links (the palette now follows the hidden lists),
 and the Basemaps panel's keyed and single-country providers and its API keys page. The About dialog describes
 GEIDA Analytics and credits GeoLibre without links; the status bar credit is plain text.
@@ -204,7 +204,7 @@ The whole menu stays.
 | Interface (Beginner / Intermediate / Advanced) | Remove once locked | GEIDA's profile decides; otherwise users can undo the clean-up |
 | Geocoding, AI Providers, Environment Variables, Cloud Storage | Remove | Ask for keys and accounts |
 | Startup Settings | Remove | |
-| Manage Plugins | Remove | Lets users install outside plugins |
+| Manage Plugins | Keep since Dec 2026 | Offers only the plugins approved for GEIDA (`public/approved-plugins/`) |
 | Style Manager | Your call | Saved layer styles |
 
 ## Help

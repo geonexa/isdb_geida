@@ -12,14 +12,17 @@ def people(pop, mask=None):
 
 
 def block_density(cells, res_m, block_m=1000):
-    """People per km² of the block_m x block_m block each cell falls in (GHSL density thresholds are for 1 km cells)."""
-    k = max(1, int(round(block_m / res_m)))
+    """People per km² of the block_m x block_m block each cell falls in (GHSL density thresholds are for 1 km cells).
+    At the right and bottom edges, where a block doesn't fit, the last whole block is used."""
     rows, cols = cells.shape
-    a = np.nan_to_num(cells, nan=0.0)
-    pad = np.pad(a, ((0, (-rows) % k), (0, (-cols) % k)))
-    sums = pad.reshape(pad.shape[0] // k, k, pad.shape[1] // k, k).sum(axis=(1, 3))
-    dens = sums / ((k * res_m) ** 2 / 1e6)
-    return np.repeat(np.repeat(dens, k, axis=0), k, axis=1)[:rows, :cols]
+    k = max(1, int(round(block_m / res_m)))
+    kr, kc = min(k, rows), min(k, cols)
+    r0 = np.minimum(np.arange(0, rows, kr), rows - kr)
+    c0 = np.minimum(np.arange(0, cols, kc), cols - kc)
+    cum = np.pad(np.nan_to_num(cells, nan=0.0).astype("float64").cumsum(axis=0).cumsum(axis=1), ((1, 0), (1, 0)))
+    sums = cum[np.ix_(r0 + kr, c0 + kc)] - cum[np.ix_(r0, c0 + kc)] - cum[np.ix_(r0 + kr, c0)] + cum[np.ix_(r0, c0)]
+    dens = np.maximum(sums, 0) / (kr * kc * res_m ** 2 / 1e6)
+    return np.repeat(np.repeat(dens, kr, axis=0), kc, axis=1)[:rows, :cols]
 
 
 def weighted_mean(values, weights, mask):
@@ -71,35 +74,40 @@ def to_grid_coords(geoms_lonlat, crs):
     return shapely.transform(np.asarray(geoms_lonlat, dtype=object), fn)
 
 
-def distance_to(geoms_grid, grid):
+def distance_to(geoms_grid, grid, reach_m=20_000):
     """Distance in metres from every cell centre to the nearest feature (points, lines or polygons in grid CRS).
 
-    Features are burnt into the grid (all touched cells), then a Euclidean distance transform is run;
-    features outside the grid are clamped to its edge so near-edge distances stay sensible.
+    Features are burnt into the grid (all touched cells), then a Euclidean distance transform is run. The grid is
+    widened by up to reach_m where there are features outside it, so the nearest one counts wherever it is.
     Returns None when there are no features.
     """
     import shapely
     from rasterio.features import rasterize
+    from rasterio.transform import Affine
     from scipy.ndimage import distance_transform_edt
 
     geoms = [g for g in geoms_grid if g is not None and not shapely.is_empty(g)]
     if not geoms:
         return None
     rows, cols = grid.shape
-    burnt = rasterize(((g, 1) for g in geoms), out_shape=grid.shape, transform=grid.transform, all_touched=True,
-                      fill=0, dtype="uint8")
-    if not burnt.any():
-        # Every feature is outside the grid: measure from the nearest edge cell towards them instead.
-        left, bottom, right, top = grid.bounds
-        pts = shapely.get_coordinates(np.array(geoms, dtype=object))
-        cx = np.clip(pts[:, 0], left + grid.res / 2, right - grid.res / 2)
-        cy = np.clip(pts[:, 1], bottom + grid.res / 2, top - grid.res / 2)
-        extra = np.hypot(pts[:, 0] - cx, pts[:, 1] - cy)
-        k = int(np.argmin(extra))
-        c, r = ~grid.transform * (cx[k], cy[k])
-        burnt[min(int(r), rows - 1), min(int(c), cols - 1)] = 1
-        return distance_transform_edt(burnt == 0, sampling=grid.res) + float(extra[k])
-    return distance_transform_edt(burnt == 0, sampling=grid.res)
+    left, bottom, right, top = grid.bounds
+    w, s, e, n = shapely.total_bounds(np.array(geoms, dtype=object))
+    west, south, east, north = (int(np.ceil(min(max(d, 0), reach_m) / grid.res))
+                                for d in (left - w, bottom - s, e - right, n - top))
+    burnt = rasterize(((g, 1) for g in geoms), out_shape=(rows + north + south, cols + west + east),
+                      transform=grid.transform * Affine.translation(-west, -north), all_touched=True, fill=0, dtype="uint8")
+    if burnt.any():
+        return distance_transform_edt(burnt == 0, sampling=grid.res)[north:north + rows, west:west + cols]
+    # Every feature is farther than reach_m: measure from the nearest edge cell towards them instead.
+    burnt = np.zeros(grid.shape, dtype="uint8")
+    pts = shapely.get_coordinates(np.array(geoms, dtype=object))
+    cx = np.clip(pts[:, 0], left + grid.res / 2, right - grid.res / 2)
+    cy = np.clip(pts[:, 1], bottom + grid.res / 2, top - grid.res / 2)
+    extra = np.hypot(pts[:, 0] - cx, pts[:, 1] - cy)
+    k = int(np.argmin(extra))
+    c, r = ~grid.transform * (cx[k], cy[k])
+    burnt[min(int(r), rows - 1), min(int(c), cols - 1)] = 1
+    return distance_transform_edt(burnt == 0, sampling=grid.res) + float(extra[k])
 
 
 # Population source: WorldPop (yearly 2015–2030, age-sex groups) with GHSL as fallback ---------------------------

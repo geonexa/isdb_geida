@@ -4,9 +4,9 @@
  * with different props after the engine starts (see GeoPortalPage).
  */
 import {
-  ChevronDown, EllipsisVertical, Grid3x3, GripVertical, House, Info, Layers, Library, LocateFixed,
+  ChevronDown, Circle, EllipsisVertical, Grid3x3, GripVertical, House, Info, Layers, Library, LocateFixed,
   Maximize, Minimize, Minus, PanelLeftClose, PanelLeftOpen, Pencil, Pentagon, Plus, Save, Scan,
-  ScanSearch, Search, Spline, SquareDashed, Trash2, Upload, Download, X,
+  ScanSearch, Search, Spline, Square, Trash2, Upload, Download, X,
 } from "lucide-react";
 import { memo } from "react";
 import { Link } from "react-router-dom";
@@ -90,18 +90,18 @@ function MarkupImpl({ cfg, signedIn, signInHref }: Props) {
               )}
               <p className="gp-lead">Define a project area to analyse. Draw it on the map or upload a GeoJSON file.</p>
               <div className="gp-draw" role="group" aria-label="Draw tools">
-                <button type="button" className="gp-tool" data-gp-draw="Polygon"><Pentagon aria-hidden="true" />Polygon</button>
-                <button type="button" className="gp-tool" data-gp-draw="Box"><SquareDashed aria-hidden="true" />Rectangle</button>
+                <button type="button" className="gp-tool" data-gp-draw="polygon"><Pentagon aria-hidden="true" />Polygon</button>
+                <button type="button" className="gp-tool" data-gp-draw="rectangle"><Square aria-hidden="true" />Rectangle</button>
+                <button type="button" className="gp-tool" data-gp-draw="circle"><Circle aria-hidden="true" />Circle</button>
                 <label className="gp-tool">
                   <Upload aria-hidden="true" />Upload
                   <input type="file" accept=".geojson,.json,application/geo+json" data-gp-upload="" hidden />
                 </label>
               </div>
-              <p className="gp-hint" data-gp-draw-hint="" hidden>Click on the map to add points. Double-click to finish. Press Esc to cancel.</p>
               <div className="gp-aoi" data-gp-aoi="" hidden>
                 <div className="gp-aoi-head">
                   <strong data-gp-aoi-title="">Project area</strong>
-                  <button type="button" className="gp-link" data-gp-clear="">Clear</button>
+                  <span><button type="button" className="gp-link" data-gp-draw="edit">Edit</button> <button type="button" className="gp-link" data-gp-clear="">Clear</button></span>
                 </div>
                 <dl className="gp-stats">
                   <div><dt>Area</dt><dd data-gp-area="">-</dd></div>

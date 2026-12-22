@@ -33,3 +33,9 @@ class TestContours(AnalysisTestCase):
         self.assertIn(self.metric(run, "interval"), (100, 200, 250))  # about 15 levels over 2,000 m
         run = self.run_analysis({"interval": 1}, expect="failed")
         self.assertIn("more than 400 contour levels", run.error)
+        geo = json.loads((self.run_analysis({"interval": 500}).workdir / "contours.geojson").read_text())
+        self.assertIn("1,500 m", {f["properties"]["name"] for f in geo["features"]})   # shown when a line is clicked
+
+    def test_automatic_interval_is_not_finer_than_the_data(self):
+        self.synthetic_dataset("elevation", lambda lon, lat: 100 + (lon - 34.0) / 0.5 * 30)   # 30 m over the area
+        self.assertEqual(self.metric(self.run_analysis(), "interval"), 5)

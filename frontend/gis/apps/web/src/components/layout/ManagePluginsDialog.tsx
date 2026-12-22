@@ -545,23 +545,28 @@ export function ManagePluginsDialog({
         <DialogHeader className="border-b px-6 pb-4 pt-6">
           <DialogTitle>{t("managePlugins.title")}</DialogTitle>
           <DialogDescription>
-            <ManagePluginsTrans
-              i18nKey="managePlugins.description"
-              components={{
-                registryLink: (
-                  <a
-                    href="https://plugins.geolibre.app"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 font-medium text-foreground underline underline-offset-2 hover:text-primary"
-                    onClick={(event) => {
-                      event.preventDefault();
-                      void openExternalLink("https://plugins.geolibre.app");
-                    }}
-                  />
-                ),
-              }}
-            />
+            {/* GEIDA: its own list of approved plugins (public/approved-plugins), not the public registry */}
+            {policy?.plugins?.registryUrl ? (
+              "Add tools to the Analytics page. Only plugins reviewed and approved for GEIDA are listed."
+            ) : (
+              <ManagePluginsTrans
+                i18nKey="managePlugins.description"
+                components={{
+                  registryLink: (
+                    <a
+                      href="https://plugins.geolibre.app"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 font-medium text-foreground underline underline-offset-2 hover:text-primary"
+                      onClick={(event) => {
+                        event.preventDefault();
+                        void openExternalLink("https://plugins.geolibre.app");
+                      }}
+                    />
+                  ),
+                }}
+              />
+            )}
           </DialogDescription>
         </DialogHeader>
         <div className="grid min-h-0 grid-cols-1 md:grid-cols-[12rem_1fr]">

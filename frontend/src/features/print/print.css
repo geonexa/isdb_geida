@@ -141,7 +141,12 @@
   .ple-hint { display: none; }
 }
 @media (max-width: 900px) {
-  .ple-body { grid-template-columns: 1fr; grid-template-rows: 50vh auto auto; overflow-y: auto; }
+  .ple { grid-template-columns: minmax(0, 1fr); }
+  .ple-bar { position: relative; flex-wrap: wrap; gap: 4px 14px; padding-right: 56px; }
+  .ple-bar h2 { white-space: nowrap; }
+  .ple-tools { margin-left: 0; }
+  .ple-bar > .icon-btn { position: absolute; top: 8px; right: 12px; }
+  .ple-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: 45vh max-content max-content; overflow-y: auto; }
   .ple-stage { order: -1; }
   .ple-left, .ple-right { border: 0; border-top: 1px solid var(--line); overflow: visible; }
   .ple-tools .ple-sep { display: none; }

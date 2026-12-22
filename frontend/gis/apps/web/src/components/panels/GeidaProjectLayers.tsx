@@ -7,19 +7,22 @@ import type { MapEngine } from "@geolibre/map";
 import { ChevronDown, ChevronRight, FolderOpen, Grid3x3, Loader2, Plus, Shapes, Check } from "lucide-react";
 
 import { createAppAPI } from "../../hooks/usePlugins";
+import {
+  addVectorToMap,
+  getJson,
+  PROJECT_LAYERS_CHANGED,
+  rememberedProject,
+  rememberProject,
+  SIGNED_OUT,
+  type GeidaVectorStyle,
+  type ProjectItem,
+} from "../../lib/geida-projects";
 
 /**
  * GEIDA: a project's data layers (area of influence, analysis outputs, Toolbox outputs) listed under the Layers
  * panel, from GET /api/projects/<code>/layers/. "Add" loads one into this map as an ordinary GeoLibre layer
  * (vectors as GeoJSON, rasters as GeoTIFF), so every Analytics tool can use it.
  */
-
-interface ProjectItem {
-  code: string;
-  title: string;
-  country_name?: string;
-  area?: unknown;
-}
 
 interface ProjectLayer {
   id: string;
@@ -31,11 +34,9 @@ interface ProjectLayer {
   url: string;
   created?: string;
   size_bytes?: number | null;
-  style?: { color?: string; outline?: string; opacity?: number; width?: number };
+  style?: GeidaVectorStyle;
 }
 
-const STORE_KEY = "geida.analytics.project";
-const SIGNED_OUT = "Sign in to add your projects\u2019 layers.";
 const GROUPS: ProjectLayer["group"][] = ["Project", "Analyses", "Toolbox"];
 const GROUP_LABEL: Record<ProjectLayer["group"], string> = {
   Project: "Project",
@@ -43,62 +44,10 @@ const GROUP_LABEL: Record<ProjectLayer["group"], string> = {
   Toolbox: "Toolbox results",
 };
 
-function remembered(): string {
-  try {
-    const fromUrl = new URLSearchParams(window.location.search).get("project");
-    return (fromUrl || localStorage.getItem(STORE_KEY) || "").toUpperCase();
-  } catch {
-    return "";
-  }
-}
-
-function remember(code: string) {
-  try {
-    if (code) localStorage.setItem(STORE_KEY, code);
-    else localStorage.removeItem(STORE_KEY);
-  } catch {
-    /* storage unavailable: the choice just isn't kept */
-  }
-}
-
-async function getJson<T>(url: string): Promise<T> {
-  const r = await fetch(url, { credentials: "same-origin", headers: { Accept: "application/json" } });
-  if (r.status === 401) throw new Error(SIGNED_OUT);
-  if (!r.ok) {
-    let msg = `Request failed (${r.status}).`;
-    try {
-      msg = ((await r.json()) as { error?: string }).error || msg;
-    } catch {
-      /* not JSON */
-    }
-    throw new Error(msg);
-  }
-  return (await r.json()) as T;
-}
-
 function size(bytes?: number | null) {
   if (!bytes) return "";
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
   return `${(bytes / 1024 / 1024).toFixed(bytes < 10 * 1024 * 1024 ? 1 : 0)} MB`;
-}
-
-function bbox(fc: GeoJSON.FeatureCollection): [number, number, number, number] | null {
-  let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
-  const walk = (c: unknown): void => {
-    if (!Array.isArray(c)) return;
-    if (typeof c[0] === "number" && typeof c[1] === "number") {
-      w = Math.min(w, c[0]); e = Math.max(e, c[0]); s = Math.min(s, c[1]); n = Math.max(n, c[1]);
-      return;
-    }
-    c.forEach(walk);
-  };
-  for (const f of fc.features) {
-    const g = f.geometry as { coordinates?: unknown; geometries?: { coordinates?: unknown }[] } | null;
-    if (!g) continue;
-    if (g.geometries) g.geometries.forEach((x) => walk(x.coordinates));
-    else walk(g.coordinates);
-  }
-  return Number.isFinite(w) ? [w, s, e, n] : null;
 }
 
 
@@ -205,7 +154,7 @@ export function GeidaProjectLayers({ mapControllerRef }: { mapControllerRef: Ref
   const [open, setOpen] = useState(true);
   const [projects, setProjects] = useState<ProjectItem[] | null>(null);
   const [projectsError, setProjectsError] = useState("");
-  const [code, setCode] = useState(remembered);
+  const [code, setCode] = useState(rememberedProject);
   const [layers, setLayers] = useState<ProjectLayer[] | null>(null);
   const [layersError, setLayersError] = useState("");
   const [busy, setBusy] = useState<Record<string, boolean>>({});
@@ -239,6 +188,21 @@ export function GeidaProjectLayers({ mapControllerRef }: { mapControllerRef: Ref
     return () => {
       live = false;
     };
+  }, [code]);
+
+  // The zonal statistics form saved a result, or chose another project.
+  useEffect(() => {
+    const changed = () => {
+      const now = rememberedProject();
+      if (now !== code) setCode(now);
+      else if (code) {
+        getJson<{ layers: ProjectLayer[] }>(`/api/projects/${encodeURIComponent(code)}/layers/`)
+          .then((d) => setLayers(d.layers))
+          .catch(() => undefined);
+      }
+    };
+    window.addEventListener(PROJECT_LAYERS_CHANGED, changed);
+    return () => window.removeEventListener(PROJECT_LAYERS_CHANGED, changed);
   }, [code]);
 
   const layerName = (layer: ProjectLayer) =>
@@ -284,25 +248,7 @@ export function GeidaProjectLayers({ mapControllerRef }: { mapControllerRef: Ref
       let id: string;
       if (layer.kind === "vector") {
         const fc = (await r.json()) as GeoJSON.FeatureCollection;
-        const store = useAppStore.getState();
-        id = store.addGeoJsonLayer(name, fc, `geida:${code}/${layer.id}`);
-        const st = layer.style;
-        if (st && (st.color || st.outline)) {
-          const current = useAppStore.getState().layers.find((l) => l.id === id);
-          if (current) {
-            store.updateLayer(id, {
-              style: {
-                ...current.style,
-                ...(st.color ? { fillColor: st.color } : {}),
-                strokeColor: st.outline || st.color || current.style.strokeColor,
-                ...(typeof st.opacity === "number" ? { fillOpacity: st.opacity } : {}),
-                ...(typeof st.width === "number" ? { strokeWidth: st.width } : {}),
-              },
-            });
-          }
-        }
-        const b = bbox(fc);
-        if (b) mapControllerRef.current?.fitBounds(b);
+        id = addVectorToMap(name, fc, `geida:${code}/${layer.id}`, layer.style, mapControllerRef.current);
       } else {
         let style: RasterStyle | null = null;
         try {
@@ -363,7 +309,7 @@ export function GeidaProjectLayers({ mapControllerRef }: { mapControllerRef: Ref
               disabled={!projects}
               onChange={(e) => {
                 setCode(e.target.value);
-                remember(e.target.value);
+                rememberProject(e.target.value);
               }}
             >
               <option value="">{projects ? "Choose a project…" : "Loading projects…"}</option>

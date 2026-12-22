@@ -7,7 +7,9 @@ export type Phase = { value: string; label: string; instrument: string };
 export const ACTIVE = new Set(["queued", "running"]);
 export const fileUrl = (run: number, file: string) => `/api/analysis/runs/${run}/files/${encodeURIComponent(file)}`;
 export const fmtNum = (v: number | string | null | undefined) =>
-  v == null ? "—" : typeof v === "number" ? v.toLocaleString(undefined, { maximumFractionDigits: 1 }) : v;
+  v == null ? "—" : typeof v !== "number" ? v
+    // Below 1, two significant digits: a small site's 0.0049 km² or an index of 0.35 isn't rounded away.
+    : v.toLocaleString(undefined, Math.abs(v) < 1 ? { maximumSignificantDigits: 2 } : { maximumFractionDigits: 1 });
 
 /** Project stage (PCN…PPER) -> GEIDA workspace phase. */
 export const STAGE_PHASE: Record<string, string> = {

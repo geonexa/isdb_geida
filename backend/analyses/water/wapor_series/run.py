@@ -8,6 +8,7 @@ import numpy as np
 
 from apps.analysis.core.errors import AnalysisError
 from apps.analysis.data import wapor
+from apps.analysis.ops import water
 from apps.analysis.ops.timeseries import sens_slope
 
 MAX_STEPS = 220             # about six years of dekads
@@ -31,6 +32,7 @@ UNITS = {
     "NPP-D": "gC/m²/day", "NPP-M": "gC/m²/month", "TBP-A": "kg/ha", "GBWP-A": "kg/m³", "NBWP-A": "kg/m³",
     "RSM-D": "%",
 }
+TO_UNIT = {"RSM": 100}       # FAO stores soil moisture as a fraction (0 to 1); shown in %
 STEP_NAMES = {"D": "dekadal", "M": "monthly", "A": "annual"}
 RESOLUTION = {"PCP": "about 5 km", "RET": "about 30 km"}
 
@@ -53,6 +55,8 @@ def targets(ctx):
     if aoi == "point":
         lon, lat = ctx.point("point")
         return "point", (lon, lat), f"the point {lon:.4f}, {lat:.4f}"
+    if aoi == "draw":
+        return "polygons", [("drawn", "Drawn area", ctx.polygon("drawn"))], "the area drawn on the map"
     if aoi == "zones":
         level = int(ctx.params.get("zone_level") or 2)
         zones = ctx.zones(level)
@@ -116,7 +120,7 @@ def _fmt(v):
 
 # Run -------------------------------------------------------------------------------------------------------
 def run(ctx):
-    from rasterio.features import geometry_mask
+    from apps.analysis.ops import grid as G
 
     var = ctx.params.get("variable") or "AETI"
     step = ctx.params.get("step") or "M"
@@ -124,18 +128,16 @@ def run(ctx):
     if code not in UNITS:
         allowed = ", ".join(STEP_NAMES[s] for s in "DMA" if f"{var}-{s}" in UNITS)
         raise AnalysisError(f"WaPOR has no {STEP_NAMES.get(step, step)} {NAMES.get(var, var).lower()}; choose {allowed}.")
-    y0, y1 = int(ctx.params.get("start_year") or 2020), int(ctx.params.get("end_year") or 2024)
-    if y1 < y0:
-        y0, y1 = y1, y0
+    first, last = sorted((ctx.period("start"), ctx.period("end")))
     mapset, unit, title = f"L1-{code}", UNITS[code], NAMES[var]
 
-    periods = [p for p in wapor.periods(mapset) if y0 <= int(p[:4]) <= y1]
+    periods = [p for p in wapor.periods(mapset) if first <= p[:len(first)] <= last]
     if not periods:
-        raise AnalysisError(f"FAO publishes no {STEP_NAMES[step]} {title.lower()} for {y0}–{y1} "
-                            "(WaPOR v3 starts in 2018), or its catalogue couldn't be reached.")
+        raise AnalysisError(f"FAO publishes no {STEP_NAMES[step]} {title.lower()} from {first} to {last}, "
+                            "or its catalogue couldn't be reached.")
     if len(periods) > MAX_STEPS:
-        raise AnalysisError(f"{len(periods)} {STEP_NAMES[step]} values in {y0}–{y1} is more than {MAX_STEPS}. "
-                            "Choose fewer years, or a monthly or annual step.")
+        raise AnalysisError(f"{len(periods)} {STEP_NAMES[step]} values from {first} to {last} is more than {MAX_STEPS}. "
+                            "Choose a shorter period, or a monthly or annual step.")
 
     kind, place, where = targets(ctx)
     if kind == "point":
@@ -144,7 +146,7 @@ def run(ctx):
         bbox = (lon - d, lat - d, lon + d, lat + d)
     else:
         bbox = _bbox_of([g for _, _, g in place])
-        pad = 0.01
+        pad = water.PIXEL_DEG.get(var, 0.003)          # a pixel more, so border pixels are always read
         bbox = (bbox[0] - pad, bbox[1] - pad, bbox[2] + pad, bbox[3] + pad)
     ctx.log(f"{mapset}: {len(periods)} period(s) {periods[0]} to {periods[-1]} for {where}")
     ctx.progress(5)
@@ -177,7 +179,7 @@ def run(ctx):
         "resolution": RESOLUTION.get(var, "300 m"), "reference_date": f"{periods[0]} to {periods[-1]}",
         "licence": "CC BY 4.0"})
 
-    # Zones as pixel masks on the window (all touched pixels for polygons smaller than a pixel).
+    # Zones as area weights on the window (border pixels count for the part inside).
     if kind == "point":
         col, row = ~transform * (lon, lat)
         r, c = min(max(int(row), 0), shape[0] - 1), min(max(int(col), 0), shape[1] - 1)
@@ -185,18 +187,13 @@ def run(ctx):
     else:
         masks = []
         for key, name, g in place:
-            m = ~geometry_mask([g], out_shape=shape, transform=transform)
-            if not m.any():
-                m = ~geometry_mask([g], out_shape=shape, transform=transform, all_touched=True)
-            masks.append((key, name, g, m))
+            masks.append((key, name, g, water.weigh(g, G.Grid(crs, transform, shape))))
 
     def value(arr, m):
-        if isinstance(m, tuple):
+        if len(m) == 2:
             v = arr[m]
             return float(v) if np.isfinite(v) else None
-        vals = arr[m]
-        vals = vals[np.isfinite(vals)]
-        return float(vals.mean()) if vals.size else None
+        return water.mean_of(arr, m)
 
     series = {key: [] for key, *_ in masks}
     stack_sum, stack_n = np.zeros(shape, "float64"), np.zeros(shape, "int32")
@@ -206,7 +203,7 @@ def run(ctx):
             for key, *_ in masks:
                 series[key].append(None)
             continue
-        arr = r[0]
+        arr = r[0] * TO_UNIT.get(var, 1)
         for key, _, _, m in masks:
             series[key].append(value(arr, m))
         fin = np.isfinite(arr)
@@ -301,11 +298,10 @@ def run(ctx):
 
     # Mean map of the period (inside the polygons; around the point).
     if kind != "point" and stack_n.any():
-        from apps.analysis.ops import grid as G
         mean = np.where(stack_n > 0, stack_sum / np.maximum(stack_n, 1), np.nan).astype("float32")
         inside = np.zeros(shape, bool)
-        for *_, m in masks:
-            inside |= m
+        for *_, (r, c, _) in masks:
+            inside[r, c] = True
         mean[~inside] = np.nan
         r = G.Raster(mean, transform, crs, {"dataset": f"wapor_{mapset}"})
         utm = G.reproject(r, G.utm_grid(r, ctx.epsg, None), "nearest")

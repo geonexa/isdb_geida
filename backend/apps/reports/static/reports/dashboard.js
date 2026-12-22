@@ -118,7 +118,7 @@
         pointToLayer: function (f, ll) { return L.circleMarker(ll, L.extend({ renderer: renderer }, rec.style(f))); },
         onEachFeature: function (f, l) {
           var p = f.properties || {};
-          var rows = Object.keys(p).filter(function (k) { return p[k] !== null && p[k] !== ""; }).map(function (k) {
+          var rows = Object.keys(p).filter(function (k) { return k.charAt(0) !== "_" && p[k] !== null && p[k] !== ""; }).map(function (k) {
             return "<tr><th>" + esc(label(k)) + "</th><td>" + esc(fmt(p[k])) + "</td></tr>";
           }).join("");
           l.bindPopup("<div class='db-pop'><strong>" + esc(spec.title) + "</strong><span style='color:#5C5C60;font-size:11px'>" +
@@ -146,6 +146,20 @@
     var op = document.querySelector("[data-op='" + id + "']");
     if (op) op.hidden = !on;
     renderLegend();
+    if (on) {
+      (r.spec.marks || []).forEach(function (m) { if (layers[m] && !layers[m].on) setLayer(m, true); });
+      if (r.spec.fit) fitShown();
+    }
+  }
+  // The area of influence, and all of every layer shown that reaches beyond it.
+  function fitShown() {
+    var b = home ? L.latLngBounds(home.getSouthWest(), home.getNorthEast()) : null;
+    Object.keys(layers).forEach(function (id) {
+      var f = layers[id].on && boundsOf(layers[id].spec.fit);
+      if (f) b = b ? b.extend(f) : f;
+    });
+    if (b) map.fitBounds(b, { padding: [16, 16] });
+    return !!b;
   }
   function setOpacity(id, v) {
     var r = layers[id];
@@ -167,7 +181,7 @@
     if (!ids.some(function (id) { return layers[id].on; })) setLayer(ids[0], true);
     var b = null;
     ids.forEach(function (id) { if (layers[id].on) { var lb = layerBounds(layers[id]); if (lb) b = b ? b.extend(lb) : lb; } });
-    if (home) map.fitBounds(home, { padding: [16, 16] }); else if (b) map.fitBounds(b, { padding: [16, 16] });
+    if (!fitShown() && b) map.fitBounds(b, { padding: [16, 16] });
   }
 
   // Legend for the layers shown
@@ -190,19 +204,35 @@
     box.hidden = !html;
   }
 
-  // Basemap select
-  var sel = document.getElementById("db-basemap");
-  if (sel) {
-    var names = { satellite: "Satellite", light: "Light", streets: "Streets", topo: "Topographic", dark: "Dark" };
-    sel.innerHTML = Object.keys(tiles).map(function (k) {
-      return "<option value='" + esc(k) + "'" + (k === current ? " selected" : "") + ">" + esc(names[k] || label(k)) + "</option>";
-    }).join("");
-    sel.addEventListener("change", function () {
-      if (tiles[current]) map.removeLayer(tiles[current]);
-      current = sel.value; tiles[current].addTo(map); tiles[current].bringToBack();
+  // Basemap picker: as on GEIDA's maps (frontend shared/components/BasemapPicker)
+  (function () {
+    var box = document.getElementById("db-basemap"), ids = Object.keys(tiles);
+    if (!box || ids.length < 2) return;
+    var names = { satellite: "Satellite", light: "Light" };
+    function name(k) { return esc(names[k] || label(k)); }
+    function thumb(k) { return "<img src='" + esc(D.base.basemaps[k].url.replace("{z}/{y}/{x}", "3/3/4")) + "' alt=''>"; }
+    box.innerHTML = "<button type='button' class='db-bmp-btn' aria-expanded='false' aria-controls='db-bmp-menu'></button>" +
+      "<div class='db-bmp-menu' id='db-bmp-menu' role='radiogroup' aria-label='Basemap' hidden>" + ids.map(function (k) {
+        return "<button type='button' role='radio' class='db-bmp-opt' data-k='" + esc(k) + "'>" + thumb(k) + "<span>" + name(k) + "</span></button>";
+      }).join("") + "</div>";
+    var btn = box.firstChild, menu = box.lastChild;
+    function open(on) { menu.hidden = !on; btn.setAttribute("aria-expanded", String(on)); }
+    function show() {
+      btn.innerHTML = thumb(current) + "<span><small>Basemap</small><strong>" + name(current) + "</strong></span>";
+      menu.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-checked", String(b.getAttribute("data-k") === current)); });
+    }
+    btn.addEventListener("click", function () { open(menu.hidden); });
+    menu.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-k]");
+      if (!b) return;
+      map.removeLayer(tiles[current]);
+      current = b.getAttribute("data-k"); tiles[current].addTo(map); tiles[current].bringToBack();
+      show(); open(false); btn.focus();
     });
-    if (!Object.keys(tiles).length) sel.parentNode.hidden = true;
-  }
+    document.addEventListener("mousedown", function (e) { if (!box.contains(e.target)) open(false); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") open(false); });
+    show(); box.hidden = false;
+  })();
 
   // Layer list ------------------------------------------------------------------------------------------------
   var tree = document.getElementById("db-layer-tree");
@@ -263,6 +293,15 @@
     return [1, 2, 2.5, 5, 10].map(function (k) { return k * p; }).filter(function (s) { return s >= raw; })[0];
   }
 
+  // The place on the map that belongs to the hovered chart value (charts along a line).
+  var placeMark = null;
+  function showPlace(p) {
+    if (!map) return;
+    if (!p) { if (placeMark) map.removeLayer(placeMark); placeMark = null; return; }
+    if (placeMark) placeMark.setLatLng([p[1], p[0]]);
+    else placeMark = L.marker([p[1], p[0]], { interactive: false, keyboard: false, zIndexOffset: 1000,
+      icon: L.divIcon({ className: "", iconSize: [18, 18], html: "<div style='box-sizing:border-box;width:18px;height:18px;border-radius:50%;background:#D7263D;border:3px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.5)'></div>" }) }).addTo(map);
+  }
   function seriesChart(c) {
     var wrap = h("div", { class: "db-chart" });
     var series = c.series || [], xs = series.length ? series[0].points.map(function (p) { return p[0]; }) : [];
@@ -278,7 +317,7 @@
       var vals = [];
       shown.forEach(function (s) { s.points.forEach(function (p) { if (typeof p[1] === "number") vals.push(p[1]); }); });
       if (!xs.length || !vals.length) return;
-      var lo = Math.min(0, Math.min.apply(null, vals)), hi = Math.max.apply(null, vals);
+      var lo = c.zero === false ? Math.min.apply(null, vals) : Math.min(0, Math.min.apply(null, vals)), hi = Math.max.apply(null, vals);
       if (hi === lo) hi = lo + 1;
       var step = niceStep(hi - lo);
       lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
@@ -289,7 +328,7 @@
         svg.appendChild(svgEl("line", { x1: Lm, x2: W - R, y1: Y(t), y2: Y(t), stroke: "#E9E9E9" }));
         var tx = svgEl("text", { x: Lm - 5, y: Y(t) + 3, "text-anchor": "end", fill: "#5C5C60" }); tx.textContent = fmt(t); svg.appendChild(tx);
       }
-      var every = Math.max(1, Math.ceil(n / 6));
+      var every = c.x_every || Math.max(1, Math.ceil(n / 6));
       xs.forEach(function (x, i) {
         if (i % every) return;
         var tx = svgEl("text", { x: X(i), y: H - B + 14, "text-anchor": "middle", fill: "#5C5C60" }); tx.textContent = x; svg.appendChild(tx);
@@ -327,6 +366,7 @@
           return "<div><span style='display:inline-block;width:8px;height:8px;background:" + COLORS[k % COLORS.length] + ";margin-right:4px'></span>" +
                  (series.length > 1 ? esc(s.name) + ": " : "") + "<b>" + (typeof v === "number" ? esc(fmt(v)) + (c.unit ? " " + esc(c.unit) : "") : "no data") + "</b></div>";
         }).join("");
+        showPlace(c.places && c.places[i]);
         tip.innerHTML = "<div>" + esc(xs[i]) + "</div>" + lines;
         tip.hidden = false;
         var half = tip.offsetWidth / 2 + 2, px = X(i) * r.width / W;
@@ -334,7 +374,7 @@
         tip.style.top = ((T + 2) * r.height / H) + "px";
       }
       hit.addEventListener("mousemove", move);
-      hit.addEventListener("mouseleave", function () { tip.hidden = true; cursor.setAttribute("visibility", "hidden"); });
+      hit.addEventListener("mouseleave", function () { tip.hidden = true; cursor.setAttribute("visibility", "hidden"); showPlace(null); });
     }
     draw();
     if (series.length > 1) {
@@ -446,7 +486,10 @@
     var box = document.getElementById("db-overview");
     if (!box) return;
     var nLayers = Object.keys(layers).length;
-    var html = "<div class='db-tiles'>";
+    var html = "<dl class='db-facts db-about'>" + [
+      ["Project code", D.project.code], ["Country", D.project.country], ["Report date", D.report.date], ["Prepared by", D.report.author],
+    ].filter(function (f) { return f[1]; }).map(function (f) { return "<dt>" + esc(f[0]) + "</dt><dd>" + esc(f[1]) + "</dd>"; }).join("") + "</dl>";
+    html += "<div class='db-tiles'>";
     html += "<div class='db-tile db-tile-hero'><div class='v'>" + (D.project.area ? esc(fmt(D.project.area.km2)) + "<small>km²</small>" : "–") +
             "</div><div class='l'>Area of influence" + (D.project.area && D.project.area.method ? " · " + esc(D.project.area.method) : "") + "</div></div>";
     html += "<div class='db-tile'><div class='v'>" + analyses.length + "</div><div class='l'>Analyses</div></div>";
@@ -465,7 +508,7 @@
                esc(c.title) + " · " + c.count + "</button>";
       }).join("") + "</div>";
     }
-    var facts = (D.project.facts || []).filter(function (f) { return f.label !== "Project code"; });
+    var facts = (D.project.facts || []).filter(function (f) { return f.label !== "Project code" && f.label !== "Country"; });
     if (facts.length) {
       html += "<h3 class='db-section-title'>Project</h3><dl class='db-facts'>" + facts.map(function (f) {
         return "<dt>" + esc(f.label) + "</dt><dd>" + esc(f.value) + "</dd>";

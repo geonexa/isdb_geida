@@ -1,0 +1,52 @@
+id: soil_properties
+version: 0.1.0
+title: Soil properties
+question: What are the soil texture, pH, organic carbon and fertility?
+description: >
+  Reads the SoilGrids 2.0 soil maps (ISRIC, global, 250 m) over the area of influence for a chosen depth:
+  sand, silt and clay with the soil texture class, pH, organic carbon, nitrogen, nutrient-holding capacity,
+  stones and bulk density, and the carbon stock of the top 30 cm. Reports the area by texture and pH class,
+  how the soil changes with depth, and the same per administrative unit.
+status: experimental
+category: terrain
+themes: [agriculture, environment, water, infrastructure, climate]
+phases: [preparation]
+cri: []
+inputs:
+  required:
+    - {name: soil, type: raster, default: soilgrids, label: SoilGrids 2.0 (ISRIC)}
+parameters:
+  - {name: depth, type: choice, default: topsoil, label: Depth,
+     choices: [{value: topsoil, label: Topsoil (0–30 cm)}, {value: subsoil, label: Subsoil (30–100 cm)}, {value: rootzone, label: Whole root zone (0–100 cm)}]}
+  - {name: extra_map, type: choice, default: none, label: Another property to map,
+     choices: [{value: none, label: None}, {value: clay, label: Clay}, {value: sand, label: Sand}, {value: silt, label: Silt},
+               {value: nitrogen, label: Total nitrogen}, {value: cec, label: Nutrient-holding capacity (CEC)}, {value: cfvo, label: Stones},
+               {value: bdod, label: Bulk density}, {value: ocs, label: "Carbon stock (0–30 cm)"}]}
+  - {name: zone_level, type: choice, default: 2, label: Summarise by,
+     choices: [{value: 1, label: Province / region (level 1)}, {value: 2, label: District (level 2)}, {value: 3, label: Sub-district (level 3)}]}
+outputs:
+  - {type: metric, name: texture}
+  - {type: metric, name: ph}
+  - {type: metric, name: organic_carbon}
+  - {type: metric, name: carbon_stock}
+  - {type: chart, name: texture_depth}
+  - {type: chart, name: carbon_depth}
+  - {type: table, name: texture_classes}
+  - {type: table, name: ph_classes}
+  - {type: table, name: by_depth}
+  - {type: table, name: certainty}
+  - {type: table, name: per_zone}
+  - {type: raster, name: texture_map}
+  - {type: raster, name: ph_map}
+  - {type: raster, name: carbon_map}
+  - {type: raster, name: extra, optional: true}
+requires: [gdal]
+limits: {max_area_km2: 200000}
+queue: raster
+runtime: under a minute; a few minutes the first time a map is read
+citations: ["SoilGrids 2.0, ISRIC – World Soil Information (Poggio et al. 2021, SOIL 7, 217–240), CC BY 4.0"]
+steps:
+  - read: each property at six depths (0–5 to 100–200 cm), 250 m, converted to common units
+  - depth: mean of the depth layers, weighted by their thickness
+  - texture: USDA class from sand, silt and clay
+  - summary: means and areas weighted by the share of each pixel inside the area or administrative unit

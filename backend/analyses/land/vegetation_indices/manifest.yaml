@@ -16,11 +16,13 @@ cri: []
 inputs:
   optional:
     - {name: landcover, type: raster, default: landcover, label: Land cover (ESA WorldCover 2021) for the per-class table}
+data:
+  - {title: "Sentinel-2 L2A images (Copernicus, ESA)", resolution: "10 to 20 m", citation: "Copernicus Sentinel-2 L2A (ESA), collection 1, via Earth Search on AWS Open Data"}
 parameters:
   - {name: index, type: choice, default: ndvi, label: Index,
      choices: [{value: ndvi, label: NDVI (greenness)}, {value: evi, label: EVI (dense canopy)},
                {value: savi, label: SAVI (sparse vegetation)}, {value: ndmi, label: NDMI (moisture)}]}
-  - {name: year, type: number, default: 2025, min: 2017, max: 2026, label: Year}
+  - {name: year, type: period, source: sentinel2, yearly: true, default: latest, label: Year}
   - {name: season, type: choice, default: year, label: Period,
      choices: [{value: year, label: Whole year}, {value: jan_mar, label: January–March}, {value: apr_jun, label: April–June},
                {value: jul_sep, label: July–September}, {value: oct_dec, label: October–December},

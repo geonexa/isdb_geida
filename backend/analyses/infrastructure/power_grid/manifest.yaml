@@ -1,0 +1,52 @@
+id: power_grid
+version: 0.1.0
+title: Power grid and power plants
+question: Where are the power lines, substations and power plants, and how far is the grid?
+description: >
+  Maps the power lines (by voltage), substations and power plants (by fuel and capacity) in the area and up to a
+  chosen distance around it. Gives the kilometres of line, the distance to the nearest line, high-voltage line,
+  substation and power plant, and how many of the area's settlements lie close to a mapped line. From
+  OpenStreetMap, with plants and capacities added from the Global Power Plant Database.
+status: experimental
+category: infrastructure
+themes: [energy, infrastructure]
+phases: [preparation, implementation, completion]
+cri:
+  - {code: "1.3", role: verify}
+inputs:
+  required:
+    - {name: power_lines, type: vector_line, default: osm_power_lines, label: "Power lines (OpenStreetMap)", color: "#E8590C"}
+    - {name: power_assets, type: vector_point, default: osm_power_assets, label: "Substations and power plants (OpenStreetMap)", color: "#7048E8"}
+  optional:
+    - {name: places, type: vector_point, default: osm_places, label: "Settlements (OpenStreetMap)"}
+data:
+  - {title: "Global Power Plant Database v1.3 (plants of 1 MW or more, up to 2021)", resolution: points, citation: "WRI and others, CC BY 4.0"}
+parameters:
+  - {name: around_km, type: number, default: 50, min: 0, max: 200, label: Also look around the area (km)}
+  - {name: near_km, type: choice, default: 5, label: "Close to the grid means within",
+     choices: [{value: 1, label: 1 km of a power line}, {value: 2, label: 2 km of a power line}, {value: 5, label: 5 km of a power line}, {value: 10, label: 10 km of a power line}, {value: 20, label: 20 km of a power line}]}
+  - {name: zone_level, type: choice, default: 2, label: Summarise by,
+     choices: [{value: 1, label: Province / region (level 1)}, {value: 2, label: District (level 2)}, {value: 3, label: Sub-district (level 3)}]}
+outputs:
+  - {type: metric, name: line_km}
+  - {type: metric, name: nearest_*, optional: true}
+  - {type: metric, name: near_area}
+  - {type: metric, name: near_places, optional: true}
+  - {type: table, name: nearest}
+  - {type: table, name: by_voltage}
+  - {type: table, name: plants}
+  - {type: table, name: by_fuel, optional: true}
+  - {type: table, name: substations}
+  - {type: table, name: settlements, optional: true}
+  - {type: table, name: per_zone}
+  - {type: vector, name: lines, optional: true}
+  - {type: vector, name: stations, optional: true}
+  - {type: vector, name: plants_map, optional: true}
+  - {type: file, name: csv}
+limits: {max_area_km2: 50000}
+runtime: under a minute; one to three minutes the first time a country is used
+citations: ["© OpenStreetMap contributors (ODbL)", "Global Power Plant Database v1.3, WRI and others (CC BY 4.0)"]
+steps:
+  - read: OpenStreetMap power lines, substations and plants, and the Global Power Plant Database, in and around the area
+  - classify: lines by voltage, plants by fuel and capacity; a plant in both sources counts once
+  - measure: km of line in the area and per unit, distance to the nearest of each, settlements and land close to a line

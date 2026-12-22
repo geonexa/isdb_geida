@@ -1,0 +1,62 @@
+id: water_productivity
+version: 0.1.0
+title: Water productivity and gap
+question: How much biomass is produced per m³ of water, and what could be gained?
+description: >
+  Measures the biomass produced per cubic metre of water each year from 2018 (FAO WaPOR v3, 300 m), per m³ of all
+  water used (gross) or of water used by plants (net), on cropland or on all land. The best-performing land in the
+  area sets a target; the analysis shows how far the rest is below it, how much more biomass the same water could
+  give, and how much water could be saved, with maps and figures per administrative unit.
+status: experimental
+category: water
+themes: [water, agriculture]
+phases: [preparation, completion]
+cri: []
+inputs:
+  required: []
+  optional:
+    - {name: landcover, type: raster, default: landcover, label: Land cover (ESA WorldCover 2021) for cropland}
+data:
+  - {title: "Gross and net biomass water productivity (FAO WaPOR v3 L1)", resolution: "300 m", citation: "FAO WaPOR v3, level 1, FAO 2024, CC BY 4.0"}
+  - {title: "Evapotranspiration and transpiration (FAO WaPOR v3 L1)", resolution: "300 m", citation: "FAO WaPOR v3, level 1, FAO 2024, CC BY 4.0"}
+parameters:
+  - name: product
+    type: choice
+    default: GBWP
+    label: Data product
+    choices:
+      - {value: GBWP, label: "Gross: per m³ of all water used (evapotranspiration)"}
+      - {value: NBWP, label: "Net: per m³ of water used by plants (transpiration)"}
+  - name: land
+    type: choice
+    default: crop
+    label: Look at
+    choices: [{value: crop, label: Cropland only}, {value: all, label: All land}]
+  - {name: start, type: period, source: wapor, yearly: true, default: first, label: From year}
+  - {name: end, type: period, source: wapor, yearly: true, default: latest, label: To year}
+  - {name: target, type: number, default: 95, min: 55, max: 99, label: "Target: better than this share of the land (%)"}
+  - {name: zone_level, type: choice, default: 2, label: Summarise by,
+     choices: [{value: 1, label: Province / region (level 1)}, {value: 2, label: District (level 2)}, {value: 3, label: Sub-district (level 3)}]}
+outputs:
+  - {type: metric, name: productivity}
+  - {type: metric, name: target}
+  - {type: metric, name: gap}
+  - {type: metric, name: biomass_gain}
+  - {type: metric, name: water_saving}
+  - {type: chart, name: series, optional: true}
+  - {type: table, name: values}
+  - {type: table, name: per_zone}
+  - {type: raster, name: productivity_map}
+  - {type: raster, name: gap_map}
+  - {type: file, name: csv}
+requires: [gdal]
+limits: {max_area_km2: 200000}
+queue: raster
+runtime: under a minute for most areas
+citations: ["FAO WaPOR v3, gross and net biomass water productivity, evapotranspiration, transpiration, level 1, FAO 2024, CC BY 4.0",
+            "ESA WorldCover 10 m 2021 v200 (Zanaga et al. 2022), CC BY 4.0"]
+steps:
+  - read: WaPOR annual water productivity (kg/m³) and the water it refers to (evapotranspiration for gross, transpiration for net); for cropland, WorldCover's class at the centre of each 300 m pixel
+  - productivity: biomass divided by water, both summed over the years, per pixel, administrative unit and for the area
+  - target: the productivity that the chosen share of the land stays below (area-weighted percentile)
+  - gap: target − productivity where it is below the target; extra biomass with the same water, and water saved for the same biomass, per year

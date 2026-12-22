@@ -36,6 +36,7 @@ Optional per layer: "phases", the project phases the layer is offered in, in a p
 Analyses tab (preparation, implementation, completion). Without it a layer is offered in
 all three; the same layer may be listed in several phases.
 """
+from .periods import WAPOR_FIRST, wapor_last_year
 
 # Esri tiles: blankTile=false makes the server answer 404 where it has no tile at that zoom (rural areas often stop at
 # zoom 17-18) instead of a grey "Map data not yet available" picture, so the map keeps showing the last real imagery.
@@ -118,7 +119,7 @@ YLORBR = ["FFFFE5", "FEF0AE", "FECE65", "FE9929", "E1640E", "AA3C03", "662505"]
 PUBU = ["FFF7FB", "E3E0EE", "B4C3DE", "74A9CF", "2585BA", "046199", "023858"]
 
 WAPOR = "https://storage.googleapis.com/fao-gismgr-wapor-3-data/DATA/WAPOR-3/MAPSET/"
-WAPOR_YEARS = list(range(2018, 2026))
+WAPOR_YEARS = list(range(int(WAPOR_FIRST[:4]), wapor_last_year() + 1))
 
 
 def _wapor(id, mapset, name, res, period, colormap, rescale, palette, vmin, vmax, unit, desc, scale, **extra):
@@ -179,7 +180,7 @@ CATALOG = [
         "group": "Climate and water",
         "layers": [
             {"id": "precipitation", "scale": 5566, "name": "Annual Precipitation", "source": "FAO WaPOR v3 (L1, CHIRPS)", "res": "5 km",
-             "period": "Annual total, 2017 to 2025", "kind": "cog", "years": list(range(2017, 2026)), "year": 2024,
+             "period": "Annual total, 2018 to 2025", "kind": "cog", "years": WAPOR_YEARS, "year": 2024,
              "cog": {"url": WAPOR + "L1-PCP-A/WAPOR-3.L1-PCP-A.{year}.tif", "unscale": True},
              "render": {"rescale": "0,2000", "colormap_name": "ylgnbu"},
              "legend": {"type": "ramp", "palette": _hex(YLGNBU), "min": "0", "max": "2000+", "unit": "mm/year"},

@@ -134,7 +134,7 @@ export default function ProjectListPage({ tab: initialTab = "all" }: { tab?: Tab
                   <tr key={p.code} onClick={() => navigate(`/projects/${p.code}`)} tabIndex={0}
                       onKeyDown={(e) => { if (e.key === "Enter") navigate(`/projects/${p.code}`); }}>
                     <td className="pcode">{p.code}</td>
-                    <td>{p.title}<span className="psub">{p.source !== "manual" ? `From ${p.source === "form" ? "submission form" : "import"} · ` : ""}{p.owner}</span></td>
+                    <td>{p.title}<span className="psub">{p.source !== "manual" ? `From ${p.source === "form" ? "submission form" : "import"} · ` : ""}{p.owner}</span><span className="psub plist-more">{[p.country_name, p.stage].filter(Boolean).join(" · ")}</span></td>
                     <td>{p.country_name}</td>
                     <td>{label(meta.data?.sectors, p.sector)}</td>
                     <td>{p.stage}</td>

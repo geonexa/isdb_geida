@@ -14,12 +14,14 @@ import traceback
 from pathlib import Path
 
 import numpy as np
+from celery.exceptions import SoftTimeLimitExceeded
 from django.utils import timezone
 
 from . import engine
 from .catalog import CATEGORIES, GEIDA_TOOLS, NUMBER_PARAMS, PARAM_OVERRIDES
 from .inputs import InputError, align_rasters, geometry_option, prepare
 from .models import ToolRun
+from .zonal import run_tool as zonal_statistics
 
 log = logging.getLogger(__name__)
 
@@ -33,6 +35,10 @@ FID_NAMES = {"fid", "gpkg_fid", "geida_fid", "ogc_fid", "objectid", "join_geida_
 
 class ToolError(Exception):
     pass
+
+
+class Cancelled(ToolError):
+    """Someone pressed Stop (views.run_cancel); noticed at the run's next message or progress step."""
 
 
 # The catalogue: curated tools with forms built from the engine's manifests -------------------------------
@@ -52,7 +58,10 @@ def form_params(m):
         kind, role, schema = p.get("data_kind"), p.get("io_role"), p.get("schema") or {}
         if role == "output":
             continue
-        base = {"name": p["name"], "label": _label(p["name"]), "description": p.get("description") or "",
+        if form := p.get("form"):                        # GEIDA's own tools say how their field looks
+            out.append({"name": p["name"], "description": p.get("description") or "", "required": bool(p.get("required")), **form})
+            continue
+        base = {"name": p["name"], "label": p.get("label") or _label(p["name"]), "description": p.get("description") or "",
                 "required": bool(p.get("required"))}
         if role == "input" and kind in LAYER_KINDS:
             out.append({**base, "kind": "layer", "layer_kind": kind, "multiple": _is_multi(p)})
@@ -107,10 +116,14 @@ def catalog():
                 log.warning("Toolbox: %s isn't in the engine; left out", tid)
                 continue
             tools.append({"id": tid, "title": m.get("display_name") or _label(tid), "summary": m.get("summary") or "",
-                          "params": form_params(m), "engine": "geida" if tid in GEIDA_TOOLS else "geolibre"})
+                          "params": form_params(m), "note": m.get("note"), "engine": "geida" if tid in GEIDA_TOOLS else "geolibre"})
         n += len(tools)
         cats.append({"id": cid, "title": title, "icon": icon, "tools": tools})
     return {"categories": cats, "count": n, "engine": engine.NAME}
+
+
+# Tools that find and read their own inputs (nothing is prepared for them)
+DIRECT_TOOLS = {"geida_zonal_statistics": zonal_statistics}
 
 
 def curated_ids():
@@ -152,6 +165,15 @@ def execute(run: ToolRun):
     def say(msg):
         lines_log.append(f"{time.strftime('%H:%M:%S')} {msg}")
         ToolRun.objects.filter(pk=run.pk).update(log="\n".join(lines_log[-300:]))
+        check_cancelled()
+
+    def check_cancelled():
+        if ToolRun.objects.filter(pk=run.pk, cancel=True).exists():
+            raise Cancelled("Stopped before it finished.")
+
+    def progress(share):
+        ToolRun.objects.filter(pk=run.pk).update(progress=min(99, int(share * 100)))
+        check_cancelled()
 
     work = Path(tempfile.mkdtemp(prefix=f"geida-tool{run.pk}-"))
     try:
@@ -170,8 +192,8 @@ def execute(run: ToolRun):
         epsg = project_epsg(project)
 
         # Inputs ------------------------------------------------------------------
-        files = {}
-        for p in m.get("params", []):
+        files, direct = {}, run.tool in DIRECT_TOOLS
+        for p in [] if direct else m.get("params", []):
             if p.get("io_role") != "input" or p.get("data_kind") not in LAYER_KINDS:
                 continue
             refs = run.inputs.get(p["name"])
@@ -191,8 +213,13 @@ def execute(run: ToolRun):
             align_rasters(rasters)
 
         # Run ---------------------------------------------------------------------
-        outputs, report = [], None
-        if run.tool in GEIDA_TOOLS:
+        outputs, report, vector_style = [], None, None
+        if direct:
+            res = DIRECT_TOOLS[run.tool](run, work, say, progress)
+            produced, report, vector_style = res["produced"], res["report"], res["style"]
+            epsg = 4326 if res["wide"] else epsg       # one UTM zone can't hold polygons spread over many
+            say("Saving the result")
+        elif run.tool in GEIDA_TOOLS:
             say("Running")
             produced = GEIDA_RUNNERS[run.tool](work, files, run.params)
             if not produced:
@@ -246,6 +273,8 @@ def execute(run: ToolRun):
             title = _label(name) if name != "output" else run.tool_title
             if src.suffix in (".geojson", ".fgb", ".gpkg"):
                 outputs.append(_keep_vector(run, src, name, title, len(outputs), epsg))
+                if vector_style:
+                    outputs[-1]["style"] = vector_style
             elif src.suffix == ".tif":
                 outputs.append(_keep_raster(run, src, name, title))
             elif src.suffix == ".csv":
@@ -258,18 +287,23 @@ def execute(run: ToolRun):
             raise ToolError("The tool finished but produced no result.")
         run.outputs, run.report = outputs, report
         run.size_bytes = sum(f.stat().st_size for f in run.workdir.rglob("*") if f.is_file())
-        run.status = "done"
+        run.status, run.progress = "done", 100
         say("Finished.")
     except (ToolError, InputError, engine.EngineError) as exc:
         run.status, run.error = "failed", str(exc)
+    except SoftTimeLimitExceeded:                    # tasks.run_tool says so
+        raise
     except Exception as exc:  # unexpected: keep the traceback for developers
         run.status, run.error = "failed", f"Unexpected error: {exc}"
         lines_log.append(traceback.format_exc())
     finally:
         shutil.rmtree(work, ignore_errors=True)
     run.log = "\n".join(lines_log[-300:])
+    if run.status == "failed":                       # nothing half-made is kept
+        run.outputs, run.report = [], None
+        shutil.rmtree(run.workdir, ignore_errors=True)
     run.finished = timezone.now()
-    run.save()
+    run.save(update_fields=["status", "error", "log", "outputs", "report", "size_bytes", "progress", "finished"])
     return run
 
 
@@ -354,61 +388,6 @@ def _keep_table(run, src, name, title):
 
 
 # GEIDA's own tools ---------------------------------------------------------------------------------------
-def _zonal_statistics(work, files, params):
-    """Statistics of a raster inside each polygon, added to the polygons (and a CSV)."""
-    import rasterio
-    from osgeo import gdal, ogr
-    from rasterio.features import geometry_mask
-    from shapely import wkb as swkb
-
-    gdal.UseExceptions()
-    raster, zones = work / files["input"][0], work / files["zones"][0]
-    src = gdal.OpenEx(str(zones))
-    out_path = work / "out_output.gpkg"
-    gdal.VectorTranslate(str(out_path), src, format="GPKG", layerName="zones", geometryType="GEOMETRY")
-    src = None
-    ds = ogr.Open(str(out_path), 1)
-    lyr = ds.GetLayer(0)
-    stats_names = ["count", "mean", "min", "max", "median", "sum", "std"]
-    for s in stats_names:
-        lyr.CreateField(ogr.FieldDefn(f"z_{s}", ogr.OFTReal))
-    rows = []
-    with rasterio.open(raster) as r:
-        nodata = r.nodata
-        for feat in lyr:
-            g = feat.GetGeometryRef()
-            if g is None:
-                continue
-            geom = swkb.loads(bytes(g.ExportToWkb()))
-            try:
-                from rasterio.features import geometry_window
-                win = geometry_window(r, [geom])          # the polygon's window, cut to the raster
-                data = r.read(1, window=win, masked=False).astype("float64")
-            except (rasterio.errors.WindowError, ValueError):
-                data = np.empty((0, 0))
-            if data.size == 0:
-                vals = np.array([])
-            else:
-                inside = ~geometry_mask([geom], out_shape=data.shape, transform=r.window_transform(win), all_touched=False)
-                ok = inside & np.isfinite(data) & ((data != nodata) if nodata is not None else True)
-                vals = data[ok]
-            st = ({"count": int(vals.size), "mean": float(vals.mean()), "min": float(vals.min()), "max": float(vals.max()),
-                   "median": float(np.median(vals)), "sum": float(vals.sum()), "std": float(vals.std())}
-                  if vals.size else {"count": 0})
-            for s in stats_names:
-                if s in st:
-                    feat.SetField(f"z_{s}", st[s])
-            lyr.SetFeature(feat)
-            rows.append({"fid": feat.GetFID(), **{s: (round(st[s], 4) if isinstance(st.get(s), float) else st.get(s, ""))
-                                                  for s in stats_names}})
-    ds = None
-    with open(work / "out_table.csv", "w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=["fid", *stats_names])
-        w.writeheader()
-        w.writerows(rows)
-    return [("output", "out_output.gpkg", "vector"), ("table", "out_table.csv", "table")]
-
-
 def _dissolve(work, files, params):
     """Merge features into one (or one per value of a field)."""
     import shapely
@@ -448,4 +427,4 @@ def _dissolve(work, files, params):
     return [("output", "out_output.gpkg", "vector")]
 
 
-GEIDA_RUNNERS = {"geida_zonal_statistics": _zonal_statistics, "geida_dissolve": _dissolve}
+GEIDA_RUNNERS = {"geida_dissolve": _dissolve}

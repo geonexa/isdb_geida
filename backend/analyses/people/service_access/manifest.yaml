@@ -25,7 +25,7 @@ parameters:
      choices: [{value: worldpop, label: "Everyone (WorldPop)"}, {value: worldpop_age_5_14, label: "School-age children 5–14 (WorldPop)"},
                {value: worldpop_under_5, label: "Children under 5 (WorldPop)"}, {value: worldpop_women_15_49, label: "Women 15–49 (WorldPop)"},
                {value: worldpop_age_65_plus, label: "People 65 and over (WorldPop)"}, {value: ghsl_pop, label: "Everyone (GHSL)"}]}
-  - {name: year, type: number, default: 2025, min: 2015, max: 2030, label: Year}
+  - {name: year, type: period, source: worldpop, source_when: {ghsl: {population_dataset: [ghsl_pop]}}, yearly: true, default: "2025", label: Year}
   - {name: zone_level, type: choice, default: 2, label: Summarise by,
      choices: [{value: 1, label: Province / region (level 1)}, {value: 2, label: District (level 2)}, {value: 3, label: Sub-district (level 3)}]}
 outputs:

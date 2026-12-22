@@ -3,6 +3,7 @@ What a report shows, gathered from the project and the chosen runs: build(report
 template. Maps and charts are SVG strings (with embedded images); the rest is plain data, kept with the version
 (snapshot) so a version stays as generated even if runs are deleted later.
 """
+import re
 from datetime import date
 
 from django.utils import timezone
@@ -38,6 +39,8 @@ def _fmt_value(v):
         if isinstance(v, float) and not v.is_integer():
             return f"{v:,.2f}".rstrip("0").rstrip(".") if abs(v) < 100 else f"{v:,.0f}"
         return f"{int(v):,}"
+    if isinstance(v, str) and re.fullmatch(r"(1[89]|2[01])\d\d", v):      # a year or period: 2024, not 2,024
+        return v
     try:
         f = float(v)
         return _fmt_value(int(f) if f.is_integer() else f)
@@ -92,15 +95,16 @@ def _method_html(module_id):
 
 def _params_text(run, manifest):
     """The run's settings as readable rows (criteria and points summarised)."""
-    labels = {p.get("id") or p.get("name"): p.get("label") or p.get("id") for p in manifest.get("parameters") or []}
+    from apps.analysis.core.manifest import settings_text
     rows = []
-    for k, v in (run.params or {}).items():
+    for label, v in settings_text(manifest, run.params):
         if isinstance(v, list) and v and isinstance(v[0], dict):
-            v = f"{len(v)} conditions" if k == "criteria" else f"{len(v)} items"
+            v = f"{len(v)} condition{'' if len(v) == 1 else 's'}"
         elif isinstance(v, dict):
             v = ", ".join(f"{a}: {b}" for a, b in v.items())
-        text = str(v) if isinstance(v, int) and not isinstance(v, bool) else _fmt_value(v)   # 2024, not 2,024
-        rows.append({"label": labels.get(k, k.replace("_", " ").capitalize()), "value": text})
+        whole = isinstance(v, (int, float)) and not isinstance(v, bool) and float(v).is_integer()
+        text = str(int(v)) if whole else _fmt_value(v)   # 2024, not 2,024 (saved as 2024 or 2024.0)
+        rows.append({"label": label, "value": text})
     return rows
 
 
@@ -123,6 +127,20 @@ def _cell(key, v):
     if _is_num(v) and "year" in key.lower():
         return str(int(v)) if float(v).is_integer() else str(v)
     return _fmt_value(v)
+
+
+def _view(area, o):
+    """The map frame of an output that reaches beyond the area of influence (its "fit" box and the area), or None."""
+    if not o.get("fit") or area is None:
+        return None
+    (w, s, e, n), (a, b, c, d) = o["fit"], area.geom.extent
+    return (min(w, a), min(s, b), max(e, c), max(n, d))
+
+
+def _marks(run, o):
+    """Vector outputs drawn on top of this one's map (its "marks"), as map_svg takes them."""
+    return [(run.workdir / m["file"], m.get("style") or {}, m.get("title") or m["name"]) for name in o.get("marks") or []
+            for m in run.outputs or [] if m.get("name") == name and m.get("type") == "vector" and m.get("file")]
 
 
 def run_section(run, chosen, note, area, basemap, figure_no):
@@ -157,16 +175,17 @@ def run_section(run, chosen, note, area, basemap, figure_no):
             sec["metrics"].append({"label": o.get("title"), "value": _fmt_value(o.get("value")), "unit": o.get("unit") or "",
                                    "note": o.get("note") or ""})
         elif t == "raster" and o.get("file"):
-            mp = maps.map_svg(area, basemap, raster=(run.workdir / o["file"], o.get("bounds")))
+            mp = maps.map_svg(area, basemap, raster=(run.workdir / o["file"], o.get("bounds")), bbox=_view(area, o), marks=_marks(run, o))
             figure_no[0] += 1
             web = {"kind": "raster", "bounds": o.get("bounds"), "view": mp["bbox"], "title": o.get("title"),
                    "legend": [{"color": i.get("color"), "label": i.get("label")} for i in o.get("legend") or []]}
             sec["maps"].append({"no": figure_no[0], "title": o.get("title"), "svg": mp["svg"], "web": web,
                                 "legend": [{"color": i.get("color"), "label": i.get("label"), "kind": "fill"}
-                                           for i in o.get("legend") or []],
+                                           for i in o.get("legend") or []] + mp["legend"],
                                 "unit": o.get("unit") or "", "res": o.get("resolution_m")})
         elif t == "vector" and o.get("file"):
-            mp = maps.map_svg(area, basemap, vector=(run.workdir / o["file"], o.get("style") or {}))
+            mp = maps.map_svg(area, basemap, vector=(run.workdir / o["file"], o.get("style") or {}), bbox=_view(area, o),
+                              marks=_marks(run, o))
             figure_no[0] += 1
             legend = mp["legend"]
             if len(legend) == 1 and not legend[0]["label"]:

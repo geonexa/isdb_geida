@@ -28,6 +28,8 @@ def pick(table):
     label = cols[0]["key"]
     if not all(isinstance(r.get(label), str) for r in rows):
         return None
+    # Bars start at 0, so a column with negative values (a change) isn't drawn.
+    cols = cols[:1] + [c for c in cols[1:] if not any(isinstance(r.get(c["key"]), (int, float)) and r[c["key"]] < 0 for r in rows)]
     for c in cols[1:]:
         if c["key"] in SHARE_KEYS or c.get("unit") == "%":
             return label, c["key"], "%"
@@ -86,7 +88,7 @@ def series_chart(chart):
     if not xs or not vals:
         return None
     W, H, L, R, T, B = 720, 280, 60, 14, 14, 46
-    lo, hi = min(0, min(vals)), max(vals)
+    lo, hi = min(vals) if chart.get("zero") is False else min(0, min(vals)), max(vals)
     if hi == lo:
         hi = lo + 1
     step = _nice_step(hi - lo)
@@ -102,7 +104,7 @@ def series_chart(chart):
         out.append(f'<line x1="{L}" x2="{W - R}" y1="{y(t):.1f}" y2="{y(t):.1f}" stroke="#E4E4E4"/>')
         out.append(f'<text x="{L - 6}" y="{y(t) + 4:.1f}" text-anchor="end" fill="#5C5C60">{_fmt(t)}</text>')
         t += step
-    every = max(1, -(-n // 8))
+    every = chart.get("x_every") or max(1, -(-n // 8))
     for i, lab in enumerate(xs):
         if i % every == 0:
             out.append(f'<text x="{x(i):.1f}" y="{H - B + 16}" text-anchor="middle" fill="#5C5C60">{escape(str(lab))}</text>')

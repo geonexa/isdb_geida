@@ -28,9 +28,9 @@ class TestPopulationChange(AnalysisTestCase):
     def test_ghsl_before_2015_and_order(self, api):
         self.synthetic_dataset("ghsl_pop", lambda lon, lat: np.full_like(lon, 2.0), year=2000)
         self.synthetic_dataset("ghsl_pop", lambda lon, lat: np.full_like(lon, 3.0), year=2020)
-        run = self.run_analysis({"year_from": 2000, "year_to": 2020})
+        run = self.run_analysis({"population_dataset": "ghsl_pop", "year_from": 2000, "year_to": 2020})
         self.assertAlmostEqual(self.metric(run, "change_pct"), 50, delta=1)
         self.assertIn("GHSL", self.output(run, "population_from")["note"])
         self.assertNotIn("by_year", [o["name"] for o in run.outputs])
-        run = self.run_analysis({"year_from": 2020, "year_to": 2000}, expect="failed")
+        run = self.run_analysis({"population_dataset": "ghsl_pop", "year_from": 2020, "year_to": 2000}, expect="failed")
         self.assertIn("later", run.error)

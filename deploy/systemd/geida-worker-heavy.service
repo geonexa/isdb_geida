@@ -1,0 +1,30 @@
+# GEIDA worker for zonal statistics of large rasters (queue "heavy"): one at a time, with a memory limit, so they
+# can't hold up analyses or the site.
+#   sudo cp deploy/systemd/geida-worker-heavy.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now geida-worker-heavy
+# Adjust User, paths and the conda env location to the server.
+
+[Unit]
+Description=GEIDA worker for zonal statistics (Celery)
+After=network.target redis-server.service postgresql.service
+Wants=redis-server.service
+
+[Service]
+Type=simple
+User=ecduser
+Group=ecduser
+WorkingDirectory=/home/ecduser/isdb_geida/backend
+Environment=DJANGO_SETTINGS_MODULE=config.settings
+ExecStart=/home/ecduser/miniconda3/envs/geida/bin/celery -A config worker -Q heavy -n heavy@%%h -l info -c 1
+# Let a running analysis finish (up to ANALYSIS_TIME_LIMIT) before a restart kills it.
+TimeoutStopSec=300
+KillSignal=SIGTERM
+# Set to about a third of the server's memory: above it the run is stopped, not the site.
+MemoryMax=6G
+OOMPolicy=continue
+Nice=10
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

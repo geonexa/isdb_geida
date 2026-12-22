@@ -101,6 +101,7 @@ nav:
       - Terrain and site conditions: analyses/terrain.md
       - Water resources: analyses/water.md
       - Land, vegetation and agriculture: analyses/land.md
+      - Climate and natural hazards: analyses/hazards.md
       - People and socio-economics: analyses/people.md
       - Infrastructure and services: analyses/infrastructure.md
       - Site selection and planning: analyses/planning.md
@@ -130,6 +131,7 @@ nav:
   - Changelog: changelog.md
   - Updates:
       - updates/index.md
+      - 2026-12-22 Analyses, hazards and phone layout: updates/2026-12-22.md
       - 2026-11-16 Project reports and server Toolbox: updates/2026-11-16.md
       - 2026-11-09 Documentation and branding: updates/2026-11-09.md
       - 2026-11-06 Raster layer service: updates/2026-11-06.md

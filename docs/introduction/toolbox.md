@@ -93,8 +93,12 @@ A few tools are GEIDA's own, in Python: **Zonal statistics by polygon** and **Di
 returns no features in version 1.7.1).
 
 - Code: `backend/apps/toolbox/` (engine, catalogue, inputs, runner, API) and `frontend/src/features/toolbox/`.
+- **Zonal statistics by polygon** (`zonal.py`, `apps/analysis/ops/zonal.py`, library exactextract) reads the raster where it is,
+  at its own resolution, part by part, so its size doesn't matter much; the polygons do. Classes give areas in km². Cells on
+  a polygon's edge count by the share inside. It has its own queue (`heavy`, one run at a time on the server) and can be
+  stopped. The Analytics page has the same tool: **Processing > Raster > Zonal statistics**.
 - Records: `ToolRun` and `ToolUpload` tables; files in `media/tools/<run id>/` and `media/tools/uploads/<id>/`.
-- A run is stopped after 10 minutes (`TOOLBOX_TIME_LIMIT`). Some engine tools are slow on very detailed
+- An engine tool is stopped after 10 minutes (`TOOLBOX_TIME_LIMIT`), zonal statistics after an hour (`ANALYSIS_TIME_LIMIT`). Some engine tools are slow on very detailed
   polygons (e.g. buffering district boundaries); simplify them first.
 - The tool list and its corrections to the engine's descriptions are in `backend/apps/toolbox/catalog.py`.
   To add a tool, add its id to a category there; the form is built automatically.

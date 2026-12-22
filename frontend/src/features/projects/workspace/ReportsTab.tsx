@@ -59,8 +59,8 @@ function useReport(id: number | null) {
   });
 }
 
-export function ReportsTab({ p }: { p: Project }) {
-  const [open, setOpen] = useState<number | "new" | null>(null);
+/** The open report is kept in the URL (?report=12); step: opening one is a step Back returns from. */
+export function ReportsTab({ p, open, setOpen }: { p: Project; open: number | "new" | null; setOpen: (id: number | "new" | null, step?: boolean) => void }) {
   const list = useReports(p.code);
   if (open != null) return <ReportEditor p={p} id={open === "new" ? null : open} onBack={() => setOpen(null)} onCreated={(id) => setOpen(id)} />;
   const reports = list.data?.reports ?? [];
@@ -68,7 +68,7 @@ export function ReportsTab({ p }: { p: Project }) {
     <div className="rep">
       <p className="muted rep-intro">Bring the project's analyses together in a report you can download as a PDF or share as a web page. Each generated version is kept as it was.</p>
       {list.data?.can_create && (
-        <button type="button" className="btn btn-dark btn-sm" onClick={() => setOpen("new")}><Plus aria-hidden="true" />New report</button>
+        <button type="button" className="btn btn-dark btn-sm" onClick={() => setOpen("new", true)}><Plus aria-hidden="true" />New report</button>
       )}
       {list.isPending && <p className="muted"><Loader2 className="rep-spin" aria-hidden="true" /> Loading reports…</p>}
       {list.isError && <p className="field-error">{(list.error as Error).message}</p>}
@@ -76,7 +76,7 @@ export function ReportsTab({ p }: { p: Project }) {
       <ul className="rep-list">
         {reports.map((r) => (
           <li key={r.id}>
-            <button type="button" className="rep-card" onClick={() => setOpen(r.id)}>
+            <button type="button" className="rep-card" onClick={() => setOpen(r.id, true)}>
               <FileText aria-hidden="true" />
               <span className="rep-card-main">
                 <strong>{r.title}</strong>
@@ -129,6 +129,8 @@ function ReportEditor({ p, id, onBack, onCreated }: { p: Project; id: number | n
   const [loadedId, setLoadedId] = useState<number | null>(null);
   const [expanded, setExpanded] = useState<number | null>(null);
   const [expiry, setExpiry] = useState("30");
+  // "Add analyses" stays open while analyses are picked, and closes once the report is generated.
+  const [picking, setPicking] = useState(id == null);
 
   // Load the saved report into the form once (and again after switching reports).
   useEffect(() => {
@@ -136,6 +138,7 @@ function ReportEditor({ p, id, onBack, onCreated }: { p: Project; id: number | n
       setTitle(report.data.title);
       setSubtitle(report.data.subtitle);
       setContent({ ...EMPTY, ...report.data.content, options: { ...EMPTY.options, ...report.data.content.options } });
+      setPicking(report.data.content.sections.length === 0);
       setLoadedId(report.data.id);
       setDirty(false);
     }
@@ -185,6 +188,7 @@ function ReportEditor({ p, id, onBack, onCreated }: { p: Project; id: number | n
         const d = await api<{ report: Report }>(`/api/reports/${p.code}/`, { method: "POST", body });
         qc.invalidateQueries({ queryKey: ["reports", p.code] });
         setDirty(false);
+        setLoadedId(d.report.id);       // the form already shows it
         onCreated(d.report.id);
         return d.report.id;
       }
@@ -212,7 +216,10 @@ function ReportEditor({ p, id, onBack, onCreated }: { p: Project; id: number | n
     try {
       const d = await api<{ version: Version; problem: string | null }>(`/api/reports/${rid}/generate/`, { method: "POST", body: {} });
       if (d.version.status === "failed") toastErr(d.version.error);
-      else toastOk(`Generating version ${d.version.number}…`);
+      else {
+        toastOk(`Generating version ${d.version.number}…`);
+        setPicking(false);
+      }
       qc.invalidateQueries({ queryKey: ["report", rid] });
       qc.invalidateQueries({ queryKey: ["reports", p.code] });
     } catch (e) {
@@ -254,6 +261,14 @@ function ReportEditor({ p, id, onBack, onCreated }: { p: Project; id: number | n
   };
 
   if (id != null && report.isPending) return <p className="muted"><Loader2 className="rep-spin" aria-hidden="true" /> Loading…</p>;
+  if (id != null && report.isError) {
+    return (
+      <div className="rep">
+        <button type="button" className="rep-back" onClick={onBack}><ChevronLeft aria-hidden="true" />All reports</button>
+        <p className="muted">Report not found. It may have been deleted.</p>
+      </div>
+    );
+  }
   const versions = report.data?.versions ?? [];
   const shareUrl = report.data?.share.url ? location.origin + report.data.share.url : "";
 
@@ -321,7 +336,7 @@ function ReportEditor({ p, id, onBack, onCreated }: { p: Project; id: number | n
       )}
 
       {grouped.length > 0 && canEdit && (
-        <details className="rep-pick" open={content.sections.length === 0}>
+        <details className="rep-pick" open={picking} onToggle={(e) => setPicking(e.currentTarget.open)}>
           <summary>Add analyses</summary>
           {grouped.map((g) => (
             <div key={g.title} className="rep-pick-group" style={{ ["--cat" as string]: g.color }}>

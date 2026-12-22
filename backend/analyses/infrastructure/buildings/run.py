@@ -123,7 +123,7 @@ def run(ctx):
     main = next((r for r in by_kind if r["kind"] not in ("Not specified", "Other")), None)
     ctx.summary(
         f"{n:,} buildings are mapped in OpenStreetMap inside the {area:,.0f} km² area "
-        f"({n / area if area else 0:.1f} per km²){f', most in {top}' if top else ''}. "
+        f"({n / area if area else 0:.1f} per km²){f', most in {top}' if top and len(per_zone) > 1 else ''}. "
         f"Together they cover {total_km2:,.2f} km² ({total_km2 / area * 100 if area else 0:.2f}% of the area). "
         + (f"Where the type is mapped, the most common is {main['kind'].lower()} ({main['count']:,}). " if main else "")
         + f"{len(cells):,} of the {cell_m:g} m grid cells contain at least one building (busiest: {peak:,}). "

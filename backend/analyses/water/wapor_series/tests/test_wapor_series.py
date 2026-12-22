@@ -37,7 +37,7 @@ class WaporSeriesTests(AnalysisTestCase):
     analysis_id = "wapor_series"
 
     def test_area_annual_series_rises(self):
-        run = self.run_analysis({"variable": "AETI", "step": "A", "start_year": 2018, "end_year": 2025, "aoi": "area"})
+        run = self.run_analysis({"variable": "AETI", "step": "A", "start": "2018", "end": "2025", "aoi": "area"})
         self.assertAlmostEqual(self.metric(run, "mean"), 36, places=0)        # mean of 1, 11, …, 71
         self.assertAlmostEqual(self.metric(run, "trend"), 10, places=1)       # +10 per year
         self.assertEqual(self.metric(run, "highest"), 71)
@@ -49,17 +49,38 @@ class WaporSeriesTests(AnalysisTestCase):
 
     def test_point_monthly(self):
         lon, lat = self.area_bbox[0] + 0.05, self.area_bbox[1] + 0.05
-        run = self.run_analysis({"variable": "PCP", "step": "M", "start_year": 2020, "end_year": 2021, "aoi": "point",
+        run = self.run_analysis({"variable": "PCP", "step": "M", "start": "2020", "end": "2021", "aoi": "point",
                                  "point": [lon, lat]})
         self.assertEqual(len(self.table(run, "values")), 24)
         self.assertEqual(self.table(run, "by_zone")[0]["zone"], "Point")
+
+    def test_an_area_drawn_on_the_map(self):
+        w, s, _, _ = self.area_bbox
+        ring = [[w + .1, s + .1], [w + .2, s + .1], [w + .2, s + .2], [w + .1, s + .2], [w + .1, s + .1]]
+        run = self.run_analysis({"variable": "AETI", "step": "A", "start": "2018", "end": "2025", "aoi": "draw",
+                                 "drawn": {"type": "MultiPolygon", "coordinates": [[ring]]}})
+        self.assertEqual([z["zone"] for z in self.table(run, "by_zone")], ["Drawn area"])
+        self.assertAlmostEqual(self.metric(run, "mean"), 36, places=0)
+        bounds = self.output(run, "mean_map")["bounds"]
+        self.assertLess(bounds[2] - bounds[0], 0.12)                          # only the drawn part of the area
+        self.assertIn("draw", self.run_analysis({"aoi": "draw"}, expect="failed").error.lower())
+
+    def test_soil_moisture_is_in_percent(self):
+        def half(mapset, period, bbox):
+            data, transform, crs = fake_window(mapset, period, bbox)
+            return np.full_like(data, 0.5), transform, crs
+
+        with mock.patch("apps.analysis.data.wapor.read_window", half):
+            run = self.run_analysis({"variable": "RSM", "step": "D", "start": "2024-01", "end": "2024-03", "aoi": "area"})
+        self.assertAlmostEqual(self.metric(run, "mean"), 50, places=3)
+        self.assertAlmostEqual(self.output(run, "mean_map")["stats"]["mean"], 50, places=3)
 
     def test_unavailable_step_is_explained(self):
         run = self.run_analysis({"variable": "TBP", "step": "M", "aoi": "area"}, expect="failed")
         self.assertIn("no monthly total biomass production", run.error)
 
     def test_too_many_periods(self):
-        run = self.run_analysis({"variable": "AETI", "step": "D", "start_year": 2018, "end_year": 2025, "aoi": "area"},
+        run = self.run_analysis({"variable": "AETI", "step": "D", "start": "2018", "end": "2025", "aoi": "area"},
                                 expect="failed")
         self.assertIn("more than 220", run.error)
 

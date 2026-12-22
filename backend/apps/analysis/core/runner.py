@@ -94,10 +94,18 @@ class RunContext:
             return None
 
     def zones(self, level=None):
-        """Admin units overlapping the area, clipped to it: [(index, gid, name, geojson)]."""
+        """
+        Admin units overlapping the area, clipped to it: [(index, gid, name, geojson)]. Where the country has no
+        units at `level` (e.g. no districts in Comoros), those of the next level up; else the whole area.
+        """
         from apps.boundaries.models import AdminUnit
 
         level = level or int(self.params.get("zone_level") or 2)
+        wanted, country = level, AdminUnit.objects.filter(iso3=self.iso3)
+        while level > 1 and not country.filter(level=level).exists():
+            level -= 1
+        if level != wanted and country.filter(level=level).exists():
+            self.log(f"No level {wanted} administrative units for {self.project.country_name}: level {level} used")
         qs = (AdminUnit.objects.filter(iso3=self.iso3, level=level, geom__intersects=self.area)
               .annotate(clip=Intersection("geom", self.area)).only("gid", "name"))
         out = []
@@ -138,6 +146,32 @@ class RunContext:
             label = next((p.get("label", name) for p in self.manifest.get("parameters", []) or [] if p["name"] == name), name)
             raise AnalysisError(f"{label}: pick a point on the map (longitude, latitude).")
         return tuple(v)
+
+    def period(self, name):
+        """A period parameter as "YYYY-MM", or "YYYY" where the analysis asks for years; its default when not given. None: an optional one left out."""
+        from ..data import periods
+        specs = {p["name"]: p for p in self.manifest.get("parameters", []) or []}
+        given = {k: self.params.get(k, p.get("default")) for k, p in specs.items()}
+        v, problem = periods.clean(given[name], specs[name], given)
+        if problem:
+            raise AnalysisError(problem)
+        return None if v == periods.NONE else v
+
+    def line(self, name):
+        """A line parameter as [[lon, lat], …]; AnalysisError if it is missing or not a line."""
+        from .manifest import parse_line
+        v = parse_line(self.params.get(name))
+        if v is None:
+            raise AnalysisError("Draw a line on the map with at least two points.")
+        return v
+
+    def polygon(self, name):
+        """An area drawn on the map, as a GeoJSON MultiPolygon (lon/lat); AnalysisError if it is missing."""
+        from .manifest import parse_polygon
+        v, problem = parse_polygon(self.params.get(name))
+        if problem:
+            raise AnalysisError(problem)
+        return v
 
     def layer(self, name):
         """A `layer` parameter as a GeoJSON FeatureCollection (lon/lat): one of the project's vector layers."""
@@ -183,10 +217,13 @@ class RunContext:
         if isinstance(ds, CatalogRaster):
             path, period = ds.clip(_bbox_polygon(bbox), self.iso3, year, log=self.log)
             categorical = ds.categorical
+            coarse = ds.coarse_note(bbox, self.iso3)
+            if coarse:
+                self.log(coarse)
         else:
-            path, period, categorical = ds.fetch(bbox, self.iso3, log=self.log), None, False
+            path, period, categorical, coarse = ds.fetch(bbox, self.iso3, log=self.log), None, False, ""
         r = G.read(path)
-        r.info.update({"dataset": ds.id, "year": period, "title": ds.title})
+        r.info.update({"dataset": ds.id, "year": period, "title": ds.title, "coarse_note": coarse})
         if self._grid is None:
             if r.crs != f"EPSG:{self.epsg}" or (res and abs(abs(r.transform.a) - res) > 1):
                 r = G.reproject(r, G.utm_grid(r, self.epsg, res), "nearest" if categorical else ("average" if res else "bilinear"))
@@ -203,7 +240,8 @@ class RunContext:
         else:
             coarser = r.transform.a > self._grid.res * 1.5 if r.crs == self._grid.crs else False
             r = G.reproject(r, self._grid, "nearest" if categorical else ("bilinear" if coarser else "average"))
-        self._datasets[f"{ds.id}:{period}" if period else ds.id] = {**ds.describe(), "reference_date": str(period) if period else (ds.reference_date or "")}
+        self._datasets[f"{ds.id}:{period}" if period else ds.id] = {**ds.describe(), "reference_date": str(period) if period else (ds.reference_date or ""),
+                                                                   **({"title": f"{ds.title}, 90 m where 30 m isn't published"} if coarse else {})}
         if not r.valid.any():
             raise AnalysisError(f"{ds.title} has no data over the area of influence.")
         return r
@@ -238,7 +276,7 @@ class RunContext:
                                                                         self._grid.shape] if self._grid else None}
         path = cache.path_for(name, key_parts)
         if path.exists():
-            self.log(f"{name}: reused from the cache")
+            self.log(f"{name}: reused from an earlier run")
             return G.read(path)
         r = compute()
         G.write(r, path)
@@ -305,12 +343,14 @@ class RunContext:
         self._outputs.append({"type": "image", "name": name, "title": title, "file": Path(png_path).name,
                               "bounds": bounds, "legend": legend or []})
 
-    def add_raster(self, name, title, raster, legend=None, unit="", mask_to_area=True):
+    def add_raster(self, name, title, raster, legend=None, unit="", mask_to_area=True, fit=False, marks=()):
         """
         A raster result: values as a cloud-optimised GeoTIFF (download), a coloured PNG
         preview on the map, its legend and statistics inside the area.
         legend: a dict, a legend file in the analysis folder (e.g. "legend.yaml"), or None for
         a ramp stretched over the data.
+        fit: the result reaches beyond the area of influence, so maps zoom out to show all of it.
+        marks: names of vector outputs that reports draw on top of this map (e.g. an outlet point).
         """
         from ..ops import grid as G
         from ..render import legend as L
@@ -322,7 +362,7 @@ class RunContext:
         inside = self.area_mask(raster) if mask_to_area else None
         values = raster.like(np.where(inside, raster.data, np.nan)) if inside is not None else raster
         tif = self.path(f"{name}.tif")
-        G.write(values, tif, cog=True)
+        G.write(values, tif, cog=True, classes=spec["type"] == "classes")
 
         # Preview in lon/lat for the map: at most PREVIEW_MAX px on the long side.
         geo = G.reproject(values, G.Grid("EPSG:4326", *_preview_grid(values)),
@@ -334,21 +374,29 @@ class RunContext:
             "type": "raster", "name": name, "title": title, "file": png.name, "data_file": tif.name,
             "bounds": bounds, "legend": L.items(spec), "legend_spec": spec, "unit": spec.get("unit", unit),
             "stats": {k: (round(v, 4) if isinstance(v, float) else v) for k, v in stats.items()},
-            "resolution_m": round(raster.grid.res, 2), "crs": raster.crs,
+            # of the data, when the map is drawn with finer cells
+            "resolution_m": raster.info.get("resolution_m") or round(raster.grid.res, 2),
+            "crs": raster.crs, **({"fit": bounds} if fit else {}), **({"marks": list(marks)} if marks else {}),
         })
 
-    def add_vector(self, name, title, geojson_path, style=None):
+    def add_vector(self, name, title, geojson_path, style=None, fit=None, marks=()):
+        """fit: [w, s, e, n] when the layer reaches beyond the area of influence, so maps zoom out to show all of it.
+        marks: names of other vector outputs that reports draw on top of this map."""
         self._outputs.append({"type": "vector", "name": name, "title": title,
-                              "file": Path(geojson_path).name, "style": style or {}})
+                              "file": Path(geojson_path).name, "style": style or {}, **({"fit": list(fit)} if fit else {}),
+                              **({"marks": list(marks)} if marks else {})})
 
     def add_file(self, name, title, path):
         self._outputs.append({"type": "file", "name": name, "title": title, "file": Path(path).name})
 
-    def add_chart(self, name, title, series, x_label="", y_label="", unit="", kind="line", note=""):
+    def add_chart(self, name, title, series, x_label="", y_label="", unit="", kind="line", note="", zero=True, x_every=None, places=None):
         """A chart: series = [{"name", "points": [[x, y], ...]}] with x as text (a date or period) and y a number
-        or None (a gap). kind: line or bar."""
+        or None (a gap). kind: line or bar. zero: whether the y axis starts at 0 (not for heights); x_every: label
+        every n-th x value (default: a few labels that fit);
+        places: [lon, lat] of every x value, when the chart runs along a line: hovering it marks the place on the map."""
         self._outputs.append({"type": "chart", "name": name, "title": title, "kind": kind, "series": series,
-                              "x_label": x_label, "y_label": y_label, "unit": unit, "note": note})
+                              "x_label": x_label, "y_label": y_label, "unit": unit, "note": note,
+                              **({} if zero else {"zero": False}), **({"x_every": x_every} if x_every else {}), **({"places": places} if places else {})})
 
     def add_metric(self, name, label, value, unit="", note=""):
         self._outputs.append({"type": "metric", "name": name, "title": label, "value": value, "unit": unit, "note": note})

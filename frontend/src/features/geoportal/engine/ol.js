@@ -10,7 +10,7 @@ import GeoJSON from "ol/format/GeoJSON.js";
 import MVT from "ol/format/MVT.js";
 import LineString from "ol/geom/LineString.js";
 import Polygon from "ol/geom/Polygon.js";
-import Draw from "ol/interaction/Draw.js";
+import DoubleClickZoom from "ol/interaction/DoubleClickZoom.js";
 import { defaults as interactionDefaults } from "ol/interaction/defaults.js";
 import ImageLayer from "ol/layer/Image.js";
 import TileLayer from "ol/layer/Tile.js";
@@ -37,7 +37,7 @@ export const ol = {
   extent: { createEmpty, extend, getCenter },
   format: { GeoJSON, MVT },
   geom: { LineString, Polygon },
-  interaction: { Draw, defaults: { defaults: interactionDefaults } },
+  interaction: { DoubleClickZoom, defaults: { defaults: interactionDefaults } },
   layer: { Image: ImageLayer, Tile: TileLayer, Vector: VectorLayer, VectorTile: VectorTileLayer, WebGLTile: WebGLTileLayer },
   proj: { fromLonLat, toLonLat, transformExtent, get: getProjection, proj4: { register: registerProj4 } },
   source: { GeoTIFF, ImageArcGISRest, TileWMS, Vector: VectorSource, VectorTile: VectorTileSource, XYZ },

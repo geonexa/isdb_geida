@@ -182,8 +182,45 @@ class ExtractTests(SimpleTestCase):
         self.assertEqual(roads[0]["geometry"]["type"], "LineString")
         self.assertEqual(roads[0]["properties"]["surface"], "asphalt")
 
+    def test_exclude_rules_keep_features_without_the_tag(self):
+        # A mast without communication:mobile_phone stays; the one that says "no" goes. A water tower drawn as an outline is an area.
+        src = TMP / "masts.osm"
+        src.write_text('''<osm version="0.6">
+          <node id="1" lat="1.005" lon="32.005" version="1"><tag k="man_made" v="mast"/><tag k="tower:type" v="communication"/></node>
+          <node id="2" lat="1.006" lon="32.005" version="1"><tag k="man_made" v="mast"/><tag k="tower:type" v="communication"/><tag k="communication:mobile_phone" v="no"/></node>
+          <node id="3" lat="1.001" lon="32.001" version="1"/><node id="4" lat="1.001" lon="32.002" version="1"/><node id="5" lat="1.002" lon="32.002" version="1"/>
+          <way id="9" version="1"><nd ref="3"/><nd ref="4"/><nd ref="5"/><nd ref="3"/><tag k="man_made" v="water_tower"/></way>
+          <way id="8" version="1"><nd ref="3"/><nd ref="5"/><tag k="man_made" v="pipeline"/></way></osm>''')
+        quiet = lambda m: None  # noqa: E731
+        area, box = extract.area_gpkg(src, "masts", "2026-11-01", BBOX, log=quiet)
+        country = extract.sparse_gpkg(src, "masts", "2026-11-01", log=quiet)
+        for gpkg, whole in ((area, False), (country, True)):
+            ids = lambda lid: [f["properties"]["osm_id"] for f in json.loads(Path(extract.themed_layer(  # noqa: E731, B023
+                gpkg, box, taxonomy.get_layer(lid), log=quiet, whole=whole)).read_text())["features"]]  # noqa: B023
+            self.assertEqual(ids("telecoms"), ["node/1"])
+            self.assertEqual(ids("water_utilities"), ["way/9"])
+            self.assertEqual(ids("pipelines"), ["way/8"])
+
     def test_outside_box_is_excluded(self):
         self.assertEqual(self._layer("health"), [])
+
+    def test_a_lake_larger_than_the_box_keeps_its_shape(self):
+        # A lake of two ways (a relation) that surrounds the box: cut to the box, it would be lost.
+        corners = [(31.9, 0.9), (32.1, 0.9), (32.1, 1.1), (31.9, 1.1)]
+        nodes = "".join(f'<node id="{i}" lat="{y}" lon="{x}" version="1"/>' for i, (x, y) in enumerate(corners, 1))
+        src = TMP / "lake.osm"
+        src.write_text(f'''<osm version="0.6">{nodes}
+          <way id="10" version="1"><nd ref="1"/><nd ref="2"/><nd ref="3"/></way><way id="11" version="1"><nd ref="3"/><nd ref="4"/><nd ref="1"/></way>
+          <relation id="7" version="1"><member type="way" ref="10" role="outer"/><member type="way" ref="11" role="outer"/>
+          <tag k="type" v="multipolygon"/><tag k="natural" v="water"/><tag k="water" v="lake"/><tag k="name" v="Big Lake"/></relation></osm>''')
+        layer = taxonomy.get_layer("water_bodies")
+        gpkg = extract.whole_gpkg(src, "lake", "2026-11-01", layer, log=lambda m: None)
+        read = lambda box: json.loads(Path(extract.themed_layer(gpkg, box, layer, log=lambda m: None, whole=True)).read_text())["features"]  # noqa: E731
+        lake, = read(BBOX)
+        self.assertEqual((lake["properties"]["name"], lake["properties"]["osm_id"]), ("Big Lake", "relation/7"))
+        xs = [x for x, _ in lake["geometry"]["coordinates"][0][0]]
+        self.assertEqual((min(xs), max(xs)), (31.9, 32.1))
+        self.assertEqual(read((33.0, 1.0, 33.1, 1.1)), [])
 
     def test_area_cache_is_reused(self):
         again, _ = extract.area_gpkg(self.src, "test", "2026-11-01", BBOX, log=lambda m: self.fail(m))

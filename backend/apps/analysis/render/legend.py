@@ -14,6 +14,17 @@ A legend is a dict (or a YAML file next to the analysis, e.g. legend.yaml):
       - {value: 1, color: "#1A9850", label: "Flat (0–2°)"}
       - {value: 2, color: "#FEE08B", label: "Gentle (2–5°)"}
 
+    (a class may give alpha: 0–255 to let the basemap show through)
+
+    type: ranges                    # continuous values drawn in named groups (one more item than breaks)
+    breaks: [2, 5, 10]
+    items:
+      - {color: "#FFFFB2", label: "Flat (0–2°)"}
+      - ...
+
+A ramp may also give `step` (the width of its value ranges in the legend) or `labels` (one per palette
+colour, for values that mean nothing to a reader, such as hillshade).
+
 ramp() builds a ramp from the data itself when an analysis gives no legend.
 """
 from pathlib import Path
@@ -31,12 +42,14 @@ def load(spec, folder=None):
         if not path.exists():
             raise ValueError(f"Legend file {path} is missing.")
         spec = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-    if not isinstance(spec, dict) or spec.get("type") not in ("ramp", "classes"):
-        raise ValueError("A legend needs type: ramp (palette, min, max) or type: classes (items).")
+    if not isinstance(spec, dict) or spec.get("type") not in ("ramp", "classes", "ranges"):
+        raise ValueError("A legend needs type: ramp (palette, min, max) type: classes (items) or type: ranges (breaks, items).")
     if spec["type"] == "ramp" and (len(spec.get("palette") or []) < 2 or spec.get("min") is None or spec.get("max") is None):
         raise ValueError("A ramp legend needs a palette of two or more colours, min and max.")
     if spec["type"] == "classes" and not spec.get("items"):
         raise ValueError("A classes legend needs items: [{value, color, label}].")
+    if spec["type"] == "ranges" and len(spec.get("items") or []) != len(spec.get("breaks") or []) + 1:
+        raise ValueError("A ranges legend needs breaks (ascending) and one more item {color, label} than breaks.")
     return spec
 
 
@@ -67,7 +80,13 @@ def colorize(data, spec, inside=None, alpha=220):
     if spec["type"] == "classes":
         for item in spec["items"]:
             m = valid & (data == item["value"])
-            rgba[m] = (*_rgb(item["color"]), alpha)
+            rgba[m] = (*_rgb(item["color"]), item.get("alpha", alpha))
+        return rgba
+    if spec["type"] == "ranges":
+        k = np.digitize(np.where(valid, data, 0), spec["breaks"])
+        colors = np.array([_rgb(i["color"]) for i in spec["items"]], dtype=np.uint8)
+        rgba[valid, :3] = colors[k[valid]]
+        rgba[valid, 3] = alpha
         return rgba
     stops = np.array([_rgb(c) for c in spec["palette"]], dtype="float64")
     lo, hi = float(spec["min"]), float(spec["max"])
@@ -83,7 +102,12 @@ def colorize(data, spec, inside=None, alpha=220):
 
 def _fmt(v):
     n = _nice(v)
-    return f"{int(n):,}" if float(n).is_integer() else f"{n:,}"
+    return (f"{int(n):,}" if float(n).is_integer() else f"{n:,}").replace("-", "−")
+
+
+def range_label(a, b, unit=""):
+    """"250–500 m"; "−10 to −5 m" below zero, where a dash would read as another minus sign."""
+    return f"{_fmt(a)}{' to ' if min(a, b) < 0 else '–'}{_fmt(b)}{f' {unit}' if unit else ''}"
 
 
 def _readable_step(span, n):
@@ -104,23 +128,25 @@ def color_at(spec, value):
 def items(spec, ranges=None):
     """
     Legend rows for the map and reports: [{label, color}].
-    classes: one row per class. ramp: value ranges with readable bounds (about one per palette
+    classes and ranges: one row per item. ramp: value ranges with readable bounds (about one per palette
     colour, or `ranges`), each with the ramp colour at its middle; the first and last ranges
     end at the legend's min and max, and "open_max: true" adds a last "max and above" row
     (values beyond max take the last colour); "open_min: true" a first "below min" row.
     """
-    if spec["type"] == "classes":
+    if spec["type"] in ("classes", "ranges"):
         return [{"label": i["label"], "color": i["color"]} for i in spec["items"]]
     unit = f" {spec['unit']}" if spec.get("unit") else ""
+    if spec.get("labels"):
+        return [{"label": lab, "color": c.upper()} for lab, c in zip(spec["labels"], spec["palette"])]
     lo, hi = float(spec["min"]), float(spec["max"])
-    step = _readable_step(hi - lo, ranges or len(spec["palette"]))
+    step = spec.get("step") or _readable_step(hi - lo, ranges or len(spec["palette"]))
     edges = [lo]
     v = (np.floor(lo / step) + 1) * step
     while v < hi - step * 1e-6:
         edges.append(float(v))
         v += step
     edges.append(hi)
-    rows = [{"label": f"{_fmt(a)}–{_fmt(b)}{unit}", "color": color_at(spec, (a + b) / 2)}
+    rows = [{"label": range_label(a, b, spec.get("unit")), "color": color_at(spec, (a + b) / 2)}
             for a, b in zip(edges[:-1], edges[1:])]
     if spec.get("open_min"):
         rows.insert(0, {"label": f"below {_fmt(lo)}{unit}", "color": color_at(spec, lo)})

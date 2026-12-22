@@ -32,7 +32,7 @@ queue: heavy
 runtime: under a minute for 10,000 km²
 citations: ["Copernicus DEM GLO-30 (ESA)", "WhiteboxTools (Lindsay 2016), University of Guelph, MIT licence"]
 steps:
-  - read: Copernicus DEM with a 5 km margin, local UTM zone, 30 m; conditioned DEM and D8 flow shared with the other hydrology analyses (cached)
+  - read: Copernicus DEM with a 5 km margin, local UTM zone, 30 m; conditioned DEM and D8 flow shared with the other hydrology analyses
   - streams: cells draining at least the chosen area
   - units: WhiteboxTools Subbasins (one unit per stream link, split at confluences); units under a fifth of the chosen area merged into the unit downstream
   - summary: per unit inside the area, area, mean slope, elevation range, drained area at the outlet; exit points where streams leave the area

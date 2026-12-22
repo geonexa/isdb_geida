@@ -68,6 +68,7 @@ import {
 import { createAppAPI } from "../../hooks/usePlugins";
 import { canExportRasterLayer, rasterExportUrl } from "../../lib/raster-export";
 import { fetchableUrl } from "../../lib/url-utils";
+import { rasterToolRunsHere } from "../../lib/raster-tools-here";
 import {
   translateParameter,
   translateToolDescription,
@@ -99,6 +100,7 @@ const RUNNING_JOB_STATUSES = new Set(["pending", "running"]);
 function groupedTools(): { group: string; tools: RasterTool[] }[] {
   const groups: { group: string; tools: RasterTool[] }[] = [];
   for (const tool of RASTER_TOOLS) {
+    if (!rasterToolRunsHere(tool.id)) continue;
     let entry = groups.find((g) => g.group === tool.group);
     if (!entry) {
       entry = { group: tool.group, tools: [] };
@@ -124,7 +126,8 @@ interface RasterToolsDialogProps {
 
 export function RasterToolsDialog({ mapControllerRef }: RasterToolsDialogProps): ReactElement {
   const { t } = useTranslation();
-  const openTool = useAppStore((s) => s.ui.rasterToolOpen);
+  // GEIDA: "zonal" opens GeidaZonalDialog instead.
+  const openTool = useAppStore((s) => (s.ui.rasterToolOpen === "zonal" ? null : s.ui.rasterToolOpen));
   const setRasterToolOpen = useAppStore((s) => s.setRasterToolOpen);
   // Layers are only read while the dialog is open; closed, it stays mounted (to
   // keep its form, log and in-flight run) without re-rendering on layer edits.

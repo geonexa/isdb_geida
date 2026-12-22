@@ -186,6 +186,18 @@ export const GeocodeDialog = lazy(() =>
     }),
 );
 
+// GEIDA: zonal statistics run on the GEIDA server.
+export const GeidaZonalDialog = lazy(() =>
+  import("../processing/GeidaZonalDialog")
+    .then((module) => ({ default: module.GeidaZonalDialog }))
+    .catch((error) => {
+      console.error("Failed to load GeidaZonalDialog", error);
+      const Fallback = (() =>
+        null) as unknown as typeof import("../processing/GeidaZonalDialog").GeidaZonalDialog;
+      return { default: Fallback };
+    }),
+);
+
 export const RasterToolsDialog = lazy(() =>
   import("../processing/RasterToolsDialog")
     .then((module) => ({

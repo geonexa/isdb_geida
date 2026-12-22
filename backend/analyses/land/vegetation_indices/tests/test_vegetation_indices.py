@@ -68,4 +68,4 @@ class TestVegetationIndices(AnalysisTestCase):
         self.assertIn("No Sentinel-2 scenes", run.error)
         search.return_value = fake_items()
         run = self.run_analysis({"year": 2099}, expect="failed")
-        self.assertIn("future", run.error)
+        self.assertIn("must be between", run.error)

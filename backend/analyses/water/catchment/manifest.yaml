@@ -39,6 +39,6 @@ citations: ["Copernicus DEM GLO-30 (ESA)", "WhiteboxTools (Lindsay 2016), Univer
 steps:
   - outlet: the picked point moved onto the nearest stream draining 1 km² or more (Jenson 1991), or onto the largest stream, within the snapping distance; a warning names the nearby streams when the point is on none
   - read: Copernicus DEM around the area with a 5 km margin, local UTM zone; enlarged on each side the catchment reaches (up to the largest catchment), at 90 m once the clip passes 45,000 km²
-  - flow: depressions breached, D8 flow direction and accumulation (WhiteboxTools, cached)
+  - flow: depressions breached, D8 flow direction and accumulation (WhiteboxTools)
   - catchment: WhiteboxTools Watershed from the outlet
   - profile: area, elevation and slope, longest flow path (WhiteboxTools), Kirpich time of concentration, streams by Strahler order

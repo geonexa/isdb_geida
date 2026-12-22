@@ -8,6 +8,7 @@ description: >
   same per administrative unit, a field density grid and, for smaller areas, the field outlines.
   Fields are model predictions from Sentinel-2 imagery, not surveyed or legal parcels.
 status: experimental
+hidden: true                   # not offered for now; delete this line to bring it back
 category: land
 themes: [agriculture]
 phases: [preparation, implementation, completion]

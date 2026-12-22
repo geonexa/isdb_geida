@@ -8,9 +8,13 @@ What is built and what services exist? Buildings, transport, schools, health, pu
 |---|---|
 | [Area profile](#area-profile) | What is mapped in the project area? |
 | [Buildings and settlement density](#buildings-and-settlement-density) | How many buildings are in the project area, what kind, and where are settlements concentrated? |
-| [Health facilities in the area](#health-facilities-in-the-area) | Which hospitals, clinics and health posts are mapped in the project area? |
-| [Road network](#road-network) | How many kilometres of road are mapped in the project area, of what class and surface? |
 | [Schools in the area](#schools-in-the-area) | Which schools are mapped inside the project area, and where? |
+| [Health facilities in the area](#health-facilities-in-the-area) | Which hospitals, clinics and health posts are mapped in the project area? |
+| [Public facilities](#public-facilities) | Which markets, banks, offices, police, post offices and places of worship exist? |
+| [Road network](#road-network) | How many kilometres of road are mapped in the project area, of what class and surface? |
+| [Railways, airports and seaports](#railways-airports-and-seaports) | Which railways, airports and seaports serve the area, and how far are they? |
+| [Power grid and power plants](#power-grid-and-power-plants) | Where are the power lines, substations and power plants, and how far is the grid? |
+| [Telecoms, water and pipelines](#telecoms-water-and-pipelines) | Which telecom towers, water works and pipelines are in or near the area? |
 
 ---
 
@@ -85,6 +89,8 @@ A one-page inventory of everything OpenStreetMap holds for the area of influence
 
 OpenStreetMap is complete in some places and sparse in others; a low count can mean little is
 mapped rather than little exists. Compare with official lists and imagery.
+Every mapped feature counts here: a school mapped as a point and as a building counts twice, while
+**Schools in the area** and **Health facilities in the area** count it once.
 
 ### Citations
 
@@ -162,6 +168,71 @@ Source: `backend/analyses/infrastructure/buildings/`
 
 ---
 
+## Schools in the area
+
+**Question:** Which schools are mapped inside the project area, and where?
+
+Lists the schools, kindergartens, colleges and universities mapped in OpenStreetMap inside the area of influence, counts them by education level and per administrative unit, and shows them on the map. A quick inventory to check against the project's school list and imagery.
+
+### Input data
+
+| Input | Kind | Dataset | Resolution | Needed |
+|---|---|---|---|---|
+| Schools | Points | Schools and education (OpenStreetMap) | points | required |
+
+### Settings
+
+| Setting | Type | Default | Options |
+|---|---|---|---|
+| Summarise by | choice | 3 | Province / region (level 1); District (level 2); Sub-district (level 3) |
+
+### Workflow
+
+1. **select by location**: schools, area
+2. **count by zone**: —
+3. **count by type**: isced:level
+
+### Method
+
+1. Schools, kindergartens, colleges and universities (OSM `amenity`) are read for the area plus
+   100 m and kept when inside the area of influence.
+2. Each gets an education level from `isced:level` (pre-primary to tertiary), else from its
+   amenity, else from words in its name (nursery, primary, secondary, high school, lycée…);
+   operator type and name are listed when mapped. A school mapped twice, with the same name and
+   level within 250 m (as a point and as its grounds), counts once.
+3. Schools are counted by level and per administrative unit (default level 3) and shown on the map.
+4. The count is proposed as evidence for CRI 9.3 (role: verify).
+
+### Outputs
+
+| Output | Meaning |
+|---|---|
+| `count` | Schools in the area |
+| `by_kind` | Count per level |
+| `per_zone` | Count per unit |
+| `list` | Every school with level and operator |
+| `points` | Map layer, coloured by level |
+| `csv` | The list as CSV |
+
+### Data sources and licences
+
+| Input | Dataset | Resolution | Period | Licence |
+|---|---|---|---|---|
+| OSM features | OpenStreetMap, from a Geofabrik country extract or the Overpass API (GEIDA tag taxonomy) | Vector | Snapshot date shown in the summary | ODbL (© OpenStreetMap contributors) |
+
+### Limitations
+
+It counts mapped schools, not schools built by the project, and the level is often not mapped.
+Check against the project's school list and imagery by date.
+
+### Citations
+
+- OpenStreetMap
+
+Source: `backend/analyses/infrastructure/schools_inventory/`
+
+---
+
 ## Health facilities in the area
 
 **Question:** Which hospitals, clinics and health posts are mapped in the project area?
@@ -192,7 +263,9 @@ Lists the health facilities mapped in OpenStreetMap inside the area of influence
    health posts, doctors, birthing centres) are read for the area plus 100 m and kept when inside
    the area of influence.
 2. Each facility gets a type from `healthcare`, else `amenity`; level, operator and beds are
-   listed when mapped.
+   listed when mapped. Facilities mapped as hospitals whose name says otherwise (health centre,
+   HC III, clinic, dispensary, health post) get the type in their name. A facility mapped twice,
+   with the same name and type within 250 m, counts once.
 3. Facilities are counted by type and per administrative unit (default level 3) and shown on the map.
 4. The count is proposed as evidence for CRI 8.1 (role: verify), for a reviewer to accept or reject.
 
@@ -204,7 +277,7 @@ Lists the health facilities mapped in OpenStreetMap inside the area of influence
 | `by_kind` | Count per type |
 | `per_zone` | Count per unit |
 | `list` | Every facility with its attributes |
-| `points` | Map layer |
+| `points` | Map layer, coloured by type |
 | `csv` | The list as CSV |
 
 ### Data sources and licences
@@ -223,6 +296,65 @@ Ministry of Health facility list and imagery by date.
 - OpenStreetMap
 
 Source: `backend/analyses/infrastructure/health_inventory/`
+
+---
+
+## Public facilities
+
+**Question:** Which markets, banks, offices, police, post offices and places of worship exist?
+
+Lists the public facilities mapped in OpenStreetMap inside the area: government offices and town halls, police, fire stations and courts, post offices, community centres and libraries, markets, banks and cash points, and places of worship. Counts them by type and per administrative unit and shows them on the map. Schools and health facilities have their own analyses.
+
+### Input data
+
+| Input | Kind | Dataset | Resolution | Needed |
+|---|---|---|---|---|
+| Offices, police, post and community facilities (OpenStreetMap) | Points | Public services (OpenStreetMap) | points | required |
+| Markets (OpenStreetMap) | Points | Markets (OpenStreetMap) | points | optional |
+| Banks and cash points (OpenStreetMap) | Points | Banks and cash points (OpenStreetMap) | points | optional |
+| Places of worship (OpenStreetMap) | Points | Places of worship (OpenStreetMap) | points | optional |
+
+### Settings
+
+| Setting | Type | Default | Options |
+|---|---|---|---|
+| Facilities | choice | all | All public facilities; Government, police and courts; Post, community and social; Markets; Banks and money transfer; Places of worship |
+| Summarise by | choice | 2 | Province / region (level 1); District (level 2); Sub-district (level 3) |
+
+### Workflow
+
+1. **read**: OpenStreetMap public services, markets, banks and places of worship in the area
+2. **count**: by type and per administrative unit; a facility mapped twice counts once
+
+### Method
+
+1. Public facilities are read from OpenStreetMap and kept when they are inside the area. They form six groups:
+   government offices (town halls, offices); police, fire and courts (also prisons); post, community and social
+   (post offices, community centres, social facilities, libraries); markets; banks and money transfer (also cash
+   machines and currency exchange); places of worship. You can list all of them or one group.
+2. A facility mapped twice, with the same name and type within 250 m (as a point and as a building), counts once.
+3. They are counted by type and per administrative unit, listed, and shown on the map by group.
+
+### Outputs
+
+Number, density per 100 km²; tables by type, per administrative unit and of every facility; map by group; CSV.
+
+### Data sources and licences
+
+- OpenStreetMap: `amenity` and `office=government`, as points; areas become a point inside them. The date of the
+  OpenStreetMap copy is in the summary.
+
+### Limitations
+
+- These are the facilities mapped, not all that exist: small offices, markets and money transfer agents are often missing.
+- The type is as mappers tagged it; opening status isn't known.
+- Schools and health facilities are in **Schools in the area** and **Health facilities in the area**.
+
+### Citations
+
+- © OpenStreetMap contributors (ODbL)
+
+Source: `backend/analyses/infrastructure/public_facilities/`
 
 ---
 
@@ -288,65 +420,203 @@ Source: `backend/analyses/infrastructure/road_network/`
 
 ---
 
-## Schools in the area
+## Railways, airports and seaports
 
-**Question:** Which schools are mapped inside the project area, and where?
+**Question:** Which railways, airports and seaports serve the area, and how far are they?
 
-Lists the schools, kindergartens, colleges and universities mapped in OpenStreetMap inside the area of influence, counts them by education level and per administrative unit, and shows them on the map. A quick inventory to check against the project's school list and imagery.
+Maps the railways, stations, airports, harbours and seaports in the area and up to a chosen distance around it, and finds the nearest railway, station, airport with scheduled flights and international seaport, also across the border. Railways and harbours from OpenStreetMap, airports from OurAirports, seaports from the World Bank.
 
 ### Input data
 
 | Input | Kind | Dataset | Resolution | Needed |
 |---|---|---|---|---|
-| Schools | Points | Schools and education (OpenStreetMap) | points | required |
+| Railways (OpenStreetMap) | Lines | Railways (OpenStreetMap) | lines | required |
+| Railway stations (OpenStreetMap) | Points | Railway stations (OpenStreetMap) | points | required |
+| Railways not in use, planned or under construction (OpenStreetMap) | Lines | Railways not in use, planned or under construction (OpenStreetMap) | lines | optional |
+| Harbours (OpenStreetMap) | Points | Harbours and ports (OpenStreetMap) | points | optional |
+| Airports (OurAirports) | read directly | Airports (OurAirports) | points | used by the analysis |
+| International seaports (World Bank) | read directly | International seaports (World Bank) | points | used by the analysis |
 
 ### Settings
 
 | Setting | Type | Default | Options |
 |---|---|---|---|
-| Summarise by | choice | 3 | Province / region (level 1); District (level 2); Sub-district (level 3) |
+| Also look around the area (km) | number | 100 | 0–200 |
+| Airports | choice | all | All, also small airports and airstrips; Large and medium airports; Only airports with scheduled flights |
+| Summarise by | choice | 2 | Province / region (level 1); District (level 2); Sub-district (level 3) |
 
 ### Workflow
 
-1. **select by location**: schools, area
-2. **count by zone**: —
-3. **count by type**: isced:level
+1. **read**: OpenStreetMap railways, stations and harbours, OurAirports airports and World Bank seaports in and around the area
+2. **measure**: km of railway in the area and per unit, distance and direction to the nearest of each
 
 ### Method
 
-1. Schools, kindergartens, colleges and universities (OSM `amenity`) are read for the area plus
-   100 m and kept when inside the area of influence.
-2. Each gets an education level from `isced:level` (pre-primary to tertiary), else from its
-   amenity; operator type and name are listed when mapped.
-3. Schools are counted by level and per administrative unit (default level 3) and shown on the map.
-4. The count is proposed as evidence for CRI 9.3 (role: verify).
+1. Railways, stations and harbours are read from OpenStreetMap; airports from OurAirports; international seaports from
+   the World Bank. The tables and maps show those inside the area and within the distance you choose.
+2. Railways are grouped into those in use, metro and tram, sidings and yards, planned or under construction, and not in
+   use. The length of railway in the area counts those in use only, without sidings.
+3. **The nearest of each** gives the distance from the edge of the area, and the direction. Railways and stations are
+   looked for up to 200 km away; airports and seaports at any distance, also in other countries.
+4. A harbour within 5 km of a listed seaport is taken for that seaport. A station mapped several times (as a point, a
+   building or a platform within 300 m) counts once.
+5. The railway length in the area is proposed as evidence for CRI 2.3 (role: verify), for a reviewer to accept or reject.
 
 ### Outputs
 
-| Output | Meaning |
-|---|---|
-| `count` | Schools in the area |
-| `by_kind` | Count per level |
-| `per_zone` | Count per unit |
-| `list` | Every school with level and operator |
-| `points` | Map layer |
-| `csv` | The list as CSV |
+Kilometres of railway; distance to the nearest railway, station, airport with scheduled flights and seaport; tables of
+railways, hubs and per administrative unit; maps of railways and of hubs; CSV.
 
 ### Data sources and licences
 
-| Input | Dataset | Resolution | Period | Licence |
-|---|---|---|---|---|
-| OSM features | OpenStreetMap, from a Geofabrik country extract or the Overpass API (GEIDA tag taxonomy) | Vector | Snapshot date shown in the summary | ODbL (© OpenStreetMap contributors) |
+- OpenStreetMap: `railway` lines and stations, `harbour`, `landuse=harbour` and `industrial=port`.
+- OurAirports (public domain): airports in use by size, with scheduled flights and IATA code. Heliports are left out.
+- World Bank, Global International Ports (CC BY 4.0): 856 seaports.
 
 ### Limitations
 
-It counts mapped schools, not schools built by the project, and the level is often not mapped.
-Check against the project's school list and imagery by date.
+- Distances are straight lines, not travel distances.
+- A railway tagged as in use may have no trains, and a station may be closed: confirm with the operator.
+- A double track counts twice in the length, as each track is mapped.
+- OpenStreetMap is read for one country: railways and stations across a border may be missing.
+- Lake and river ports come from OpenStreetMap only (shown as harbours).
 
 ### Citations
 
-- OpenStreetMap
+- © OpenStreetMap contributors (ODbL)
+- OurAirports (public domain)
+- World Bank, Global International Ports (CC BY 4.0)
 
-Source: `backend/analyses/infrastructure/schools_inventory/`
+Source: `backend/analyses/infrastructure/transport_hubs/`
+
+---
+
+## Power grid and power plants
+
+**Question:** Where are the power lines, substations and power plants, and how far is the grid?
+
+Maps the power lines (by voltage), substations and power plants (by fuel and capacity) in the area and up to a chosen distance around it. Gives the kilometres of line, the distance to the nearest line, high-voltage line, substation and power plant, and how many of the area's settlements lie close to a mapped line. From OpenStreetMap, with plants and capacities added from the Global Power Plant Database.
+
+### Input data
+
+| Input | Kind | Dataset | Resolution | Needed |
+|---|---|---|---|---|
+| Power lines (OpenStreetMap) | Lines | Power lines (OpenStreetMap) | lines | required |
+| Substations and power plants (OpenStreetMap) | Points | Power plants and substations (OpenStreetMap) | points | required |
+| Settlements (OpenStreetMap) | Points | Named places (settlements) (OpenStreetMap) | points | optional |
+| Global Power Plant Database v1.3 (plants of 1 MW or more, up to 2021) | read directly | Global Power Plant Database v1.3 (plants of 1 MW or more, up to 2021) | points | used by the analysis |
+
+### Settings
+
+| Setting | Type | Default | Options |
+|---|---|---|---|
+| Also look around the area (km) | number | 50 | 0–200 |
+| Close to the grid means within | choice | 5 | 1 km of a power line; 2 km of a power line; 5 km of a power line; 10 km of a power line; 20 km of a power line |
+| Summarise by | choice | 2 | Province / region (level 1); District (level 2); Sub-district (level 3) |
+
+### Workflow
+
+1. **read**: OpenStreetMap power lines, substations and plants, and the Global Power Plant Database, in and around the area
+2. **classify**: lines by voltage, plants by fuel and capacity; a plant in both sources counts once
+3. **measure**: km of line in the area and per unit, distance to the nearest of each, settlements and land close to a line
+
+### Method
+
+1. Power lines, substations, transformers and power plants are read from OpenStreetMap for the area and around it. The
+   tables and maps show those inside the area and within the distance you choose; **The nearest of each** looks up to 200 km.
+2. Lines are grouped by their highest mapped voltage. High voltage means 60 kV or more. Lines without a voltage are
+   shown apart: main lines (usually transmission) and minor lines (usually local distribution).
+3. Power plants come from OpenStreetMap and from the Global Power Plant Database (plants of 1 MW or more). A plant of
+   the database is taken for the one in OpenStreetMap when it is within 5 km with the same fuel, or within 30 km with
+   the same name; it then only fills in a missing name, fuel or capacity. Small generators and solar panels on roofs aren't listed.
+4. **Close to the grid:** the share of the land, and of the settlements mapped in OpenStreetMap, within the chosen
+   distance of any mapped line, including lines just outside the area.
+5. The length inside the area is proposed as evidence for CRI 1.3 (role: verify), for a reviewer to accept or reject.
+
+### Outputs
+
+Kilometres of line, distance to the nearest line, high-voltage line, substation and plant, land and settlements close
+to a line; tables by voltage, of plants, by fuel, of substations and per administrative unit; three maps; CSV.
+
+### Data sources and licences
+
+- OpenStreetMap: `power` lines, cables, substations, transformers and plants, and named settlements.
+- Global Power Plant Database v1.3 (WRI and others, CC BY 4.0): plants known up to 2021, with fuel and capacity.
+
+### Limitations
+
+- High-voltage lines are mapped well in most countries; local distribution lines often aren't, so the grid can be
+  closer than it looks. Living close to a line doesn't mean being connected.
+- Distances are straight lines, measured from the edge of the area.
+- OpenStreetMap is read for one country: lines and substations across a border may be missing.
+- Plants opened after 2021 are listed only if OpenStreetMap has them; the capacity isn't always known.
+
+### Citations
+
+- © OpenStreetMap contributors (ODbL)
+- Global Power Plant Database v1.3, WRI and others (CC BY 4.0)
+
+Source: `backend/analyses/infrastructure/power_grid/`
+
+---
+
+## Telecoms, water and pipelines
+
+**Question:** Which telecom towers, water works and pipelines are in or near the area?
+
+Maps the telecom towers and exchanges, the water works, water towers, reservoirs, pumping stations and wastewater plants, and the pipelines (water, sewage, gas, oil and fuel) in the area and up to a chosen distance around it, with the nearest of each and totals per administrative unit. From OpenStreetMap.
+
+### Input data
+
+| Input | Kind | Dataset | Resolution | Needed |
+|---|---|---|---|---|
+| Telecom towers and exchanges (OpenStreetMap) | Points | Telecom towers and exchanges (OpenStreetMap) | points | required |
+| Water and wastewater works (OpenStreetMap) | Points | Water and wastewater works (OpenStreetMap) | points | required |
+| Pipelines (OpenStreetMap) | Lines | Pipelines (OpenStreetMap) | lines | required |
+
+### Settings
+
+| Setting | Type | Default | Options |
+|---|---|---|---|
+| Show | choice | all | Telecoms, water and pipelines; Telecoms only; Water and wastewater only; Pipelines only |
+| Also look around the area (km) | number | 25 | 0–200 |
+| Summarise by | choice | 2 | Province / region (level 1); District (level 2); Sub-district (level 3) |
+
+### Workflow
+
+1. **read**: OpenStreetMap telecom sites, water and wastewater works and pipelines in and around the area
+2. **measure**: number of sites and km of pipeline in the area and per unit, distance to the nearest of each
+
+### Method
+
+1. Telecom towers, masts and exchanges, water works, water towers, covered reservoirs, pumping stations, wastewater
+   plants and pipelines are read from OpenStreetMap for the area and around it. The tables and maps show those inside
+   the area and within the distance you choose; **The nearest of each** looks up to 200 km. You can show one network only.
+2. Pipelines are grouped by what they carry: water, sewage and drainage, gas, oil and fuel.
+3. Sites are counted, and pipelines measured, inside the area and per administrative unit. For those outside, the
+   distance from the edge of the area is given.
+
+### Outputs
+
+Number of telecom and water sites, kilometres of pipeline; the nearest of each; tables by type, of every site and
+pipeline and per administrative unit; maps of sites and pipelines; CSV.
+
+### Data sources and licences
+
+- OpenStreetMap: `man_made` (towers, masts, water and wastewater works, pipelines), `tower:type=communication` and `telecom`.
+
+### Limitations
+
+- Coverage is partial: many telecom towers and most buried pipes and cables aren't in OpenStreetMap. Nothing mapped
+  doesn't mean nothing is there: ask the utilities before digging or planning works.
+- Towers and masts whose use isn't mapped are left out, as they may be for lighting, observation or defence.
+- Mobile coverage isn't shown, only the towers. Wells and taps are in **Area profile** (water points).
+- OpenStreetMap is read for one country: networks across a border may be missing.
+
+### Citations
+
+- © OpenStreetMap contributors (ODbL)
+
+Source: `backend/analyses/infrastructure/utility_networks/`
 
 ---

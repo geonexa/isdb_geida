@@ -17,7 +17,7 @@ def run(ctx):
     ds = ctx.params.get("facilities_dataset") or "osm_schools"
     what = SERVICE.get(ds, "a service")
     thr = float(ctx.params["threshold_km"])
-    year = int(ctx.params.get("year") or 2025)
+    year = int(ctx.period("year"))
     pop, src = P.read_population(ctx, year, P.population_source(ctx, [year]), buffer_m=BUFFER_M)
     who = src["people"]
     ctx.progress(30)

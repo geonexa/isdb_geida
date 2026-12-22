@@ -53,6 +53,10 @@ class CatalogRaster(Dataset):
         self.scale_m = float(layer.get("scale") or 30)
         self.categorical = (layer.get("legend") or {}).get("type") == "classes"
 
+    def coarse_note(self, bbox, iso3):
+        """A sentence for the reader when part of the area is read from a coarser version of the data, else ""."""
+        return ""
+
     @property
     def periods(self):
         return list(self.layer.get("years") or [])
@@ -100,6 +104,44 @@ class CatalogRaster(Dataset):
         finally:
             part.unlink(missing_ok=True)
         return str(out), year
+
+    def native(self, bbox, iso3, year, vrt, log=print):
+        """
+        (path, period) of a virtual mosaic of the source files on their own grid, values and nodata set: nothing is
+        copied or resampled, only the cells asked for are read. (None, None) when the files can't be joined that way
+        (different projections): use clip().
+        """
+        from osgeo import gdal
+        gdal.UseExceptions()
+        year = self.pick_period(year)
+        if hasattr(self, "_log"):
+            self._log = log
+        local = self.local_files(iso3, year)
+        files = [str(p) for p in local] if local else [
+            f"/vsicurl/{h}" if h.startswith(("http://", "https://")) else h for h in self.source_files(year, tuple(bbox))]
+        with gdal.config_options(GDAL_REMOTE):
+            usable, grids = [], set()
+            for f in files:   # tiles over the sea may not exist
+                try:
+                    ds = gdal.Open(f)
+                except RuntimeError:
+                    continue
+                usable.append(f)
+                grids.add((ds.GetProjection(), ds.GetRasterBand(1).DataType))
+                ds = None
+            if not usable:
+                raise DatasetUnavailable(f"{self.title} has no data over the area.")
+            if len(grids) > 1:
+                return None, None
+            log(f"{self.title}{f' {year}' if year else ''}: reading {len(usable)} source file(s) at native resolution")
+            nodata = self.layer["cog"].get("nodata")
+            opts = {"srcNodata": nodata, "VRTNodata": nodata} if nodata is not None else {}
+            ds = gdal.BuildVRT(str(vrt), usable, resolution="highest", bandList=[1], **opts)
+            if not self.layer["cog"].get("unscale"):   # as in clip(): stored values are the values
+                ds.GetRasterBand(1).SetScale(1.0)
+                ds.GetRasterBand(1).SetOffset(0.0)
+            ds = None
+        return str(vrt), year
 
     def source_files(self, year, bbox):
         """URLs or paths of the files covering bbox (lon/lat) for `year`. Catalogue layers find them as
@@ -189,6 +231,7 @@ def readable_tif(path):
 
 def catalog_datasets():
     from .catalog import CATALOG
+    from .elevation import Elevation
 
     out = []
     for group in CATALOG:
@@ -197,5 +240,5 @@ def catalog_datasets():
                 continue
             if (layer.get("render") or {}).get("algorithm"):  # slope, hillshade: computed by TiTiler
                 continue
-            out.append(CatalogRaster(layer))
+            out.append(Elevation(layer) if layer["id"] == "elevation" else CatalogRaster(layer))
     return out

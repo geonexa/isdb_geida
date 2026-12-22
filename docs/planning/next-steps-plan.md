@@ -65,6 +65,8 @@ Analyses tab with a runnable analysis.
 | 2.5 | Water productivity and gap (GBWP / NBWP) | Productivity map, gap to the 95th percentile |
 | 2.6 | Surface water occurrence and change (JRC) | Permanent / seasonal / lost / new water, areas |
 
+**Status, 22 Dec 2026:** built, except 2.3 Water balance, which was dropped.
+
 The time series helper also unlocks Seasonal profile and anomaly (MODIS NDVI) and the monitoring analyses in
 step 4, so it comes first.
 
@@ -81,7 +83,7 @@ step 4, so it comes first.
 
 | # | Analysis | Phase |
 |---|---|---|
-| 4.1 | Baseline snapshot: key figures recorded at appraisal | PPRR |
+| 4.1 | Satellite image animation (built; replaces the baseline snapshot, dropped 22 Dec 2026) | All |
 | 4.2 | Change since baseline: land cover, vegetation, water, buildings, roads | PIASR, PCR |
 | 4.3 | Before and after imagery (Wayback and Sentinel-2 at two dates, side by side, for reports) | PIASR, PCR |
 | 4.4 | Climate profile (ERA5 normals and trends via Open-Meteo, keyless) | PPRR |
@@ -103,9 +105,7 @@ step 4, so it comes first.
 ## 3. Later (after hand-over or if time allows)
 
 - Network distance (OSRM or pgRouting) for access analyses; travel time to schools, clinics and markets.
-- Electrification from night lights (NASA Black Marble needs a free Earthdata account on the server).
-- Cropland and irrigated area with a readable WorldCereal copy; per-field statistics.
-- Runoff estimate and water accounting summary (water wave 3).
+- Cropland and irrigated area with a readable WorldCereal copy.
 - Sortable tables and public reports on published projects.
 - The remaining "your call" items in `analytics-toolbar-review.md`.
 

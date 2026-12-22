@@ -2,174 +2,154 @@
 
 # Land, vegetation and agriculture
 
-What covers the land and how productive is it? Land cover and change, vegetation indices, fields, crops and forests.
+What covers the land and how productive is it? Land cover and change, vegetation indices, crops and forests.
 
 | Analysis | Question |
 |---|---|
-| [Biomass production](#biomass-production) | How much biomass does the land produce each year? |
-| [Field boundaries](#field-boundaries) | How many fields are there, how large, and how much land do they cover? |
-| [Forest cover and loss](#forest-cover-and-loss) | How much forest is there, and how much was lost each year? |
-| [Land cover change](#land-cover-change) | What land cover changed into what between two years? |
 | [Land cover composition](#land-cover-composition) | How much of the area is cropland, forest, built-up, water and other classes? |
+| [Land cover change](#land-cover-change) | What land cover changed into what between two years? |
+| [Forest cover and loss](#forest-cover-and-loss) | How much forest is there, and how much was lost each year? |
 | [Vegetation indices (NDVI, EVI, SAVI, NDMI)](#vegetation-indices-ndvi-evi-savi-ndmi) | How green and healthy is the vegetation in a chosen period? |
+| [Seasonal profile and anomaly](#seasonal-profile-and-anomaly) | Is this season's vegetation better or worse than normal? |
+| [Biomass production](#biomass-production) | How much biomass does the land produce each year? |
+| [Cropland and irrigated area](#cropland-and-irrigated-area) | Where are crops grown, which land is irrigated, and how has it changed? |
 
 ---
 
-## Biomass production
+## Land cover composition
 
-**Question:** How much biomass does the land produce each year?
+**Question:** How much of the area is cropland, forest, built-up, water and other classes?
 
-Sums FAO WaPOR v3 level 1 total biomass production (300 m, dry matter, global) over the area of influence for a year (2018–2025): total production, mean per hectare, the mean on cropland (ESA WorldCover), the same per administrative unit and per land cover class, and optionally the change against a comparison year.
+Counts the area of each land cover class over the area of influence from a 10 m land cover map (ESA WorldCover 2020 / 2021, or the yearly Esri / Impact Observatory map, 2017–2023), with the shares of cropland, trees and built-up land, the same per administrative unit, and the map.
 
 ### Input data
 
 | Input | Kind | Dataset | Resolution | Needed |
 |---|---|---|---|---|
-| Biomass production (FAO WaPOR v3 L1 300 m) | Raster | Annual Biomass Production (FAO WaPOR v3 (L1)) | 300 m | required |
-| Land cover (ESA WorldCover 2021) for cropland | Raster | Land cover (ESA WorldCover) | 10 m | optional |
+| Land cover (ESA WorldCover 10 m) | Raster | Land cover (ESA WorldCover) | 10 m | required |
 
 ### Settings
 
 | Setting | Type | Default | Options |
 |---|---|---|---|
-| Year | number | 2024 | 2018–2025 |
-| Compare with year (0 = none) | number | 0 | 0–2025 |
+| Land cover map | choice | landcover | ESA WorldCover (2020, 2021; 11 classes); Esri / Impact Observatory (yearly 2017–2023; 9 classes) |
+| Year | period | latest | from 2018 to two months ago |
 | Summarise by | choice | 2 | Province / region (level 1); District (level 2); Sub-district (level 3) |
 
 ### Workflow
 
-1. **read**: WaPOR L1 total biomass production for the year, 300 m, local UTM zone
-2. **totals**: sum of kg/ha × pixel area; mean per hectare inside the area
-3. **cropland**: WorldCover 2021 resampled to the 300 m grid (nearest); mean on cropland pixels
-4. **compare**: the same for the comparison year; change in percent per pixel and per admin unit
+1. **read**: the chosen land cover map for the year, 10 m, local UTM zone (nearest neighbour)
+2. **classes**: area and share of each class inside the area
+3. **per zone**: main class and cropland, tree and built-up shares per admin unit
 
 ### Method
 
-1. FAO WaPOR v3 level 1 (global) annual Total Biomass Production (kg dry matter per hectare per
-   year, 300 m) is read for the year, reprojected to the area's UTM zone, with WaPOR's scale factor
-   applied.
-2. Total production = Σ (kg/ha × pixel area in ha) / 1,000 (tonnes); the mean is over pixels with
-   a value inside the area.
-3. ESA WorldCover 2021 is resampled to the 300 m grid (nearest neighbour) to give the mean on
-   cropland and the totals per land cover class.
-4. With a comparison year, the same is computed for it; the change is reported in percent for
-   the area, per admin unit (on pixels valid in both years) and per pixel (map, pixels with at
-   least 100 kg/ha in the comparison year).
+1. The chosen 10 m land cover map is read for the area of influence and reprojected to the
+   area's UTM zone with nearest-neighbour resampling (classes are never averaged).
+2. Pixels whose centre lies inside the area are counted per class; area = pixels × pixel area.
+3. Shares of cropland, trees and built-up land are reported for the area and per
+   administrative unit, with the main class of each unit.
 
 ### Outputs
 
-| Output | Kind |
+| Output | Meaning |
 |---|---|
-| `total_biomass` | Figure |
-| `mean_biomass` | Figure |
-| `cropland_mean` | Figure |
-| `change_pct` | Figure |
-| `per_zone` | Table |
-| `by_landcover` | Table |
-| `biomass` | Raster map (GeoTIFF + map) |
-| `change` | Raster map (GeoTIFF + map) |
+| `cropland_share`, `tree_share`, `built_share` | Share of the area in each of these classes |
+| `classes` | Area and share of every class present |
+| `per_zone` | Area, main class and cropland / tree / built-up shares per admin unit |
+| `land_cover` | The class map |
 
 ### Data sources and licences
 
 | Input | Dataset | Resolution | Period | Licence |
 |---|---|---|---|---|
-| Biomass | FAO WaPOR v3, L1 Total Biomass Production (annual, global), FAO public cloud bucket | 300 m | 2018–2025 | Open (FAO WaPOR terms) |
-| Land cover | ESA WorldCover 2021 v200 | 10 m | 2021 | CC BY 4.0 |
+| Land cover (default) | ESA WorldCover v100 (2020) / v200 (2021), AWS Open Data | 10 m | 2020, 2021 | CC BY 4.0 |
+| Land cover (option) | Esri / Impact Observatory annual LULC v02, Microsoft Planetary Computer | 10 m | 2017–2023 | CC BY 4.0 |
 
 ### Limitations
 
-- GEIDA uses WaPOR level 1 (global, 300 m) everywhere, so results are comparable between
-  countries; level 2 (100 m, Africa and the Near East only) is not used.
-- WaPOR's Total Biomass Production is net primary production converted to dry matter: it
-  counts all growth, above and below ground, so values (often 10–25 t/ha) are well above
-  harvestable biomass. Use it to compare places and years, not as a yield.
-- Biomass is modelled from net primary production (light use efficiency), not measured yield;
-  converting to crop yield needs a harvest index and moisture content per crop.
-- A 300 m pixel mixes several land cover classes in fragmented landscapes; per-class figures
-  use the class at the pixel centre.
+- WorldCover 2020 and 2021 were made with different algorithms: differences between them are
+  mostly method, not change. Use Land cover change (Esri yearly maps) for change.
+- The two products use different classes (WorldCover: 11, Esri: 9, e.g. "Rangeland" groups
+  grass and shrubs) and are not directly comparable.
+- Reported accuracy is about 75–85% overall; small classes and mixed landscapes (smallholder
+  farming, sparse trees) are less accurate.
 
 ### Citations
 
-- FAO WaPOR v3, Total Biomass Production, level 1 (300 m, global), annual
-- ESA WorldCover 10 m 2021 v200 (Zanaga et al. 2022), CC BY 4.0
+- ESA WorldCover 10 m 2020 v100 / 2021 v200 (Zanaga et al. 2021, 2022), CC BY 4.0
+- Esri / Impact Observatory / Microsoft, 10 m annual land use land cover v02, CC BY 4.0
 
-Source: `backend/analyses/land/biomass/`
+Source: `backend/analyses/land/land_cover/`
 
 ---
 
-## Field boundaries
+## Land cover change
 
-**Question:** How many fields are there, how large, and how much land do they cover?
+**Question:** What land cover changed into what between two years?
 
-Reads the Fields of The World (2nd edition) field polygons for a year (2023–2025) over the area of influence: number of fields, land in fields, field size classes and the median size, the same per administrative unit, a field density grid and, for smaller areas, the field outlines. Fields are model predictions from Sentinel-2 imagery, not surveyed or legal parcels.
+Compares the yearly 10 m Esri / Impact Observatory land cover maps of two years (2017–2023) over the area of influence: how much land changed, the main transitions (e.g. trees to crops, crops to built area), the gain or loss of each class, the same per administrative unit, and maps of both years and of the changes.
 
 ### Input data
 
 | Input | Kind | Dataset | Resolution | Needed |
 |---|---|---|---|---|
-| Field boundaries (Fields of The World) | Polygons | Field boundaries 2025 (Fields of The World) | polygons (from 10 m imagery) | required |
+| Land cover (Esri / Impact Observatory yearly 10 m) | Raster | Land use and land cover (yearly) (Esri / Impact Observatory) | 10 m | required |
 
 ### Settings
 
 | Setting | Type | Default | Options |
 |---|---|---|---|
-| Year | choice | ftw_fields_2025 | 2025; 2024; 2023 |
-| Minimum model score (0–100) | number | 0 | 0–95 |
-| Density grid cell | choice | 1000 | 500 m; 1 km; 2 km |
+| From year | period | first | from 2018 to two months ago |
+| To year | period | latest | from 2018 to two months ago |
 | Summarise by | choice | 2 | Province / region (level 1); District (level 2); Sub-district (level 3) |
 
 ### Workflow
 
-1. **read**: field polygons of the year intersecting the area, from the GeoParquet file of each UTM zone (bounding box read)
-2. **filter**: model score at or above the minimum
-3. **count**: a field belongs to the admin unit holding its representative point; area from the product (m²)
-4. **grid**: share of each cell's land in fields (by field representative point)
+1. **read**: both years of the Esri / Impact Observatory map, 10 m, local UTM zone
+2. **mask**: pixels classed as clouds in either year are left out
+3. **transitions**: area of every from-to pair; class gains and losses
+4. **per zone**: changed share and net change of cropland, trees and built area per admin unit
 
 ### Method
 
-1. Fields of The World (2nd edition) field polygons for the chosen year are read from the
-   GeoParquet file of each UTM zone the area touches, by bounding box (HTTP range requests;
-   GDAL's Parquet driver).
-2. Polygons with a model score below the minimum are dropped (default: keep all).
-3. A field is counted in the admin unit that holds its representative point (so each field is
-   counted once); its area is the product's `metrics:area` (m²).
-4. Reported: number of fields, land in fields and its share of the area, the median size, the
-   distribution by size class, the same per admin unit, and a density grid (share of each cell's
-   land in fields). Field outlines are drawn when there are at most 30,000.
+1. The Esri / Impact Observatory annual land cover maps of both years are read at 10 m on the
+   same UTM grid (nearest neighbour).
+2. Pixels classed as clouds (or without data) in either year are left out.
+3. Every from–to pair is counted: the transition matrix (largest 20 changes shown), the area of
+   each class in both years with its gain or loss, and per admin unit the changed share and the
+   net change of crops, trees and built area.
+4. Maps: land cover in each year, and changed pixels coloured by their class in the later year.
 
 ### Outputs
 
-| Output | Kind |
+| Output | Meaning |
 |---|---|
-| `field_count` | Figure |
-| `field_area` | Figure |
-| `field_share` | Figure |
-| `median_size` | Figure |
-| `size_classes` | Table |
-| `per_zone` | Table |
-| `density` | Map layer (GeoJSON) |
-| `fields` | Map layer (GeoJSON) |
+| `changed_share` | Share of the compared area whose class changed |
+| `cropland_change`, `tree_change`, `built_change` | Net change of these classes (km²) |
+| `transitions` | Largest from → to changes |
+| `classes` | Area per class in both years, change in km² and % |
+| `per_zone` | Changed share and net changes per admin unit |
+| `cover_from`, `cover_to`, `changes` | Maps |
 
 ### Data sources and licences
 
 | Input | Dataset | Resolution | Period | Licence |
 |---|---|---|---|---|
-| Field boundaries | Fields of The World, Global Data 2nd Edition (Taylor Geospatial Engine), Source Cooperative | Polygons from 10 m Sentinel-2 quarterly mosaics | 2023, 2024, 2025 | CC BY 4.0 |
+| Land cover | Esri / Impact Observatory annual LULC v02 (Karra et al. 2021), Microsoft Planetary Computer | 10 m | 2017–2023 | CC BY 4.0 |
 
 ### Limitations
 
-- Polygons are **model predictions**, not surveyed, cadastral or legal parcels; one parcel may
-  be several polygons or none.
-- Detection is weaker in smallholder systems and outside the training regions; small fields
-  are under-counted. The score is a ranking, not a probability.
-- Coverage differs by region and year: no polygons does not mean no fields.
-- Fields crossing the area's edge are counted whole in the unit holding their representative point.
+- Each year is classified independently: part of the apparent change is map error (typically
+  a few percent of the area, more between similar classes such as crops and rangeland).
+  Treat small changes with caution and check large ones on imagery (Satellite imagery by date).
+- The product is v02; Esri publishes later years in newer versions that should not be mixed.
 
 ### Citations
 
-- Fields of The World, Global Data 2nd Edition (Taylor Geospatial Engine), CC BY 4.0
+- Esri / Impact Observatory / Microsoft, 10 m annual land use land cover v02 (Karra et al. 2021), CC BY 4.0
 
-Source: `backend/analyses/land/field_boundaries/`
+Source: `backend/analyses/land/land_cover_change/`
 
 ---
 
@@ -191,7 +171,7 @@ Uses the Hansen / University of Maryland Global Forest Change map (30 m, v1.12):
 | Setting | Type | Default | Options |
 |---|---|---|---|
 | Forest from canopy cover (%) | number | 30 | 10–90 |
-| Count loss from year | number | 2001 | 2001–2024 |
+| Count loss from year | period | first | from 2018 to two months ago |
 | Summarise by | choice | 2 | Province / region (level 1); District (level 2); Sub-district (level 3) |
 
 ### Workflow
@@ -246,143 +226,6 @@ Source: `backend/analyses/land/forest_loss/`
 
 ---
 
-## Land cover change
-
-**Question:** What land cover changed into what between two years?
-
-Compares the yearly 10 m Esri / Impact Observatory land cover maps of two years (2017–2023) over the area of influence: how much land changed, the main transitions (e.g. trees to crops, crops to built area), the gain or loss of each class, the same per administrative unit, and maps of both years and of the changes.
-
-### Input data
-
-| Input | Kind | Dataset | Resolution | Needed |
-|---|---|---|---|---|
-| Land cover (Esri / Impact Observatory yearly 10 m) | Raster | Land use and land cover (yearly) (Esri / Impact Observatory) | 10 m | required |
-
-### Settings
-
-| Setting | Type | Default | Options |
-|---|---|---|---|
-| From year | number | 2017 | 2017–2023 |
-| To year | number | 2023 | 2017–2023 |
-| Summarise by | choice | 2 | Province / region (level 1); District (level 2); Sub-district (level 3) |
-
-### Workflow
-
-1. **read**: both years of the Esri / Impact Observatory map, 10 m, local UTM zone
-2. **mask**: pixels classed as clouds in either year are left out
-3. **transitions**: area of every from-to pair; class gains and losses
-4. **per zone**: changed share and net change of cropland, trees and built area per admin unit
-
-### Method
-
-1. The Esri / Impact Observatory annual land cover maps of both years are read at 10 m on the
-   same UTM grid (nearest neighbour).
-2. Pixels classed as clouds (or without data) in either year are left out.
-3. Every from–to pair is counted: the transition matrix (largest 20 changes shown), the area of
-   each class in both years with its gain or loss, and per admin unit the changed share and the
-   net change of crops, trees and built area.
-4. Maps: land cover in each year, and changed pixels coloured by their class in the later year.
-
-### Outputs
-
-| Output | Meaning |
-|---|---|
-| `changed_share` | Share of the compared area whose class changed |
-| `cropland_change`, `tree_change`, `built_change` | Net change of these classes (km²) |
-| `transitions` | Largest from → to changes |
-| `classes` | Area per class in both years, change in km² and % |
-| `per_zone` | Changed share and net changes per admin unit |
-| `cover_from`, `cover_to`, `changes` | Maps |
-
-### Data sources and licences
-
-| Input | Dataset | Resolution | Period | Licence |
-|---|---|---|---|---|
-| Land cover | Esri / Impact Observatory annual LULC v02 (Karra et al. 2021), Microsoft Planetary Computer | 10 m | 2017–2023 | CC BY 4.0 |
-
-### Limitations
-
-- Each year is classified independently: part of the apparent change is map error (typically
-  a few percent of the area, more between similar classes such as crops and rangeland).
-  Treat small changes with caution and check large ones on imagery (Satellite imagery by date).
-- The product is v02; Esri publishes later years in newer versions that should not be mixed.
-
-### Citations
-
-- Esri / Impact Observatory / Microsoft, 10 m annual land use land cover v02 (Karra et al. 2021), CC BY 4.0
-
-Source: `backend/analyses/land/land_cover_change/`
-
----
-
-## Land cover composition
-
-**Question:** How much of the area is cropland, forest, built-up, water and other classes?
-
-Counts the area of each land cover class over the area of influence from a 10 m land cover map (ESA WorldCover 2020 / 2021, or the yearly Esri / Impact Observatory map, 2017–2023), with the shares of cropland, trees and built-up land, the same per administrative unit, and the map.
-
-### Input data
-
-| Input | Kind | Dataset | Resolution | Needed |
-|---|---|---|---|---|
-| Land cover (ESA WorldCover 10 m) | Raster | Land cover (ESA WorldCover) | 10 m | required |
-
-### Settings
-
-| Setting | Type | Default | Options |
-|---|---|---|---|
-| Land cover map | choice | landcover | ESA WorldCover (2020, 2021; 11 classes); Esri / Impact Observatory (yearly 2017–2023; 9 classes) |
-| Year | number | 2021 | 2017–2023 |
-| Summarise by | choice | 2 | Province / region (level 1); District (level 2); Sub-district (level 3) |
-
-### Workflow
-
-1. **read**: the chosen land cover map for the year, 10 m, local UTM zone (nearest neighbour)
-2. **classes**: area and share of each class inside the area
-3. **per zone**: main class and cropland, tree and built-up shares per admin unit
-
-### Method
-
-1. The chosen 10 m land cover map is read for the area of influence and reprojected to the
-   area's UTM zone with nearest-neighbour resampling (classes are never averaged).
-2. Pixels whose centre lies inside the area are counted per class; area = pixels × pixel area.
-3. Shares of cropland, trees and built-up land are reported for the area and per
-   administrative unit, with the main class of each unit.
-
-### Outputs
-
-| Output | Meaning |
-|---|---|
-| `cropland_share`, `tree_share`, `built_share` | Share of the area in each of these classes |
-| `classes` | Area and share of every class present |
-| `per_zone` | Area, main class and cropland / tree / built-up shares per admin unit |
-| `land_cover` | The class map |
-
-### Data sources and licences
-
-| Input | Dataset | Resolution | Period | Licence |
-|---|---|---|---|---|
-| Land cover (default) | ESA WorldCover v100 (2020) / v200 (2021), AWS Open Data | 10 m | 2020, 2021 | CC BY 4.0 |
-| Land cover (option) | Esri / Impact Observatory annual LULC v02, Microsoft Planetary Computer | 10 m | 2017–2023 | CC BY 4.0 |
-
-### Limitations
-
-- WorldCover 2020 and 2021 were made with different algorithms: differences between them are
-  mostly method, not change. Use Land cover change (Esri yearly maps) for change.
-- The two products use different classes (WorldCover: 11, Esri: 9, e.g. "Rangeland" groups
-  grass and shrubs) and are not directly comparable.
-- Reported accuracy is about 75–85% overall; small classes and mixed landscapes (smallholder
-  farming, sparse trees) are less accurate.
-
-### Citations
-
-- ESA WorldCover 10 m 2020 v100 / 2021 v200 (Zanaga et al. 2021, 2022), CC BY 4.0
-- Esri / Impact Observatory / Microsoft, 10 m annual land use land cover v02, CC BY 4.0
-
-Source: `backend/analyses/land/land_cover/`
-
----
-
 ## Vegetation indices (NDVI, EVI, SAVI, NDMI)
 
 **Question:** How green and healthy is the vegetation in a chosen period?
@@ -394,13 +237,14 @@ Builds a cloud-free Sentinel-2 composite (median of the clear observations) for 
 | Input | Kind | Dataset | Resolution | Needed |
 |---|---|---|---|---|
 | Land cover (ESA WorldCover 2021) for the per-class table | Raster | Land cover (ESA WorldCover) | 10 m | optional |
+| Sentinel-2 L2A images (Copernicus, ESA) | read directly | Sentinel-2 L2A images (Copernicus, ESA) | 10 to 20 m | used by the analysis |
 
 ### Settings
 
 | Setting | Type | Default | Options |
 |---|---|---|---|
 | Index | choice | ndvi | NDVI (greenness); EVI (dense canopy); SAVI (sparse vegetation); NDMI (moisture) |
-| Year | number | 2025 | 2017–2026 |
+| Year | period | latest | from 2018 to two months ago |
 | Period | choice | year | Whole year; January–March; April–June; July–September; October–December; January–June; July–December |
 | Skip scenes cloudier than (%) | number | 40 | 5–90 |
 | Scenes used per tile (least cloudy) | number | 8 | 1–20 |
@@ -476,5 +320,225 @@ above very moist.
 - ESA WorldCover 10 m 2021 v200 (Zanaga et al. 2022), CC BY 4.0
 
 Source: `backend/analyses/land/vegetation_indices/`
+
+---
+
+## Seasonal profile and anomaly
+
+**Question:** Is this season's vegetation better or worse than normal?
+
+Compares the vegetation of a chosen year and period with the same dates in normal years (MODIS, 250 m, every 16 days since 2001): how green it is, how far above or below normal, where it does well or badly, and how the year ranks. The profile shows how the season develops against the normal and the best and worst years.
+
+### Input data
+
+| Input | Kind | Dataset | Resolution | Needed |
+|---|---|---|---|---|
+| Vegetation index every 16 days (MODIS Terra MOD13Q1) | read directly | Vegetation index every 16 days (MODIS Terra MOD13Q1) | 250 m | used by the analysis |
+
+### Settings
+
+| Setting | Type | Default | Options |
+|---|---|---|---|
+| Index | choice | ndvi | NDVI (greenness); EVI (dense vegetation) |
+| Year | period | latest | from 2018 to two months ago |
+| Period | choice | year | Whole year; January–March; April–June; July–September; October–December; January–June; July–December |
+| Normal years from | period | 2001 | from 2018 to two months ago |
+| Normal years to | period | 2020 | from 2018 to two months ago |
+| Summarise by | choice | 2 | Province / region (level 1); District (level 2); Sub-district (level 3) |
+
+### Workflow
+
+1. **read**: the index and its quality for every 16-day date of the chosen year and the normal years, only the window around the area; cloudy pixels are left out
+2. **normal**: the mean, lowest and highest value of each pixel on each date over the normal years
+3. **compare**: the mean difference from normal over the dates of the period that could be seen
+4. **condition**: where the value lies between the lowest (0) and highest (100) of the normal years
+
+### Method
+
+1. The vegetation index (NDVI or EVI) is read for every 16-day date of the chosen year and the normal years. Pixels
+   MODIS marks as cloud, snow or missing are left out.
+2. For each pixel and date, the mean, lowest and highest value of the normal years is calculated. The chosen year is
+   never part of its own normal. A pixel needs at least five years with a value on a date.
+3. The **difference from normal** is the mean difference over the dates of the period that could be seen. The same
+   dates are compared, so a cloudy month doesn't make a year look better or worse.
+4. **Vegetation condition** (Vegetation Condition Index) places the value between the lowest (0) and highest (100) of
+   the normal years. Under 40 counts as poor.
+5. The area and each administrative unit get the mean of their pixels; pixels on the border count for the part inside.
+   A date counts when at least 30% of the place could be seen.
+
+### Outputs
+
+Mean index, difference from normal, share in poor condition and rank; the profile through the year against normal,
+lowest and highest; the difference in each year; tables of condition and per administrative unit; maps of the
+difference, the condition and the index; CSV.
+
+### Data sources and licences
+
+MODIS Terra MOD13Q1 v061, 250 m, every 16 days (NASA LP DAAC), read from Microsoft Planetary Computer. Offered from
+2001; new dates appear a few weeks after they end.
+
+### Limitations
+
+- A 250 m pixel (6 ha) mixes small fields with what is around them. Use Vegetation indices (Sentinel-2, 10 m) for single fields.
+- Greenness isn't yield, and a difference can also come from a change of land use.
+- In very cloudy seasons few dates remain; the profile shows the gaps.
+- The Terra satellite has passed over a little earlier in the day each year since 2020. Compared with its twin Aqua,
+  this changes the index by about 0.01, so differences under 0.02 are reported as about normal.
+
+### Citations
+
+- Didan, K. (2021). MODIS/Terra Vegetation Indices 16-Day L3 Global 250 m V061. NASA LP DAAC
+- Kogan, F. N. (1995). Vegetation Condition Index
+
+Source: `backend/analyses/land/vegetation_anomaly/`
+
+---
+
+## Biomass production
+
+**Question:** How much biomass does the land produce each year?
+
+Sums FAO WaPOR v3 level 1 total biomass production (300 m, dry matter, global) over the area of influence for a year (2018–2025): total production, mean per hectare, the mean on cropland (ESA WorldCover), the same per administrative unit and per land cover class, and optionally the change against a comparison year.
+
+### Input data
+
+| Input | Kind | Dataset | Resolution | Needed |
+|---|---|---|---|---|
+| Biomass production (FAO WaPOR v3 L1 300 m) | Raster | Annual Biomass Production (FAO WaPOR v3 (L1)) | 300 m | required |
+| Land cover (ESA WorldCover 2021) for cropland | Raster | Land cover (ESA WorldCover) | 10 m | optional |
+
+### Settings
+
+| Setting | Type | Default | Options |
+|---|---|---|---|
+| Year | period | latest | from 2018 to two months ago |
+| Compare with year | period | none | from 2018 to two months ago |
+| Summarise by | choice | 2 | Province / region (level 1); District (level 2); Sub-district (level 3) |
+
+### Workflow
+
+1. **read**: WaPOR L1 total biomass production for the year, 300 m, local UTM zone
+2. **totals**: sum of kg/ha × pixel area; mean per hectare inside the area
+3. **cropland**: WorldCover 2021 resampled to the 300 m grid (nearest); mean on cropland pixels
+4. **compare**: the same for the comparison year; change in percent per pixel and per admin unit
+
+### Method
+
+1. FAO WaPOR v3 level 1 (global) annual Total Biomass Production (kg dry matter per hectare per
+   year, 300 m) is read for the year, reprojected to the area's UTM zone, with WaPOR's scale factor
+   applied.
+2. Total production = Σ (kg/ha × pixel area in ha) / 1,000 (tonnes); the mean is over pixels with
+   a value inside the area.
+3. ESA WorldCover 2021 is resampled to the 300 m grid (nearest neighbour) to give the mean on
+   cropland and the totals per land cover class.
+4. With a comparison year, the same is computed for it; the change is reported in percent for
+   the area, per admin unit (on pixels valid in both years) and per pixel (map, pixels with at
+   least 100 kg/ha in the comparison year).
+5. The map's colours cover the values found in the area (2nd to 98th percentile), so differences show in dry and in
+   green areas. Compare the legends, not the colours, between two areas or years.
+
+### Outputs
+
+| Output | Kind |
+|---|---|
+| `total_biomass` | Figure |
+| `mean_biomass` | Figure |
+| `cropland_mean` | Figure |
+| `change_pct` | Figure |
+| `per_zone` | Table |
+| `by_landcover` | Table |
+| `biomass` | Raster map (GeoTIFF + map) |
+| `change` | Raster map (GeoTIFF + map) |
+
+### Data sources and licences
+
+| Input | Dataset | Resolution | Period | Licence |
+|---|---|---|---|---|
+| Biomass | FAO WaPOR v3, L1 Total Biomass Production (annual, global), FAO public cloud bucket | 300 m | 2018–2025 | Open (FAO WaPOR terms) |
+| Land cover | ESA WorldCover 2021 v200 | 10 m | 2021 | CC BY 4.0 |
+
+### Limitations
+
+- GEIDA uses WaPOR level 1 (global, 300 m) everywhere, so results are comparable between
+  countries; level 2 (100 m, Africa and the Near East only) is not used.
+- WaPOR's Total Biomass Production is net primary production converted to dry matter: it
+  counts all growth, above and below ground, so values (often 10–25 t/ha) are well above
+  harvestable biomass. Use it to compare places and years, not as a yield.
+- Biomass is modelled from net primary production (light use efficiency), not measured yield;
+  converting to crop yield needs a harvest index and moisture content per crop.
+- A 300 m pixel mixes several land cover classes in fragmented landscapes; per-class figures
+  use the class at the pixel centre.
+
+### Citations
+
+- FAO WaPOR v3, Total Biomass Production, level 1 (300 m, global), annual
+- ESA WorldCover 10 m 2021 v200 (Zanaga et al. 2022), CC BY 4.0
+
+Source: `backend/analyses/land/biomass/`
+
+---
+
+## Cropland and irrigated area
+
+**Question:** Where are crops grown, which land is irrigated, and how has it changed?
+
+Measures rainfed and irrigated cropland for each year between 1992 and 2020 from yearly land cover maps (ESA CCI and Copernicus, 300 m): the area and share, the change between two years, the same per administrative unit, and maps of the cropland and of what was gained and lost.
+
+### Input data
+
+| Input | Kind | Dataset | Resolution | Needed |
+|---|---|---|---|---|
+| Yearly land cover, 1992 to 2020 (ESA CCI / Copernicus C3S) | read directly | Yearly land cover, 1992 to 2020 (ESA CCI / Copernicus C3S) | 300 m | used by the analysis |
+
+### Settings
+
+| Setting | Type | Default | Options |
+|---|---|---|---|
+| From year | period | 2000 | from 2018 to two months ago |
+| To year | period | latest | from 2018 to two months ago |
+| Summarise by | choice | 2 | Province / region (level 1); District (level 2); Sub-district (level 3) |
+
+### Workflow
+
+1. **read**: the land cover map of each chosen year, only the window around the area
+2. **classes**: rainfed cropland, irrigated (or flooded) cropland, and mosaics that are mostly cropland
+3. **area**: km² of each class per year; pixels on the border count for the part inside
+4. **change**: places that became cropland or stopped being cropland between the first and last year
+
+### Method
+
+1. The land cover map of each chosen year is read. These classes count as cropland: rainfed cropland (10, 11, 12),
+   irrigated or post-flooding cropland (20), and mosaics with more than half cropland (30). Mosaics that are mostly
+   natural vegetation (40) don't count.
+2. The area of each class is added up per year, for the area and each administrative unit. Pixels on the border count
+   for the part inside.
+3. **Change** compares the first with the last year: new cropland, land no longer cropland, and cropland that became
+   or stopped being irrigated.
+
+### Outputs
+
+Cropland, its share, irrigated cropland and the change; a chart and table per year; a table per administrative unit;
+maps of the cropland and of the change; CSV.
+
+### Data sources and licences
+
+ESA Climate Change Initiative Land Cover v2.0.7 (1992 to 2015) and its continuation by the Copernicus Climate Change
+Service, v2.1.1 (2016 to 2020), 300 m, read from Microsoft Planetary Computer.
+
+### Limitations
+
+- A 300 m pixel (9 ha) has one class: small fields and small irrigation schemes are missed, and mixed farmland can be
+  counted as all cropland. Compare with Land cover composition (10 m) for the area today.
+- Irrigation is mapped mostly where it is large, such as river valleys and rice. No irrigated land on the map doesn't
+  prove there is none.
+- The maps are made to be stable over time, so change shows late and can be too small.
+- The data ends in 2020.
+
+### Citations
+
+- ESA Climate Change Initiative Land Cover v2.0.7 (1992 to 2015)
+- Copernicus Climate Change Service (C3S) Land Cover v2.1.1 (2016 to 2020)
+
+Source: `backend/analyses/land/cropland_irrigation/`
 
 ---

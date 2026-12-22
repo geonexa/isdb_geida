@@ -13,7 +13,7 @@ from unittest import mock
 from django.contrib.auth import get_user_model
 from django.contrib.gis.geos import MultiPolygon, Polygon
 from django.core.management import call_command
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 
 from apps.analysis.data import osm
 from apps.analysis.models import Evidence, ModuleRun
@@ -132,14 +132,20 @@ class ModuleRunTests(TestCase):
         d = self.client.get("/api/analysis/modules/?project=UGA1072").json()
         planned = {p["id"]: p for p in d["planned"]}
         cats = {c["id"]: c for c in d["categories"]}
-        self.assertIn("water_balance", planned)
-        self.assertEqual(planned["water_balance"]["category"], "water")
+        self.assertIn("observed_flooding", planned)
+        self.assertNotIn("drought", planned)      # commented out for now
+        self.assertEqual(planned["observed_flooding"]["category"], "hazards")
         self.assertTrue(all(p["category"] in cats and p["phases"] for p in planned.values()))
         self.assertEqual(sum(c["planned"] for c in d["categories"]), len(planned))
         built = {m["id"] for m in d["modules"]}
         self.assertFalse(built & set(planned))  # a built module replaces its planned entry
+        self.assertNotIn("field_boundaries", built | set(planned))     # hidden: not listed, can't be started
+        self.client.force_login(get_user_model().objects.create_superuser("hid@example.org", "hid@example.org", "x"))
+        r = self.client.post("/api/analysis/runs/", json.dumps({"project": "UGA1072", "module": "field_boundaries", "phase": "preparation"}),
+                             content_type="application/json")
+        self.assertEqual((r.status_code, r.json()["error"]), (400, "This analysis isn't offered at the moment."))
         # Some analyses serve several phases, some only one.
-        self.assertEqual(planned["landforms"]["phases"], ["preparation"])
+        self.assertEqual(planned["observed_flooding"]["phases"], ["implementation", "completion"])
         self.assertNotIn("slope", planned)  # built: its module replaced the planned entry
         self.assertEqual(planned["change_since_baseline"]["phases"], ["implementation", "completion"])
 
@@ -365,3 +371,27 @@ class QueueTests(TestCase):
         self.assertIsNotNone(claim(run.pk))
         self.assertIsNone(claim(run.pk))  # second worker gets nothing
         self.assertIsNotNone(claim(run.pk, redelivered=True))  # redelivery after a worker died
+
+
+class OrderTests(SimpleTestCase):
+    def test_every_analysis_has_a_place_in_its_category(self):
+        import yaml
+        from apps.analysis.core.registry import analyses_dir, read_manifests, read_planned
+        data = yaml.safe_load((analyses_dir() / "categories.yaml").read_text())
+        listed = [(a, c["id"]) for c in data["categories"] for a in c["analyses"]]
+        manifests = read_manifests()
+        known = {m["id"]: m["category"] for m in manifests.values()} | {p["id"]: p["category"] for p in read_planned(built=set(manifests))}
+        self.assertEqual(len(listed), len(dict(listed)), "an analysis is listed twice")
+        self.assertEqual(dict(listed), known)
+
+    def test_every_analysis_names_its_data(self):
+        from apps.analysis.core.registry import manifest_public, read_manifests
+        public = {k: [d["title"] for d in manifest_public(m)["data"]] for k, m in read_manifests().items()}
+        self.assertEqual([k for k, titles in public.items() if not titles], [])
+        self.assertIn("WaPOR", public["precipitation"][0])
+        self.assertIn("Sentinel-2", public["vegetation_indices"][0])       # before the optional land cover
+
+    def test_planned_ones_follow_the_order(self):
+        from apps.analysis.core.registry import read_planned
+        water = [p["id"] for p in read_planned() if p["category"] == "water"]
+        self.assertEqual(water[:3], ["water_bodies", "surface_water", "precipitation"])

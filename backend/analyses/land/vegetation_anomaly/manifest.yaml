@@ -1,0 +1,51 @@
+id: vegetation_anomaly
+version: 0.1.0
+title: Seasonal profile and anomaly
+question: Is this season's vegetation better or worse than normal?
+description: >
+  Compares the vegetation of a chosen year and period with the same dates in normal years (MODIS, 250 m, every
+  16 days since 2001): how green it is, how far above or below normal, where it does well or badly, and how the
+  year ranks. The profile shows how the season develops against the normal and the best and worst years.
+status: experimental
+category: land
+themes: [agriculture, environment, water, climate]
+phases: [preparation, implementation, completion]
+cri: []
+inputs: {required: [], optional: []}
+data:
+  - {title: "Vegetation index every 16 days (MODIS Terra MOD13Q1)", resolution: "250 m", citation: "NASA LP DAAC, MOD13Q1 v061 (Didan 2021), via Microsoft Planetary Computer"}
+parameters:
+  - {name: index, type: choice, default: ndvi, label: Index,
+     choices: [{value: ndvi, label: NDVI (greenness)}, {value: evi, label: EVI (dense vegetation)}]}
+  - {name: year, type: period, source: modis, yearly: true, default: latest, label: Year}
+  - {name: season, type: choice, default: year, label: Period,
+     choices: [{value: year, label: Whole year}, {value: jan_mar, label: January–March}, {value: apr_jun, label: April–June},
+               {value: jul_sep, label: July–September}, {value: oct_dec, label: October–December},
+               {value: jan_jun, label: January–June}, {value: jul_dec, label: July–December}]}
+  - {name: base_start, type: period, source: modis, yearly: true, default: "2001", label: Normal years from}
+  - {name: base_end, type: period, source: modis, yearly: true, default: "2020", label: Normal years to}
+  - {name: zone_level, type: choice, default: 2, label: Summarise by,
+     choices: [{value: 1, label: Province / region (level 1)}, {value: 2, label: District (level 2)}, {value: 3, label: Sub-district (level 3)}]}
+outputs:
+  - {type: metric, name: mean}
+  - {type: metric, name: anomaly}
+  - {type: metric, name: poor_share}
+  - {type: metric, name: rank}
+  - {type: chart, name: profile}
+  - {type: chart, name: years}
+  - {type: table, name: classes}
+  - {type: table, name: per_zone}
+  - {type: raster, name: anomaly_map}
+  - {type: raster, name: condition}
+  - {type: raster, name: index_map}
+  - {type: file, name: csv}
+requires: [gdal]
+limits: {max_area_km2: 50000}
+queue: raster
+runtime: under a minute for 1,000 km²; a few minutes for large areas
+citations: ["Didan, K. (2021). MODIS/Terra Vegetation Indices 16-Day L3 Global 250 m V061. NASA LP DAAC", "Kogan, F. N. (1995). Vegetation Condition Index"]
+steps:
+  - read: the index and its quality for every 16-day date of the chosen year and the normal years, only the window around the area; cloudy pixels are left out
+  - normal: the mean, lowest and highest value of each pixel on each date over the normal years
+  - compare: the mean difference from normal over the dates of the period that could be seen
+  - condition: where the value lies between the lowest (0) and highest (100) of the normal years

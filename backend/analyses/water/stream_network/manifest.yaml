@@ -38,7 +38,7 @@ citations: ["Copernicus DEM GLO-30 (ESA)", "WhiteboxTools (Lindsay 2016), Univer
             "© OpenStreetMap contributors (ODbL)"]
 steps:
   - read: Copernicus DEM with a 5 km margin (catchments reach beyond the area), local UTM zone, 30 m
-  - flow: least-cost breaching of depressions then filling, D8 flow direction and accumulation (WhiteboxTools, cached)
+  - flow: least-cost breaching of depressions then filling, D8 flow direction and accumulation (WhiteboxTools)
   - streams: cells where upstream area >= threshold, vectorised one line per link
   - order: Strahler order (WhiteboxTools StrahlerStreamOrder)
   - summary: km per order and drainage density inside the area and per admin unit; OSM waterways length for comparison

@@ -60,7 +60,8 @@ def available(project, user):
             out.append({"ref": {"kind": "admin", "level": level}, "label": f"Admin units, level {level} (cut to the area)",
                         "kind": "vector", "group": "Project"})
     for ds_id, ds in DATASETS.items():
-        if ds.kind == "raster" and not ds_id.startswith(("worldpop_", "copernicus_", "esa_")):
+        # SoilGrids is many maps (property and depth): use the results of the Soil properties analysis.
+        if ds.kind == "raster" and ds_id != "soilgrids" and not ds_id.startswith(("worldpop_", "copernicus_", "esa_")):
             years = list(getattr(ds, "years", None) or (getattr(ds, "layer", {}) or {}).get("years") or [])
             out.append({"ref": {"kind": "catalog", "id": ds_id}, "label": ds.title, "kind": "raster",
                         "group": "Data Catalog", **({"years": years} if years else {})})
@@ -204,13 +205,13 @@ def raster_to_tif(src, dest, epsg, bbox=None):
     return dest
 
 
-def prepare(ref, project, work, stem, log=print):
-    """Write the input `ref` into the folder `work` as `stem`.<ext>; returns the file name."""
+def prepare(ref, project, work, stem, log=print, epsg=None):
+    """Write the input `ref` into the folder `work` as `stem`.<ext> (in `epsg`, else the project's UTM zone); returns the file name."""
     from apps.analysis.data import DATASETS
     from apps.analysis.data.base import DatasetUnavailable
     from apps.analysis.data.cog import CatalogRaster, _bbox_polygon
 
-    work, epsg, bbox, kind = Path(work), project_epsg(project), project_bbox(project), (ref or {}).get("kind")
+    work, epsg, bbox, kind = Path(work), epsg or project_epsg(project), project_bbox(project), (ref or {}).get("kind")
     try:
         if kind == "area":
             return write_vector(work / f"{stem}.gpkg", [project.area.geom], epsg, [{"code": project.code}], "area").name

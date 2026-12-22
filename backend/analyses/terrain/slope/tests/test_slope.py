@@ -20,16 +20,20 @@ class TestSlope(AnalysisTestCase):
         classes = {r["label"].split(" (")[0]: r["share"] for r in self.table(run, "classes")}
         self.assertGreater(classes["Moderate"], 99)
         out = self.output(run, "slope")
-        self.assertEqual(out["legend"][-1]["label"], "30 degrees and above")
+        self.assertEqual(out["legend"][-1]["label"], "Very steep (30° and more)")
+        self.assertEqual([i["label"] for i in out["legend"]], [r["label"] for r in self.table(run, "classes")])
         self.assertTrue((run.workdir / out["data_file"]).exists())
 
     def test_percent_and_threshold(self):
         # Rises 30 m per 100 m: 30 % rise, 16.7°, steeper than a 15° threshold.
         self.synthetic_dataset("elevation", lambda lon, lat: 500 + (lat - 2.0) * 110_600 * 0.3)
-        run = self.run_analysis({"units": "percent", "steep_threshold": 15})
+        run = self.run_analysis({"units": "percent", "steep_percent": 25})
         self.assertAlmostEqual(self.metric(run, "mean_slope"), 30, delta=0.8)
         self.assertGreater(self.metric(run, "steep_share"), 99)
         self.assertEqual(self.output(run, "slope")["unit"], "%")
+        # Every figure is in percent: about 30 %, not 16.7°
+        self.assertAlmostEqual(self.table(run, "per_zone")[0]["mean"], 30, delta=0.8)
+        self.assertIn("Steep (30–60%)", [r["label"] for r in self.table(run, "classes")])
 
     def test_flat_with_a_steep_half(self):
         # Flat in the west, a 45° ramp in the east half.

@@ -88,8 +88,9 @@ def run(ctx):
     ctx.add_metric("km", "Road length mapped", round(km, 1), "km")
     ctx.add_metric("major_km", "Primary to tertiary (incl. trunk)", round(major_km, 1), "km")
     ctx.add_metric("density", "Road density", round(km / area, 3) if area else 0, "km/km²")
-    ctx.add_metric("paved_share", "Paved (where surface is mapped)",
-                   round(paved_km / (paved_km + unpaved_km) * 100) if paved_km + unpaved_km else 0, "%")
+    if paved_km + unpaved_km:
+        ctx.add_metric("paved_share", "Paved (where surface is mapped)", round(paved_km / (paved_km + unpaved_km) * 100), "%",
+                       note=f"surface mapped for {(paved_km + unpaved_km) / km * 100:.0f}% of the length")
     ctx.add_metric("bridges", "On bridges", round(bridge_km, 2), "km")
     ctx.add_table("by_class", "Road length by class", [
         {"key": "class", "label": "Class"}, {"key": "km", "label": "Length", "unit": "km"},
@@ -108,12 +109,13 @@ def run(ctx):
 
     snap = ctx.snapshot()
     known = paved_km + unpaved_km
+    densest = max(per_zone, key=lambda r: r["density"], default=None)
     ctx.summary(
         f"{km:,.1f} km of road are mapped in OpenStreetMap inside the {area:,.0f} km² area "
         f"({km / area if area else 0:.2f} km per km²), of which {major_km:,.1f} km are trunk to tertiary roads. "
         + (f"Where the surface is mapped ({known / km * 100 if km else 0:.0f}% of the length), "
            f"{paved_km / known * 100:.0f}% is paved. " if known else "Road surfaces are not mapped here. ")
-        + (f"Densest network: {per_zone[0]['zone']} ({per_zone[0]['density']:.2f} km/km²). " if per_zone and km else "")
+        + (f"Densest network: {densest['zone']} ({densest['density']:.2f} km/km²). " if len(per_zone) > 1 and km else "")
         + (f"OSM snapshot {snap}. " if snap else "")
         + "Lengths are of the mapped network, clipped to the area.")
     ctx.propose_evidence("2.2", "Primary to tertiary roads mapped in the project area (OpenStreetMap)",

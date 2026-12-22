@@ -24,6 +24,14 @@ class TestBiomass(AnalysisTestCase):
         by_lc = {r["label"]: r["mean"] for r in self.table(run, "by_landcover")}
         self.assertAlmostEqual(by_lc["Shrubland"], 4000, delta=100)
         self.assertEqual(self.output(run, "change")["unit"], "%")
+        spec = self.output(run, "biomass")["legend_spec"]                # colours cover the area's own values
+        self.assertEqual((spec["min"], spec["max"]), (4000, 12000))
+
+    def test_colours_show_differences_in_green_areas(self):
+        self.synthetic_dataset("biomass-global", lambda lon, lat: 26000 + (lon - 34) * 12000, year=2024)
+        spec = self.output(self.run_analysis({"year": 2024}), "biomass")["legend_spec"]
+        self.assertAlmostEqual(spec["min"], 26000, delta=500)
+        self.assertAlmostEqual(spec["max"], 32000, delta=500)
 
     def test_single_year_without_comparison(self):
         self.synthetic_dataset("biomass-global", lambda lon, lat: np.full_like(lon, 5000), year=2024)

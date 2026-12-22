@@ -52,6 +52,14 @@ class Grid:
         return ~geometry_mask([geojson], out_shape=self.shape, transform=self.transform)
 
 
+    def coverage(self, geojson, factor=10):
+        """Share of each pixel (0–1) inside a (Multi)Polygon: for data with pixels that are large next to the area,
+        where counting pixel centres would miss small sites or misjudge borders."""
+        rows, cols = self.shape
+        fine = geometry_mask([geojson], out_shape=(rows * factor, cols * factor), transform=self.transform * Affine.scale(1 / factor))
+        return (~fine).reshape(rows, factor, cols, factor).mean(axis=(1, 3), dtype="float32")
+
+
 @dataclass
 class Raster:
     data: np.ndarray          # float32, NaN where there is no data
@@ -90,8 +98,9 @@ def read(path, band=1):
         return Raster(arr, src.transform, crs, {"source": str(path)})
 
 
-def write(raster, path, cog=False):
-    """Write float32 with NaN as no data; cog=True writes a cloud-optimised GeoTIFF."""
+def write(raster, path, cog=False, classes=False):
+    """Write float32 with NaN as no data; cog=True writes a cloud-optimised GeoTIFF (classes=True: its overviews
+    keep class values instead of averaging them)."""
     profile = {"driver": "GTiff", "width": raster.data.shape[1], "height": raster.data.shape[0], "count": 1,
                "dtype": "float32", "crs": raster.crs, "transform": raster.transform, "nodata": NODATA,
                "compress": "deflate", "predictor": 3, "tiled": True}
@@ -106,7 +115,7 @@ def write(raster, path, cog=False):
         with mem.open(**profile) as tmp:
             tmp.write(data, 1)
         with mem.open() as tmp:
-            rio_copy(tmp, path, driver="COG", compress="DEFLATE", predictor="3", overview_resampling="average")
+            rio_copy(tmp, path, driver="COG", compress="DEFLATE", predictor="3", overview_resampling="nearest" if classes else "average")
     return path
 
 

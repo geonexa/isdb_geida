@@ -34,6 +34,8 @@ It generalises what already exists for admin boundaries
 | **Cloud-optimised** (COG, GeoParquet, PMTiles) and publicly hosted | Reads only the part covering the area, in place, caches per area | Copernicus DEM, WaPOR, ESA WorldCover, JRC surface water, CHIRPS, Overture, Open Buildings, Fields of The World |
 | **Neither**: published as zipped shapefiles, geodatabases, CSV or plain GeoTIFF files, with no API | **Downloads once, prepares, stores** (this pipeline) | GADM, HydroATLAS (basins, rivers, lakes), dams, power plants, power lines, ports, soil groups |
 
+Raster data that can't be read by area goes to our cloud bucket instead: see [cloud-data-plan.md](cloud-data-plan.md).
+
 Only the third kind goes through this pipeline. A stored dataset is reviewed when its publisher
 releases a new version.
 
@@ -171,7 +173,7 @@ region: IsDB member countries + 200 km
 processing: >
   Reaches intersecting the region kept from all regional files; core fields as PostGIS
   columns; all attributes in hydrorivers_v10.parquet.
-used_by: [water_bodies, stream_network, catchment, river_crossings]
+used_by: [water_bodies, stream_network, catchment]
 ```
 
 The links and licences are checked against the publishers' pages when each record is written.

@@ -7,6 +7,10 @@ taxonomy's themed layers.
                                                               ▼
                                                    <box>.<layer>.geojson   (what modules read)
 
+Water bodies can be far larger than the box, so they are read whole from the country's extract (WHOLE). Power, rail,
+harbours, telecoms and pipelines are few and looked for far around an area: for a wide box they too are read once for
+the whole country (SPARSE), without all the buildings and roads in between.
+
 The GeoPackage holds the points, lines and multipolygons layers with every tag key
 the taxonomy uses as a column, so any themed layer for that box is a quick query.
 The box is snapped outward to a 0.02° grid so runs with slightly different buffers
@@ -23,8 +27,13 @@ from pathlib import Path
 from django.conf import settings
 
 from . import taxonomy
+from ..base import cache_lock
 
 GRID = 0.02
+# Closed ways with these tags are areas (the driver takes them as lines): works, tanks and stations drawn as an outline.
+CLOSED_WAYS = (",healthcare,power,water,harbour,railway=station,telecom"
+               + "".join(f",man_made={v}" for v in ("water_works", "water_tower", "reservoir_covered", "storage_tank", "water_well",
+                                                    "pumping_station", "wastewater_plant", "tower", "mast", "communications_tower")))
 _LAUNDER = re.compile(r"[^A-Za-z0-9_]")
 
 
@@ -41,7 +50,7 @@ def cache_dir(region_id, snap):
 
 
 def _box_key(bbox, keys):
-    return hashlib.sha1(json.dumps([bbox, keys]).encode()).hexdigest()[:12]
+    return hashlib.sha1(json.dumps([bbox, keys, CLOSED_WAYS]).encode()).hexdigest()[:12]
 
 
 # --- GDAL OSM driver configuration --------------------------------------------------
@@ -69,11 +78,11 @@ def osmconf(keys, directory):
         if section in ("points", "lines", "multipolygons") and line.startswith("other_tags="):
             continue
         if section == "general" and line.startswith("closed_ways_are_polygons="):
-            line += ",healthcare,power,water"
+            line += CLOSED_WAYS
         out.append(line)
         if m and section in ("points", "lines", "multipolygons"):
             out.append("other_tags=no")
-    path = directory / f"osmconf_{hashlib.sha1(attrs.encode()).hexdigest()[:8]}.ini"
+    path = directory / f"osmconf_{hashlib.sha1((attrs + CLOSED_WAYS).encode()).hexdigest()[:8]}.ini"
     if not path.exists():
         path.write_text("\n".join(out) + "\n")
     return path
@@ -81,19 +90,10 @@ def osmconf(keys, directory):
 
 # --- Area GeoPackage ----------------------------------------------------------------
 
-def area_gpkg(pbf, region_id, snap, bbox, log=print):
-    """GeoPackage of everything the taxonomy needs inside bbox (cached per extract snapshot)."""
+def _translate(pbf, out, conf, **options):
+    """Copy part of an extract to a GeoPackage with GDAL's OSM driver (written aside, then moved into place)."""
     from osgeo import gdal
 
-    keys = taxonomy.all_keys()
-    box = snap_bbox(bbox)
-    d = cache_dir(region_id, snap)
-    out = d / f"{_box_key(box, keys)}.gpkg"
-    if out.exists():
-        return out, box
-    conf = osmconf(keys, d)
-    log(f"OpenStreetMap: extracting the area from the {region_id} extract ({snap})")
-    started = time.time()
     tmp = out.with_suffix(f".{os.getpid()}.part.gpkg")
     gdal.UseExceptions()
     prev = {k: gdal.GetConfigOption(k) for k in ("OSM_CONFIG_FILE", "OSM_USE_CUSTOM_INDEXING", "OGR_INTERLEAVED_READING")}
@@ -101,11 +101,7 @@ def area_gpkg(pbf, region_id, snap, bbox, log=print):
     # Unclosed rings at the box edge are expected; keep them out of the run log.
     gdal.PushErrorHandler("CPLQuietErrorHandler")
     try:
-        res = gdal.VectorTranslate(
-            str(tmp), str(pbf), format="GPKG", spatFilter=list(box),
-            layers=["points", "lines", "multipolygons"],
-            layerCreationOptions=["SPATIAL_INDEX=YES"],
-        )
+        res = gdal.VectorTranslate(str(tmp), str(pbf), format="GPKG", layerCreationOptions=["SPATIAL_INDEX=YES"], **options)
         if res is None:
             raise RuntimeError(gdal.GetLastErrorMsg() or "GDAL VectorTranslate failed")
         res = None  # flush and close
@@ -116,8 +112,69 @@ def area_gpkg(pbf, region_id, snap, bbox, log=print):
             gdal.SetConfigOption(k, v)
         if tmp.exists():
             tmp.unlink()
+
+
+def area_gpkg(pbf, region_id, snap, bbox, log=print):
+    """GeoPackage of everything the taxonomy needs inside bbox (cached per extract snapshot)."""
+    keys = taxonomy.all_keys()
+    box = snap_bbox(bbox)
+    d = cache_dir(region_id, snap)
+    out = d / f"{_box_key(box, keys)}.gpkg"
+    if out.exists():
+        return out, box
+    log(f"OpenStreetMap: extracting the area from the {region_id} extract ({snap})")
+    started = time.time()
+    _translate(pbf, out, osmconf(keys, d), spatFilter=list(box), layers=["points", "lines", "multipolygons"])
     log(f"OpenStreetMap: area extracted in {time.time() - started:.0f} s")
     return out, box
+
+
+# Layers with shapes far larger than an area of influence. Cut to a box, the ring of a big lake is broken and the lake
+# is lost, so these are read whole from the country's extract, once per snapshot (half a minute for Uganda).
+WHOLE = {"water_bodies"}
+
+
+def whole_gpkg(pbf, region_id, snap, layer, log=print):
+    """GeoPackage of all the country's features of one polygon layer, with their full shapes."""
+    keys = sorted(layer.keys)
+    d = cache_dir(region_id, snap)
+    out = d / f"{layer.id}_{_box_key('whole', keys)}.gpkg"
+    if out.exists():
+        return out
+    log(f"OpenStreetMap: reading all {layer.label.lower()} of the {region_id} extract ({snap}), once per country")
+    started = time.time()
+    where = _where(layer, {"osm_id", "osm_way_id", "name", *(_column(k) for k in keys)})
+    _translate(pbf, out, osmconf(keys, d), layers=["multipolygons"], where=where)
+    log(f"OpenStreetMap: read in {time.time() - started:.0f} s")
+    return out
+
+
+# Layers with few features, read for the whole country when the box is wide (WIDE degrees): one file for all of them.
+SPARSE = ("power_lines", "power_assets", "railways", "rail_unused", "rail_stations", "harbours", "telecoms",
+          "water_utilities", "pipelines")
+WIDE = 1.5
+
+
+def is_wide(bbox):
+    return bbox[2] - bbox[0] > WIDE or bbox[3] - bbox[1] > WIDE
+
+
+def sparse_gpkg(pbf, region_id, snap, log=print):
+    """GeoPackage of the country's SPARSE layers (cached per extract snapshot)."""
+    found = [taxonomy.get_layer(i) for i in SPARSE]
+    keys = sorted({k for layer in found for k in layer.keys})
+    columns = {"osm_id", "osm_way_id", "name", *(_column(k) for k in keys)}
+    where = " OR ".join(_where(layer, columns) for layer in found)
+    d = cache_dir(region_id, snap)
+    out = d / f"networks_{_box_key(where, keys)}.gpkg"
+    with cache_lock(out):  # analyses started together share one reading
+        if not out.exists():
+            log(f"OpenStreetMap: reading the power, rail, telecom and pipeline networks of the {region_id} extract ({snap}), "
+                f"once per country")
+            started = time.time()
+            _translate(pbf, out, osmconf(keys, d), layers=["points", "lines", "multipolygons"], where=where)
+            log(f"OpenStreetMap: read in {time.time() - started:.0f} s")
+    return out
 
 
 # --- Themed layers ------------------------------------------------------------------
@@ -140,7 +197,8 @@ def _where(layer, columns):
                 return None
             col = f'"{_column(k)}"'
             parts.append(f"{col} IS NOT NULL AND {col} <> ''" if "*" in vals
-                         else f"{col} IN ({', '.join(_sql_literal(v) for v in vals)})")
+                         # Never NULL: with NOT, a feature without the tag would be dropped.
+                         else f"{col} IS NOT NULL AND {col} IN ({', '.join(_sql_literal(v) for v in vals)})")
         return "(" + " AND ".join(parts) + ")"
 
     ors = [s for s in (rule_sql(r) for r in layer.match) if s]
@@ -163,19 +221,19 @@ def _osm_ref(source, feat, columns):
     return f"relation/{feat.GetField('osm_id')}"
 
 
-def themed_layer(gpkg, box, layer, as_points=False, log=print):
-    """GeoJSON FeatureCollection path for one taxonomy layer inside the area GeoPackage."""
+def themed_layer(gpkg, box, layer, as_points=False, log=print, whole=False):
+    """GeoJSON FeatureCollection path for one taxonomy layer inside the area GeoPackage (whole: a country's, see WHOLE)."""
     from osgeo import gdal, ogr
 
     ogr.UseExceptions()
     point_out = as_points or layer.geometry == "point"
-    out = gpkg.with_name(f"{gpkg.stem}.{layer.id}{'.pts' if as_points and layer.geometry != 'point' else ''}.geojson")
+    out = gpkg.with_name(f"{gpkg.stem}{'.' + _box_key(box, []) if whole else ''}.{layer.id}{'.pts' if as_points and layer.geometry != 'point' else ''}.geojson")
     if out.exists() and out.stat().st_mtime >= taxonomy.taxonomy_path().stat().st_mtime:
         return out
     ds = ogr.Open(str(gpkg))
     gdal.PushErrorHandler("CPLQuietErrorHandler")  # GEOS notes on edge-cut polygons; counted instead
     try:
-        feats, skipped = _collect(ds, layer, point_out)
+        feats, skipped = _collect(ds, layer, point_out, box if whole else None)
     finally:
         gdal.PopErrorHandler()
         ds = None
@@ -187,8 +245,8 @@ def themed_layer(gpkg, box, layer, as_points=False, log=print):
     return out
 
 
-def _collect(ds, layer, point_out):
-    """The layer's GeoJSON features from the area GeoPackage, and how many were unusable."""
+def _collect(ds, layer, point_out, box=None):
+    """The layer's GeoJSON features from the GeoPackage (those that touch the box), and how many were unusable."""
     feats, seen, skipped = [], set(), 0
     for source in layer.sources:
         lyr = ds.GetLayerByName(source)
@@ -200,6 +258,8 @@ def _collect(ds, layer, point_out):
         if where is None:
             continue
         lyr.SetAttributeFilter(where)
+        if box:
+            lyr.SetSpatialFilterRect(*box)
         key_cols = {k: _column(k) for k in layer.keys if _column(k) in columns}
         for f in lyr:
             tags = {k: v for k, c in key_cols.items() if (v := f.GetField(c)) not in (None, "")}

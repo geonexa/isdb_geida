@@ -140,6 +140,7 @@ import {
   ProcessingDialog,
   ProcessingHistoryDialog,
   PythonConsolePanel,
+  GeidaZonalDialog,
   RasterToolsDialog,
   SegmentationDialog,
   SegmentEverythingPanel,
@@ -1275,7 +1276,12 @@ export function DesktopShell({
           <ProcessingHistoryDialog />
         </Suspense>
       </MountWhenOpened>
-      <MountWhenOpened isOpen={(ui) => ui.rasterToolOpen}>
+      <MountWhenOpened isOpen={(ui) => ui.rasterToolOpen === "zonal"}>
+        <Suspense fallback={null}>
+          <GeidaZonalDialog mapControllerRef={mapControllerRef} />
+        </Suspense>
+      </MountWhenOpened>
+      <MountWhenOpened isOpen={(ui) => ui.rasterToolOpen && ui.rasterToolOpen !== "zonal"}>
         <Suspense fallback={null}>
           <RasterToolsDialog mapControllerRef={mapControllerRef} />
         </Suspense>

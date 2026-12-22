@@ -1,0 +1,42 @@
+id: cropland_irrigation
+version: 0.1.0
+title: Cropland and irrigated area
+question: Where are crops grown, which land is irrigated, and how has it changed?
+description: >
+  Measures rainfed and irrigated cropland for each year between 1992 and 2020 from yearly land cover maps (ESA CCI
+  and Copernicus, 300 m): the area and share, the change between two years, the same per administrative unit, and
+  maps of the cropland and of what was gained and lost.
+status: experimental
+category: land
+themes: [agriculture, water, environment]
+phases: [preparation, completion]
+cri: []
+inputs: {required: [], optional: []}
+data:
+  - {title: "Yearly land cover, 1992 to 2020 (ESA CCI / Copernicus C3S)", resolution: "300 m", citation: "ESA CCI Land Cover v2.0.7 and Copernicus C3S v2.1.1, via Microsoft Planetary Computer"}
+parameters:
+  - {name: start, type: period, source: cci_lc, yearly: true, default: "2000", label: From year}
+  - {name: end, type: period, source: cci_lc, yearly: true, default: latest, label: To year}
+  - {name: zone_level, type: choice, default: 2, label: Summarise by,
+     choices: [{value: 1, label: Province / region (level 1)}, {value: 2, label: District (level 2)}, {value: 3, label: Sub-district (level 3)}]}
+outputs:
+  - {type: metric, name: cropland}
+  - {type: metric, name: share}
+  - {type: metric, name: irrigated}
+  - {type: metric, name: change, optional: true}
+  - {type: chart, name: series, optional: true}
+  - {type: table, name: values}
+  - {type: table, name: per_zone}
+  - {type: raster, name: cropland_map}
+  - {type: raster, name: change_map, optional: true}
+  - {type: file, name: csv}
+requires: [gdal]
+limits: {max_area_km2: 200000}
+queue: raster
+runtime: under a minute
+citations: ["ESA Climate Change Initiative Land Cover v2.0.7 (1992 to 2015)", "Copernicus Climate Change Service (C3S) Land Cover v2.1.1 (2016 to 2020)"]
+steps:
+  - read: the land cover map of each chosen year, only the window around the area
+  - classes: rainfed cropland, irrigated (or flooded) cropland, and mosaics that are mostly cropland
+  - area: km² of each class per year; pixels on the border count for the part inside
+  - change: places that became cropland or stopped being cropland between the first and last year

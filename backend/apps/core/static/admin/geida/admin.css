@@ -225,7 +225,7 @@ body.login { background: var(--paper); }
 @media (max-width: 767px) {
   #header { padding: 0 16px; }
   #content fieldset .form-row select, #content fieldset .form-row textarea, #content fieldset .form-row input { max-width: calc(100vw - 70px); }
-  #header .mark-name, .top-link { display: none; }
+  #header .mark-name, #header .top-link { display: none; }
   .mark { gap: 12px; } .mark-isdb { height: 38px; } .mark-geida { height: 32px; }
   #user-tools { margin-left: auto; }
   #content { padding: 20px 16px 40px; }

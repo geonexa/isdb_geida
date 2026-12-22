@@ -1,0 +1,41 @@
+/* Drawing toolbox (DrawToolbox.tsx): shapes over the map, tools at its top centre (along the bottom when narrow).
+   --draw-left / --draw-right: room for what the map has on its sides. */
+.draw-wrap { position: absolute; inset: 0; z-index: 3; overflow: hidden; pointer-events: none; container-type: inline-size; }
+.draw-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.draw-halo { fill: none; stroke: #fff; stroke-width: 5; stroke-opacity: .75; stroke-linejoin: round; stroke-linecap: round; }
+.draw-shape { fill: none; stroke: #C9A25B; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.draw-shape.is-area { fill: rgba(201,162,91,.22); }
+.is-on > .draw-shape { stroke: #B07F2A; }
+.is-on > .draw-shape.is-area { fill: rgba(201,162,91,.32); }
+.draw-pt { fill: #fff; stroke: #0B3B47; stroke-width: 2; pointer-events: auto; cursor: grab; touch-action: none; }
+.draw-mid { fill: #fff; fill-opacity: .8; stroke: #0B3B47; stroke-width: 1.2; stroke-dasharray: 2 1.5; pointer-events: auto; cursor: copy; touch-action: none; }
+.draw-pt:hover, .draw-mid:hover { fill: #C9A25B; fill-opacity: 1; }
+.draw-pin { pointer-events: auto; cursor: grab; touch-action: none; }
+.draw-pin path { fill: #C9A25B; stroke: #0B3B47; stroke-width: 2; }
+.draw-pin circle { fill: #0B3B47; }
+
+.draw-bar { position: absolute; top: 12px; left: var(--draw-left, 60px); right: var(--draw-right, 60px); width: fit-content; max-width: calc(100% - var(--draw-left, 60px) - var(--draw-right, 60px)); margin: 0 auto; display: flex; align-items: stretch; background: #fff; border: 1px solid var(--line); border-top: 3px solid var(--teal); box-shadow: 0 4px 14px rgba(18,17,20,.18); pointer-events: auto; animation: draw-in .16s ease-out; }
+.draw-what { display: grid; align-content: center; min-width: 0; padding: 6px 14px 6px 12px; }
+.draw-what strong { font-size: .86rem; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.draw-what small { font-size: .76rem; line-height: 1.35; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.draw-what small b { margin-right: 8px; color: var(--ink); }
+.draw-btns { display: flex; flex: none; border-left: 1px solid var(--line); }
+.draw-btns button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 38px; min-height: 42px; padding: 0; border: 0; background: none; font: inherit; font-size: .84rem; font-weight: 600; color: var(--ink); white-space: nowrap; cursor: pointer; }
+.draw-btns button:hover:not(:disabled) { background: var(--sand); }
+.draw-btns button:disabled { color: var(--ink-muted); opacity: .45; cursor: default; }
+.draw-btns button:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+.draw-btns .draw-tool[aria-pressed=true] { background: var(--teal); color: #fff; }
+.draw-btns .lucide { width: 17px; height: 17px; }
+.draw-btns .draw-main { padding: 0 14px; background: var(--ink); color: #fff; }
+.draw-btns .draw-main:hover:not(:disabled) { background: var(--teal); }
+.draw-btns .draw-main:disabled { background: var(--sand); color: var(--ink-muted); opacity: 1; }
+@container (max-width: 860px) {
+  .draw-bar { top: auto; bottom: 84px; left: 12px; right: 12px; max-width: calc(100% - 24px); }
+}
+@container (max-width: 520px) {
+  .draw-bar { flex-wrap: wrap; }
+  .draw-what { flex: 1 0 100%; border-bottom: 1px solid var(--line); }
+  .draw-btns:nth-child(2) { border-left: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .draw-bar { animation: none; } }
+@keyframes draw-in { from { opacity: 0; transform: translateY(-6px); } }

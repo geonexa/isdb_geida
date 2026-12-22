@@ -11,7 +11,10 @@
 3. Land flatter than the threshold (default 2° of slope) is classed *flat*: its direction has
    no meaning. The rest is grouped into eight directions of 45° each (north = 337.5°–22.5°).
 4. The area facing each direction is counted for the area of influence and per
-   administrative unit. In the northern hemisphere, south-facing slopes get the most sun.
+   administrative unit. The main direction is the one faced by most of the *sloping* land.
+5. The side facing the equator, which gets the most sun, is reported: south, south-east and
+   south-west in the northern hemisphere; north, north-east and north-west in the southern.
+   Sea (exactly 0 m in the elevation model) is left out.
 
 ## Data
 
@@ -25,13 +28,13 @@
 |---|---|
 | `main_direction` | Direction faced by the largest area of sloping land |
 | `flat_share` | Share of the area flatter than the threshold |
-| `south_facing_share` | Share facing south, south-east or south-west |
-| `directions` | Area and share facing each direction, and flat |
+| `equator_facing_share` | Share of the area facing the equator (south sides in the northern hemisphere, north sides in the southern) |
+| `directions` | Area facing each direction, and flat, as a share of the area and of the sloping land |
 | `per_zone` | Main direction and flat share per administrative unit |
 | `aspect` | Aspect map in nine classes |
 
 ## Limitations
 
 On gentle slopes aspect is sensitive to small errors in the elevation model; the flat
-threshold hides the least reliable pixels. South-facing means more sun only north of the
-equator (south of it, north-facing slopes get more sun).
+threshold hides the least reliable pixels. Between the tropics the sun passes overhead, so the
+sunnier side changes with the season.

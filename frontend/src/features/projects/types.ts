@@ -1,4 +1,6 @@
 // Types for the project onboarding API (/api/projects/).
+import type { LngLat } from "@/shared/map/draw/geometry";
+import type { DrawTask } from "@/shared/map/draw/useDraw";
 import type { Geometry } from "geojson";
 
 export type Option = { value: string; label: string };
@@ -148,13 +150,18 @@ export type DatasetInfo = { id: string; title: string; kind: string; resolution:
 /** point: [lon, lat], picked on the project map in the run form (default null = the user must pick). */
 /** Shown (or offered) only while other parameters have one of these values. */
 export type ParamWhen = Record<string, (number | string)[]>;
+export type YearOption = { value: string; label: string };
 export type ModuleParam = {
-  name: string; type: "number" | "choice" | "point" | "criteria" | "layer" | "text" | "boolean";
+  name: string; type: "number" | "choice" | "point" | "line" | "polygon" | "criteria" | "layer" | "text" | "boolean" | "period";
   default: number | string | [number, number] | Criterion[] | null; label: string;
   min?: number; max?: number; choices?: { value: number | string; label: string; when?: ParamWhen | null }[];
   when?: ParamWhen | null;
   /** layer: the geometry the project layer must have. */
   geometry?: "polygon" | "line" | "point" | null;
+  /** period: months ("YYYY-MM") from `first` to `last`, or years, always (`yearly`) or while `yearly_when` holds. */
+  first?: string; last?: string; first_year?: string; last_year?: string; yearly?: boolean; running_year?: string; yearly_when?: ParamWhen | null; running_when?: ParamWhen | null;
+  /** period: the years the data has (newest first), others while `when` holds, and whether it may be left out ("none"). */
+  years?: YearOption[]; other_years?: { when: ParamWhen; years: YearOption[] }[]; optional?: boolean;
   /** criteria: the layers conditions can use. */
   layers?: CriteriaLayer[];
 };
@@ -178,9 +185,12 @@ export type ModuleInfo = {
   id: string; version: string; title: string; question: string; description: string; status: string; category: string;
   themes: string[]; phases: string[]; cri: { code: string; role: string; name?: string; unit?: string }[];
   inputs: { name: string; required: boolean; label: string; type: string; dataset: DatasetInfo | null }[];
+  data: { title: string; citation: string }[];
   parameters: ModuleParam[]; citations: string[];
   availability?: { status: "ready" | "needs_data" | "not_available"; reasons: string[] };
   cri_in_project?: string[];
+  /** Position in its category, simple analyses first. */
+  order: number;
 };
 export type RunOutput =
   | { type: "metric"; name: string; title: string; value: number | string; unit: string; note?: string }
@@ -189,12 +199,20 @@ export type RunOutput =
   /** Raster result: map preview (file, PNG), values as a cloud-optimised GeoTIFF (data_file), legend and statistics. */
   | { type: "raster"; name: string; title: string; file: string; data_file: string; bounds: [number, number, number, number];
       legend: { label: string; color: string }[]; unit?: string; resolution_m?: number;
-      stats?: { count: number; min: number | null; max: number | null; mean: number | null } }
-  | { type: "vector"; name: string; title: string; file: string; style: VectorStyle }
+      stats?: { count: number; min: number | null; max: number | null; mean: number | null };
+      /** Reaches beyond the area of influence: the map zooms out to this box. */
+      fit?: [number, number, number, number] }
+  | { type: "vector"; name: string; title: string; file: string; style: VectorStyle; fit?: [number, number, number, number] }
   | { type: "file"; name: string; title: string; file: string }
   /** A chart: one series per line (or bars), x as text (a period), y a number or null (a gap). */
   | { type: "chart"; name: string; title: string; kind: "line" | "bar"; x_label?: string; y_label?: string; unit?: string;
-      note?: string; series: { name: string; points: [string, number | null][] }[] };
+      note?: string; series: { name: string; points: [string, number | null][] }[];
+      /** false: the y axis fits the values instead of starting at 0 (heights). */
+      zero?: boolean;
+      /** Label every n-th x value (default: about five labels). */
+      x_every?: number;
+      /** [lon, lat] of every x value (a chart along a line): hovering marks the place on the map. */
+      places?: LngLat[] };
 export type Evidence = {
   id: number; run: number; cri: string; indicator: number | null; indicator_statement: string; phase: string; instrument: string;
   label: string; value: number | null; unit: string; reference_date: string; role: string; caveats: string;
@@ -203,12 +221,15 @@ export type Evidence = {
 };
 export type Run = {
   id: number; project: string; module: string; module_title: string; module_version: string; phase: string; instrument: string;
-  params: Record<string, unknown>; status: "queued" | "running" | "done" | "failed" | "cancelled"; progress: number; error: string;
+  params: Record<string, unknown>;
+  /** The settings as the form names them (run detail only). */
+  settings?: { label: string; value: unknown }[];
+  status: "queued" | "running" | "done" | "failed" | "cancelled"; progress: number; error: string;
   created: string; started: string | null; finished: string | null; created_by: string; summary: string;
   outputs?: RunOutput[]; datasets?: DatasetInfo[]; log?: string; evidence?: Evidence[];
   /** The current user may delete it (their run, or a reviewer; finished; no accepted evidence). */
   can_delete?: boolean; size_bytes?: number;
 };
 
-/** Lets a run form pick a point on the project map: clicks go to onPick while picking; show() draws the marker. */
-export type PointPicker = { start: (onPick: (lngLat: [number, number]) => void) => void; stop: () => void; show: (lngLat: [number, number] | null) => void };
+/** Asks for something to be drawn on the project map, with the drawing toolbox (shared/map/draw). */
+export type SetDrawTask = (task: DrawTask | null) => void;

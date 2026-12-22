@@ -94,6 +94,7 @@ The `ctx` object (`apps.analysis.core.runner.RunContext`) provides:
 |---|---|
 | `ctx.params`, `ctx.area`, `ctx.area_km2`, `ctx.iso3`, `ctx.bbox(buffer_m)` | Inputs and the area |
 | `ctx.point(name)` | A `point` parameter (picked on the map in the run form) as `(lon, lat)` |
+| `ctx.line(name)` | A `line` parameter (drawn on the map in the run form) as `[[lon, lat], …]` |
 | `ctx.dataset(name, bbox)`, `ctx.try_dataset(...)` | A raster or file input, downloaded and cached |
 | `ctx.features(name, bbox)`, `ctx.try_features(...)` | A vector input as a `vector.Layer` (metres) |
 | `ctx.zones(level)`, `ctx.vzones(level)` | Administrative units clipped to the area; `vzones` can `assign`, `count` and `measure` |

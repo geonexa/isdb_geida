@@ -1,5 +1,5 @@
 id: health_inventory
-version: 0.1.0
+version: 0.2.0
 title: Health facilities in the area
 question: Which hospitals, clinics and health posts are mapped in the project area?
 description: >

@@ -2,15 +2,10 @@
 from apps.analysis.core.errors import AnalysisError
 from apps.analysis.ops import landcover as L
 
-WORLDCOVER_YEARS = (2020, 2021)
-
 
 def run(ctx):
     ds = ctx.params.get("landcover_dataset") or "landcover"
-    year = int(ctx.params.get("year") or 2021)
-    if ds == "landcover" and year not in WORLDCOVER_YEARS:
-        raise AnalysisError(f"ESA WorldCover exists for 2020 and 2021 only. Choose one of them, "
-                            f"or the Esri / Impact Observatory map for {year}.")
+    year = int(ctx.period("year"))
     classes = L.PRODUCTS[ds]
     r = ctx.raster("landcover", year=year)
     ctx.progress(50)

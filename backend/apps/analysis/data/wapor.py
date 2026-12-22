@@ -9,13 +9,20 @@ from pathlib import Path
 import numpy as np
 from django.conf import settings
 
+from .periods import WAPOR_FIRST, wapor_last_year, wapor_latest
+
 BUCKET = "https://storage.googleapis.com/fao-gismgr-wapor-3-data/DATA/WAPOR-3/MAPSET"
 
 
 def periods(mapset):
-    """Published periods of a mapset ("2024", "2024-06", "2024-06-D1"), from FAO's catalogue (cached a day)."""
+    """
+    Periods of a mapset GEIDA offers ("2024", "2024-06", "2024-06-D1"), from FAO's catalogue (cached a day): from
+    2018 to two months ago (data/periods.py), and only complete years.
+    """
     from apps.geoportal.raster import wapor_periods
-    return wapor_periods(mapset)
+    last_year, last_month = wapor_last_year(), wapor_latest()
+    return [p for p in wapor_periods(mapset)
+            if p >= WAPOR_FIRST[:4] and (int(p) <= last_year if len(p) == 4 else p[:7] <= last_month)]
 
 
 def cog_url(mapset, period):

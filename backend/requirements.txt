@@ -8,6 +8,7 @@ rasterio            # comes from conda-forge via environment.yml (pip sees it in
 scipy
 pyyaml
 numpy
+exactextract==0.3.0   # zonal statistics of large rasters (apps/analysis/ops/zonal.py); brings its own GEOS
 shapely>=2.0         # conda-forge via environment.yml (same GEOS as GDAL); vector analysis helpers
 celery[redis]>=5.4
 pydantic>=2.7,<3   # analysis manifest schema (apps/analysis/core/manifest.py)

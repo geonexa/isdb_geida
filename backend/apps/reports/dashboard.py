@@ -89,6 +89,12 @@ def _table(o, colors):
     }
 
 
+def _extent(run, o):
+    """fit: the box of a layer that reaches beyond the area; marks: ids of the layers shown together with it."""
+    out = {"fit": o["fit"]} if o.get("fit") else {}
+    return {**out, "marks": [f"{run.pk}-{n}" for n in o["marks"]]} if o.get("marks") else out
+
+
 def analysis(run, area):
     """Everything a run shows on the dashboard: all its outputs, not only those chosen for the PDF."""
     m = run.module.manifest or {}
@@ -111,7 +117,7 @@ def analysis(run, area):
             img = web_raster(run.workdir / o["file"], o.get("bounds"))
             if img:
                 a["layers"].append({"id": f"{run.pk}-{o['name']}", "title": o.get("title") or o["name"], "kind": "raster",
-                                    "image": img, "bounds": o.get("bounds"), "unit": o.get("unit") or "",
+                                    **_extent(run, o), "image": img, "bounds": o.get("bounds"), "unit": o.get("unit") or "",
                                     "legend": [{"color": i.get("color"), "label": i.get("label")} for i in o.get("legend") or []]})
         elif t == "vector" and o.get("file"):
             path = run.workdir / o["file"]
@@ -121,11 +127,12 @@ def analysis(run, area):
                 legend = ([{"color": c.get("color"), "label": c.get("label") or str(c.get("value"))} for c in st.get("classes") or []]
                           if st.get("classes") else [{"color": st.get("color") or "#1f77b4", "label": o.get("title") or o["name"]}])
                 a["layers"].append({"id": f"{run.pk}-{o['name']}", "title": o.get("title") or o["name"], "kind": "vector",
-                                    "data": fc, "style": o.get("style") or {}, "legend": legend})
+                                    **_extent(run, o), "data": fc, "style": o.get("style") or {}, "legend": legend})
         elif t == "chart" and o.get("series"):
             a["charts"].append({"title": o.get("title"), "kind": o.get("kind") or "line", "series": o["series"],
                                 "x_label": o.get("x_label") or "", "y_label": o.get("y_label") or "",
-                                "unit": o.get("unit") or "", "note": o.get("note") or ""})
+                                "unit": o.get("unit") or "", "note": o.get("note") or "",
+                                "zero": o.get("zero", True), "x_every": o.get("x_every"), "places": o.get("places")})
         elif t == "table":
             a["tables"].append(_table(o, colors))
     return a
@@ -174,5 +181,5 @@ def render(ctx, dash, pdf_url="", status="", fonts_css="", logos=None):
     return render_to_string("reports/dashboard.html", {
         "report": ctx["report"], "project": ctx["project"], "pdf_url": pdf_url, "status": status,
         "fonts_css": fonts_css, "css": css, "map_css": map_css, "js": js, "data": _json_script(dash),
-        "isdb_logo": logos.get("isdb"), "geida_logo": logos.get("geida"), "globe": ctx.get("cover_globe") or "",
+        "isdb_logo": logos.get("isdb"), "geida_logo": logos.get("geida"),
     })

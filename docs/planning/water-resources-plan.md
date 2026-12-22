@@ -40,6 +40,8 @@ Related: `docs/planning/analysis-catalogue-plan.md` (all categories),
 | 12 | Runoff estimate (`runoff`) | ● | 3 |
 | 13 | Water accounting summary (`water_accounting`) | ● ○ ● | 3 |
 
+**Status, 22 Dec 2026:** 1, 2, 4, 5 and 7 to 11 are built. 3, 6, 12 and 13 were dropped.
+
 (○ = not in that phase.) Wave 1 uses data already in the catalogue and needs no new engine;
 wave 2 adds GRASS GIS for hydrology; wave 3 combines earlier results.
 

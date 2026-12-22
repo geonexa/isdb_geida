@@ -1,0 +1,47 @@
+id: terrain_profile
+version: 0.1.0
+title: Terrain profile
+question: How does the ground rise and fall along a line, and where is it too steep?
+description: >
+  Reads the elevation every 30 m along a line drawn on the map, or a line layer of the project such as a
+  road, canal or pipeline, from the Copernicus 30 m elevation model. Reports the length, the lowest and
+  highest points, the total climb and descent and the sections steeper than a chosen gradient, with a
+  chart of elevation against distance.
+status: experimental
+category: terrain
+themes: [transport, infrastructure, water, energy]
+phases: [preparation]
+cri: []
+inputs:
+  required:
+    - {name: dem, type: raster, default: elevation, label: Elevation (Copernicus DEM GLO-30)}
+parameters:
+  - {name: source, type: choice, default: draw, label: Line,
+     choices: [{value: draw, label: Draw it on the map}, {value: layer, label: "A line layer of the project (road, canal…)"}]}
+  - {name: line, type: line, label: Line on the map, when: {source: [draw]}}
+  - {name: layer, type: layer, geometry: line, label: Line layer, when: {source: [layer]}}
+  - {name: limit, type: number, default: 8, min: 0.5, max: 100, label: Steepest acceptable gradient (%)}
+outputs:
+  - {type: metric, name: length}
+  - {type: metric, name: lowest}
+  - {type: metric, name: highest}
+  - {type: metric, name: climb}
+  - {type: metric, name: descent}
+  - {type: metric, name: steepest}
+  - {type: metric, name: over_limit}
+  - {type: chart, name: profile}
+  - {type: table, name: gradients}
+  - {type: table, name: steep_sections}
+  - {type: vector, name: line}
+  - {type: vector, name: ends}
+  - {type: file, name: csv}
+  - {type: file, name: gpkg}
+requires: [gdal]
+queue: raster
+runtime: under a minute
+citations: [Copernicus DEM GLO-30 (ESA)]
+steps:
+  - line: drawn, or the longest continuous line of the chosen layer; local UTM zone
+  - sample: elevation every 30 m (bilinear), averaged over 150 m along the line
+  - gradient: change of elevation over 60 m, in percent
+  - climb: rises and falls of 5 m or more only, so noise in the elevation model doesn't add up

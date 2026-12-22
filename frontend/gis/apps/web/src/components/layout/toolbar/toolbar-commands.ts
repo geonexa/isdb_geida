@@ -1,3 +1,4 @@
+import { rasterToolRunsHere } from "../../../lib/raster-tools-here";
 import type { AppState } from "@geolibre/core";
 import type { MapEngine } from "@geolibre/map";
 import type { GeoLibrePlugin } from "@geolibre/plugins";
@@ -554,7 +555,7 @@ export function buildToolbarCommands(context: ToolbarCommandContext): Command[] 
       keywords: "vector tool",
       run: () => setVectorToolOpen(kind),
     })),
-    ...RASTER_TOOL_COMMANDS.map(({ kind, titleKey }) => ({
+    ...RASTER_TOOL_COMMANDS.filter(({ kind }) => rasterToolRunsHere(kind)).map(({ kind, titleKey }) => ({
       id: `proc.raster.${kind}`,
       title: t(titleKey),
       group: t("toolbar.commandGroup.processing"),

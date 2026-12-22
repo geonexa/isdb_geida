@@ -1,0 +1,38 @@
+id: public_facilities
+version: 0.1.0
+title: Public facilities
+question: Which markets, banks, offices, police, post offices and places of worship exist?
+description: >
+  Lists the public facilities mapped in OpenStreetMap inside the area: government offices and town halls,
+  police, fire stations and courts, post offices, community centres and libraries, markets, banks and cash
+  points, and places of worship. Counts them by type and per administrative unit and shows them on the map.
+  Schools and health facilities have their own analyses.
+status: curated
+category: infrastructure
+themes: [infrastructure, urban]
+phases: [preparation, completion]
+cri: []
+inputs:
+  required:
+    - {name: public_services, type: vector_point, default: osm_public_services, label: "Offices, police, post and community facilities (OpenStreetMap)"}
+  optional:
+    - {name: markets, type: vector_point, default: osm_markets, label: "Markets (OpenStreetMap)"}
+    - {name: finance, type: vector_point, default: osm_finance, label: "Banks and cash points (OpenStreetMap)"}
+    - {name: worship, type: vector_point, default: osm_worship, label: "Places of worship (OpenStreetMap)"}
+parameters:
+  - {name: facilities, type: choice, default: all, label: Facilities,
+     choices: [{value: all, label: All public facilities}, {value: admin, label: "Government, police and courts"}, {value: community, label: "Post, community and social"}, {value: markets, label: Markets}, {value: finance, label: Banks and money transfer}, {value: worship, label: Places of worship}]}
+  - {name: zone_level, type: choice, default: 2, label: Summarise by,
+     choices: [{value: 1, label: Province / region (level 1)}, {value: 2, label: District (level 2)}, {value: 3, label: Sub-district (level 3)}]}
+outputs:
+  - {type: metric, name: count}
+  - {type: table, name: by_kind}
+  - {type: table, name: per_zone}
+  - {type: table, name: list}
+  - {type: vector, name: points}
+  - {type: file, name: csv}
+runtime: under a minute; a few minutes the first time a country is used
+citations: ["© OpenStreetMap contributors (ODbL)"]
+steps:
+  - read: OpenStreetMap public services, markets, banks and places of worship in the area
+  - count: by type and per administrative unit; a facility mapped twice counts once

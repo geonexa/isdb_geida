@@ -1,5 +1,5 @@
 id: buildings
-version: 0.2.0
+version: 0.3.0
 title: Buildings and settlement density
 question: How many buildings are in the project area, what kind, and where are settlements concentrated?
 description: >
@@ -24,7 +24,7 @@ outputs:
   - {type: table, name: by_kind}
   - {type: table, name: per_zone}
   - {type: vector, name: density}
-  - {type: vector, name: footprints}
+  - {type: vector, name: footprints, optional: true}   # not drawn above 60,000 buildings
   - {type: file, name: grid_csv}
 steps:
   - select_by_location: [buildings, area]

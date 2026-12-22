@@ -22,7 +22,8 @@ dekadal layers give the mean per day over the dekad (e.g. mm/day), monthly and a
 
 1. **Periods.** The WaPOR mapset for the data and time step (e.g. `L1-AETI-M`) and the periods FAO has published
    in the chosen years (WaPOR v3 starts in 2018; up to 220 periods per run, about six years of dekads).
-2. **Place.** A point picked on the map; the area of influence; its administrative units (GADM, clipped to the
+2. **Place.** A point picked on the map; the area of influence; an area drawn on the map (shapes that
+   overlap are joined); its administrative units (GADM, clipped to the
    area); or the polygons of one of the project's layers (an analysis or Toolbox result such as fields or
    sub-basins, up to 200 polygons).
 3. **Reading.** For each period, only the window around the point or polygons is read (scale factor applied,

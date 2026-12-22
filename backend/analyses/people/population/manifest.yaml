@@ -21,7 +21,7 @@ parameters:
   - {name: population_dataset, type: choice, default: worldpop, label: Population data,
      choices: [{value: worldpop, label: "WorldPop (yearly 2015–2030, with age and sex)"},
                {value: ghsl_pop, label: "GHSL (every 5 years, 1975–2030)"}]}
-  - {name: year, type: number, default: 2025, min: 1975, max: 2030, label: Year}
+  - {name: year, type: period, source: worldpop, source_when: {ghsl: {population_dataset: [ghsl_pop]}}, yearly: true, default: "2025", label: Year}
   - {name: zone_level, type: choice, default: 2, label: Summarise by,
      choices: [{value: 1, label: Province / region (level 1)}, {value: 2, label: District (level 2)}, {value: 3, label: Sub-district (level 3)}]}
 outputs:

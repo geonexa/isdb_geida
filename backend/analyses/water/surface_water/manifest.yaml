@@ -1,0 +1,50 @@
+id: surface_water
+version: 0.1.0
+title: Surface water occurrence and change
+question: Where is water permanent or seasonal, and is it changing?
+description: >
+  Maps open water for every year between 1984 and 2021 from Landsat images (JRC Global Surface Water, 30 m):
+  the area of permanent and seasonal water each year, how often each place was water in the chosen years, what
+  was gained and lost between the start and the end, and the same per administrative unit.
+status: experimental
+category: water
+themes: [water, agriculture, environment, climate]
+phases: [preparation, implementation, completion]
+cri: []
+inputs: {required: [], optional: []}
+data:
+  - {title: "Surface water by year, 1984 to 2021 (JRC Global Surface Water v1.4)", resolution: "30 m", citation: "Pekel et al. 2016, JRC Global Surface Water v1.4, EC JRC / Google"}
+parameters:
+  - name: show
+    type: choice
+    default: often
+    label: Show first on the map
+    choices: [{value: often, label: How often there was water}, {value: change, label: What changed}, {value: year, label: Water in the last year}]
+  - {name: start, type: period, source: jrc_water, yearly: true, default: "2000", label: From year}
+  - {name: end, type: period, source: jrc_water, yearly: true, default: latest, label: To year}
+  - {name: zone_level, type: choice, default: 2, label: Summarise by,
+     choices: [{value: 1, label: Province / region (level 1)}, {value: 2, label: District (level 2)}, {value: 3, label: Sub-district (level 3)}]}
+outputs:
+  - {type: metric, name: permanent}
+  - {type: metric, name: seasonal}
+  - {type: metric, name: ever}
+  - {type: metric, name: gained, optional: true}
+  - {type: metric, name: lost, optional: true}
+  - {type: chart, name: series, optional: true}
+  - {type: table, name: values}
+  - {type: table, name: changes, optional: true}
+  - {type: table, name: per_zone}
+  - {type: raster, name: often, optional: true}
+  - {type: raster, name: change, optional: true}
+  - {type: raster, name: year, optional: true}
+  - {type: file, name: csv}
+requires: [gdal]
+limits: {max_area_km2: 30000}
+queue: raster
+runtime: one to two minutes for 1,000 km² and 20 years (JRC's server is slow); several minutes for large areas
+citations: ["JRC Global Surface Water v1.4 (Pekel et al. 2016, Nature 540, 418–422), EC JRC / Google"]
+steps:
+  - read: JRC's map of each chosen year (land, seasonal water, permanent water, not seen), 30 m, and the places that were ever water
+  - area: km² of permanent and seasonal water per year; years when under 80 % of the places that were ever water could be seen are left out
+  - how often: the share of the years a pixel was seen in which it had water, permanent or seasonal; places JRC only added to its maps from 2015 on count as land before
+  - change: the class in the first years against the last years (the middle class of up to three years each, so one unusual year doesn't decide)

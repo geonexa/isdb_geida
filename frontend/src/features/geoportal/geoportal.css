@@ -67,16 +67,15 @@
 
 /* Area tools */
 .gp-lead { color: var(--ink-muted); margin-bottom: 16px; font-size: .95rem; }
-.gp-draw { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.gp-draw { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .gp-tool {
   display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 6px;
   border: 1px solid var(--line); background: var(--paper); font-size: .85rem; font-weight: 600; cursor: pointer; color: var(--ink-2);
 }
 .gp-tool:hover { border-color: var(--ink); color: var(--ink); }
-.gp-tool.is-on { background: var(--ink); border-color: var(--ink); color: #fff; }
 .gp-tool .lucide { width: 22px; height: 22px; }
-.gp-hint { margin: 12px 0 0; padding: 10px 12px; background: #EAF2F4; color: var(--teal); font-size: .85rem; }
 .gp-aoi { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); display: grid; gap: 10px; }
+.gp-aoi-head > span { display: flex; gap: 14px; }
 .gp-aoi-head { display: flex; justify-content: space-between; align-items: center; }
 .gp-stats { margin: 0 0 6px; display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--line); border: 1px solid var(--line); }
 .gp-stats div { padding: 10px 12px; background: var(--paper); }

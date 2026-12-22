@@ -1,11 +1,10 @@
 import "@/shared/styles/catalog.css";
 
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { Download, Film, Info, LoaderCircle, Pause, Play, Repeat, SkipBack, SkipForward } from "lucide-react";
+import { Pause, Play, Repeat, SkipBack, SkipForward, X } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import { api, ApiError } from "@/shared/api/client";
-import { useToast } from "@/shared/components/Toasts";
+import { api } from "@/shared/api/client";
 import { paletteStops } from "@/shared/map/palettes";
 
 /** Data layers from the Data Catalog, served cut to the project's area. */
@@ -25,8 +24,10 @@ export type SatLayer = {
   minzoom?: number;
   /** Project phases the layer is offered in (preparation, implementation, completion). */
   phases?: string[];
-  /** The Analyses category the layer is listed in (water, land, hazards, …), and the planned analysis it belongs to. */
-  category?: string; analysis?: string;
+  /** The Analyses category its card is listed in. */
+  category?: string;
+  /** Offered as an analysis of its own that plays the dates (its card's title and question). */
+  animation?: { title: string; question: string };
   /** Continuous layers drawn with a named palette: the default palette and value range, which users may change. */
   style?: { cmap: string; range: [number, number] };
   /** "pmtiles" for vector tiles drawn in the browser (no GEIDA tile route, no download). */
@@ -111,108 +112,29 @@ export function toggleSat(on: SatState, l: SatLayer): SatState {
   return next;
 }
 
-/**
- * Data Catalog layers that no analysis uses yet, listed in their Analyses category: each switches on
- * with its period and (for value layers) a GeoTIFF download, cut to the area of influence. Display
- * settings (opacity, palette, range) are in the map's Layers panel.
- */
-export function LayerList({ code, layers, on, setOn, errors, loading }: {
-  code: string; layers: SatLayer[]; on: SatState; setOn: (s: SatState) => void;
-  errors: Record<string, string>; loading: Set<string>;
+/** An analysis card that plays a dated layer on the map (Satellite image animation): Run opens the player, Close takes it off. */
+export function AnimationCard({ layer: l, on, setOn, error, loading }: {
+  layer: SatLayer; on: SatState; setOn: (s: SatState) => void; error?: string; loading: boolean;
 }) {
-  const toast = useToast();
-  const [info, setInfo] = useState<string | null>(null);
-  const [downloading, setDownloading] = useState<string | null>(null);
-  const [series, setSeries] = useState<string | null>(null);
-  const patch = (id: string, p: Partial<SatState[string]>) => setOn({ ...on, [id]: { ...on[id], ...p } });
-
-  async function download(l: SatLayer) {
-    setDownloading(l.id);
-    try {
-      const year = on[l.id]?.year ?? l.year;
-      const res = await fetch(`/api/projects/${code}/satellite/${l.id}/download/${year ? `?year=${year}` : ""}`, { credentials: "same-origin" });
-      if (!res.ok) throw new ApiError(res.status, await res.json().catch(() => ({})));
-      const url = URL.createObjectURL(await res.blob());
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${code}_${l.id}_${year ?? "static"}.tif`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-      toast(`${l.name}: GeoTIFF clipped to the area, ${res.headers.get("X-GEIDA-Scale")} m pixels.`, "success");
-    } catch (e) {
-      toast(e instanceof Error ? e.message : "Download failed.", "error");
-    } finally { setDownloading(null); }
-  }
-
+  const st = on[l.id];
+  const patch = (p: Partial<SatState[string]>) => setOn({ ...on, [l.id]: { ...on[l.id], ...p } });
+  const close = () => { const next = { ...on }; delete next[l.id]; setOn(next); };
   return (
-    <ul className="pw-layer-list">
-      {layers.map((l) => {
-        const st = on[l.id];
-        return (
-          <li key={l.id} className={`gp-item${st ? " is-on" : ""}${loading.has(l.id) ? " is-loading" : ""}`}>
-            <label className="gp-switch">
-              <input type="checkbox" checked={!!st} onChange={() => setOn(toggleSat(on, l))} />
-              <span className="gp-switch-ui" aria-hidden="true"></span>
-              <span className="visually-hidden">Show {l.name}</span>
-            </label>
-            <div className="gp-item-body">
-              <span className="gp-item-name">{l.name}</span>
-              <span className="gp-item-meta">{l.view_only ? "View only · " : ""}{isVectorTiles(l) ? "Vector · " : ""}{l.source} · {l.res}</span>
-            </div>
-            <button type="button" className="gp-icon-btn gp-info-btn" aria-expanded={info === l.id} aria-label={`About ${l.name}`} onClick={() => setInfo(info === l.id ? null : l.id)}>
-              <Info aria-hidden="true" />
-            </button>
-            {st && (
-              <div className="pw-dl-row">
-                {l.years && l.years.length > 1 && (
-                  <select className="input" value={st.year} aria-label={`${l.name} ${(l.period_label ?? "year").toLowerCase()}`}
-                    onChange={(e) => patch(l.id, { year: typeof l.years![0] === "number" ? Number(e.target.value) : e.target.value })}>
-                    {[...l.years].reverse().map((y) => <option key={y} value={y}>{y}</option>)}
-                  </select>
-                )}
-                {l.years && l.years.length > 2 && (
-                  <button type="button" className={`btn btn-outline btn-sm${series === l.id ? " is-on" : ""}`} aria-expanded={series === l.id}
-                    title="Play the layer through a range of dates" onClick={() => {
-                      const open = series !== l.id;
-                      const next = { ...on };
-                      if (series && next[series]) next[series] = { ...next[series], series: false, preload: [] };
-                      next[l.id] = { ...next[l.id], series: open, ...(open ? {} : { preload: [] }) };
-                      setOn(next);
-                      setSeries(open ? l.id : null);
-                    }}>
-                    <Film aria-hidden="true" />Time series
-                  </button>
-                )}
-                {loading.has(l.id) && <LoaderCircle className="spin pw-sat-spin" aria-label="Loading map tiles" />}
-                {!l.view_only && !isVectorTiles(l) && (
-                  <button type="button" className="btn btn-outline btn-sm" title="Download a GeoTIFF of the values, clipped to the area" disabled={downloading === l.id} onClick={() => download(l)}>
-                    {downloading === l.id ? <LoaderCircle className="spin" aria-hidden="true" /> : <Download aria-hidden="true" />}GeoTIFF
-                  </button>
-                )}
-              </div>
-            )}
-            {st && series === l.id && l.years && (
-              <TimeSeries layer={l} value={st.year} loading={loading.has(l.id)}
-                onChange={(y) => patch(l.id, { year: y })}
-                onPreload={(ys) => { if ((st.preload ?? []).join() !== ys.join()) patch(l.id, { preload: ys }); }} />
-            )}
-            {st && errors[l.id] && <p className="pw-sat-error">{errors[l.id]}</p>}
-            {info === l.id && (
-              <div className="gp-info">
-                {l.desc && <p>{l.desc}</p>}
-                <dl>
-                  <div><dt>Source</dt><dd>{l.source}</dd></div>
-                  <div><dt>Resolution</dt><dd>{l.res}</dd></div>
-                  <div><dt>Period</dt><dd>{l.period}</dd></div>
-                  <div><dt>Use</dt><dd>{l.view_only || isVectorTiles(l) ? "View and print" : "View, print, download"}</dd></div>
-                  {isVectorTiles(l) && <div><dt>Note</dt><dd>Fields are drawn in full, not cut to the area outline.</dd></div>}
-                </dl>
-              </div>
-            )}
-          </li>
-        );
-      })}
-    </ul>  );
+    <li className="pw-mod is-ready">
+      <div className="pw-mod-main">
+        <div className="pw-mod-text"><strong>{l.animation?.title ?? l.name}</strong><p>{l.animation?.question}</p></div>
+        {st?.series
+          ? <button type="button" className="btn btn-outline btn-sm" onClick={close}><X aria-hidden="true" />Close</button>
+          : <button type="button" className="btn btn-outline btn-sm" onClick={() => setOn({ ...on, [l.id]: { ...(st ?? { year: l.year, opacity: 1 }), series: true } })}><Play aria-hidden="true" />Run</button>}
+      </div>
+      <div className="mod-tags"><span className="ds-tag" title={[l.desc, l.res, l.period].filter(Boolean).join("\n")}>{l.source}</span></div>
+      {st?.series && (
+        <TimeSeries layer={l} value={st.year} loading={loading} onChange={(y) => patch({ year: y })}
+          onPreload={(ys) => { if ((st.preload ?? []).join() !== ys.join()) patch({ preload: ys }); }} />
+      )}
+      {st && error && <p className="pw-sat-error">{error}</p>}
+    </li>
+  );
 }
 
 const SPEEDS = [{ ms: 500, label: "0.5 s" }, { ms: 1000, label: "1 s" }, { ms: 2000, label: "2 s" }, { ms: 3000, label: "3 s" }];

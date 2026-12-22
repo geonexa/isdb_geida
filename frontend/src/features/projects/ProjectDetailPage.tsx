@@ -1,7 +1,7 @@
 import type * as maplibregl from "maplibre-gl";
-import { BadgeCheck, CheckCircle2, ChevronLeft, FileBarChart, FileText, FlaskConical, History, LayoutDashboard, Lock, MoreVertical, Pencil, Send, Target, Trash2, Undo2, Users, Wrench } from "lucide-react";
+import { BadgeCheck, CheckCircle2, ChevronLeft, FileBarChart, FileText, FlaskConical, History, LayoutDashboard, Lock, Map as MapIcon, MoreVertical, Pencil, Send, Target, Trash2, Undo2, Users, Wrench } from "lucide-react";
 import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from "react-router-dom";
 
 import { api, ApiError } from "@/shared/api/client";
 import { useAuth } from "@/features/auth/AuthContext";
@@ -9,15 +9,19 @@ import type { PrintContext } from "@/features/print/layout";
 import { useConfirm } from "@/shared/components/Confirm";
 import { useToast } from "@/shared/components/Toasts";
 import { useBodyClass, useTitle } from "@/shared/lib/dom";
-import { applyVectorOverride, loadStyles, saveStyles, type LayerStyles } from "@/features/projects/layerStyle";
+import { applyVectorOverride, DEFAULT_STYLES, loadStyles, saveStyles, type LayerStyles } from "@/features/projects/layerStyle";
 import { legendSwatches } from "@/features/projects/vectorStyle";
 import { label, StatusChip, VisibilityTag, useMeta, useProject, useSetProject } from "@/features/projects/data";
 import { ProjectMap } from "@/features/projects/ProjectMap";
-import type { Evidence, PointPicker, Project, RunOutput, Visibility } from "@/features/projects/types";
+import type { Evidence, Project, RunOutput, Visibility } from "@/features/projects/types";
 import { AnalysesTab } from "@/features/projects/workspace/AnalysesTab";
 import { ACTIVE, fileUrl, STAGE_PHASE, useEvidence, useReviewEvidence, useRun, useRuns } from "@/features/projects/workspace/data";
+import { DrawToolbox } from "@/shared/map/draw/DrawToolbox";
+import { maplibreSurface } from "@/shared/map/draw/surface";
+import { useDraw, type DrawTask } from "@/shared/map/draw/useDraw";
+import { useMapCursor } from "@/features/projects/workspace/mapCursor";
 import { LayerPanel, TableDrawer } from "@/features/projects/workspace/MapOverlays";
-import { LayerList, effectiveLegend, isVectorTiles, legendNumber, useSatelliteLayers, useSatelliteTiles, type SatState } from "@/features/projects/workspace/satellite";
+import { AnimationCard, effectiveLegend, isVectorTiles, legendNumber, useSatelliteLayers, useSatelliteTiles, type SatState } from "@/features/projects/workspace/satellite";
 import type { TableOut } from "@/features/projects/workspace/RunParts";
 import { useToolResults } from "@/features/projects/workspace/toolResults";
 import { ToolboxView } from "@/features/toolbox/ToolboxView";
@@ -39,9 +43,23 @@ const TABS = [
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
 
+/** Phones and tablets: the map is above the panel, so once it is scrolled out of view a button leads back to it. */
+function BackToMap({ box }: { box: React.RefObject<HTMLDivElement | null> }) {
+  const [away, setAway] = useState(false);
+  useEffect(() => {
+    if (!box.current) return;
+    const seen = new IntersectionObserver(([x]) => setAway(!x.isIntersecting), { rootMargin: "-120px 0px 0px" });
+    seen.observe(box.current);
+    return () => seen.disconnect();
+  }, [box]);
+  if (!away) return null;
+  return <button type="button" className="btn btn-dark pw-to-map" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}><MapIcon aria-hidden="true" />Map</button>;
+}
+
 /**
  * Project workspace: header, icon rail, one side panel, and a single persistent map.
- * Tabs and the open run live in the URL (?tab=analyses&phase=…&run=12) so views can be shared.
+ * Tabs, the open categories, run, tool and report, and the map's position live in the URL
+ * (?tab=analyses&phase=…&category=terrain&run=12&map=9.25_2.53_34.66), so a refresh, Back and shared links show the same view.
  */
 export default function ProjectDetailPage() {
   const { code = "" } = useParams();
@@ -51,10 +69,14 @@ export default function ProjectDetailPage() {
   useBodyClass("page-project");
   useTitle(code);
 
-  const setParam = (patch: Record<string, string | null>) => {
-    const next = new URLSearchParams(params);
+  // step: adds a step to the browser's history, so Back returns to the view before.
+  const setParam = (patch: Record<string, string | null>, step = false) => {
+    // From the address itself: two changes can come before the page renders again (e.g. the map settling after a click).
+    const next = new URLSearchParams(window.location.search);
+    const before = next.toString();
     for (const [k, v] of Object.entries(patch)) (v == null || v === "" ? next.delete(k) : next.set(k, v));
-    setParams(next, { replace: true });
+    // A step (a result, tool or report opened) starts at the top; anything else keeps the page where it is.
+    if (next.toString() !== before) setParams(next, { replace: !step, preventScrollReset: !step });
   };
 
   if (q.isPending) return <div className="pw-loading muted">Loading…</div>;
@@ -69,7 +91,7 @@ const withPeriod = (url: string, y: number | string) =>
   /[?&]year=/.test(url) ? url.replace(/([?&]year=)[^&]*/, `$1${encodeURIComponent(String(y))}`) : url;
 
 function Workspace({ p, params, setParam, meta }: {
-  p: Project; params: URLSearchParams; setParam: (patch: Record<string, string | null>) => void; meta: ReturnType<typeof useMeta>["data"];
+  p: Project; params: URLSearchParams; setParam: (patch: Record<string, string | null>, step?: boolean) => void; meta: ReturnType<typeof useMeta>["data"];
 }) {
   const toast = useToast();
   const runs = useRuns(p.code);
@@ -83,18 +105,23 @@ function Workspace({ p, params, setParam, meta }: {
   const [toolboxSeen, setToolboxSeen] = useState(tab === "toolbox");
   if (tab === "toolbox" && !toolboxSeen) setToolboxSeen(true);
   const phase = params.get("phase") ?? STAGE_PHASE[p.stage] ?? "preparation";
+  const idParam = (k: string) => (/^\d+$/.test(params.get(k) ?? "") ? Number(params.get(k)) : null);
+  const popped = useNavigationType() === "POP";
+  const { key: step } = useLocation();
   const runId = params.get("run") ? Number(params.get("run")) : null;
   const run = useRun(runId).data;
 
   const [showArea, setShowArea] = useState(true);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [table, setTable] = useState<TableOut | null>(null);
+  const mapBox = useRef<HTMLDivElement>(null);
   const [mapRef, setMapRef] = useState<maplibregl.Map | null>(null);
   const [printing, setPrinting] = useState(false);
-  // Point parameters in a run form: map clicks go to the form while it is open; its point is drawn as a marker.
-  const [pickMarker, setPickMarker] = useState<[number, number] | null>(null);
-  const [onPick, setOnPick] = useState<((ll: [number, number]) => void) | null>(null);
-  const picker = useMemo<PointPicker>(() => ({ start: (fn) => setOnPick(() => fn), stop: () => setOnPick(null), show: setPickMarker }), []);
+  const showPlace = useMapCursor(mapRef);
+  // What a run form asks to be drawn, with the drawing toolbox on the map.
+  const [drawTask, setDrawTask] = useState<DrawTask | null>(null);
+  const draw = useDraw(drawTask);
+  const surface = useMemo(() => (mapRef ? maplibreSurface(mapRef) : null), [mapRef]);
   const [sat, setSat] = useState<SatState>({});
   const tools = useToolResults();
   const [styles, setStyles] = useState<LayerStyles>(() => loadStyles(p.code));
@@ -123,7 +150,7 @@ function Workspace({ p, params, setParam, meta }: {
 
   const openRun = (id: number | null) => {
     setHidden(new Set()); setTable(null);
-    setParam({ run: id == null ? null : String(id), ...(id != null ? { tab: "analyses" } : {}) });
+    setParam({ run: id == null ? null : String(id), ...(id != null ? { tab: "analyses" } : {}) }, id != null && id !== runId);
   };
   const go = (t: string) => setParam({ tab: t === "overview" ? null : t });
   const review = async (e: Evidence, a: "accept" | "reject") => {
@@ -140,16 +167,21 @@ function Workspace({ p, params, setParam, meta }: {
   const runImages = useMemo(() => imgs.filter((o) => !isHidden(o.name)).map((o) => ({ id: `${run!.id}-${o.name}`, url: fileUrl(run!.id, o.file), bounds: o.bounds, opacity: styles.images[o.name]?.opacity })), [run, hidden, styles.images]);
   // Toolbox results join the analysis outputs on the map (newest on top).
   const toolImages = tools.layers.filter((l) => l.kind === "raster" && l.visible && l.bounds).map((l) => ({ id: `tool-${l.id}`, url: l.url, bounds: l.bounds!, opacity: l.opacity }));
-  const toolVectors = tools.layers.filter((l) => l.kind === "vector" && l.visible).map((l) => ({ id: `tool-${l.id.replace(":", "-")}`, url: l.url, title: l.name, style: { color: l.color, outline: l.color, opacity: l.opacity * 0.35, lineOpacity: l.opacity, width: 2, radius: 5 } }));
+  const toolVectors = tools.layers.filter((l) => l.kind === "vector" && l.visible).map((l) => ({ id: `tool-${l.id.replace(":", "-")}`, url: l.url, title: l.name, style: l.style ? { ...l.style, opacity: l.opacity * (l.style.opacity ?? 0.75) / 0.85, lineOpacity: l.opacity } : { color: l.color, outline: l.color, opacity: l.opacity * 0.35, lineOpacity: l.opacity, width: 2, radius: 5 } }));
   const images = [...toolImages, ...runImages];
   const vectors = useMemo(() => vecs.filter((o) => !isHidden(o.name)).map((o) => ({ id: `${run!.id}-${o.name}`, url: fileUrl(run!.id, o.file), style: applyVectorOverride(o.style, styles.vectors[o.name]), title: o.title })), [run, hidden, styles.vectors]);
+  // The area's default tint would shift a result's colours away from its legend: with results on the map only the
+  // outline shows (a fill the user has chosen stays).
+  const areaStyle = (images.length || rasters.length) && styles.area.fillOpacity === DEFAULT_STYLES.area.fillOpacity ? { ...styles.area, fillOpacity: 0 } : styles.area;
   const hiddenNow = new Set([...imgs, ...vecs].map((o) => o.name).filter(isHidden));
 
   const proposed = (evidence.data ?? []).filter((e) => e.status === "proposed").length;
   const active = (runs.data ?? []).filter((r) => ACTIVE.has(r.status)).length;
   const badge: Partial<Record<TabId, number>> = { evidence: proposed, analyses: active || undefined, results: p.indicators.length || undefined };
   const canReview = p.permissions.can_review || p.permissions.can_edit;
-  const fit = p.area?.bbox ?? meta?.countries.find((c) => c.iso3 === p.country_iso3)?.bbox ?? null;
+  // Results that reach beyond the area (e.g. a road profile) zoom the map out to show all of them.
+  const reach = outs.flatMap((o) => ((o.type === "raster" || o.type === "vector") && o.fit ? [o.fit] : []));
+  const fit = (reach.length && p.area?.bbox ? [p.area.bbox, ...reach].reduce((a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])] as typeof a) : p.area?.bbox) ?? meta?.countries.find((c) => c.iso3 === p.country_iso3)?.bbox ?? null;
   const current = TABS.find((t) => t.id === tab)!;
 
   // What the export starts from: the layers on the map now, and where their data comes from.
@@ -220,31 +252,41 @@ function Workspace({ p, params, setParam, meta }: {
           {tab === "results" && <ResultsTab p={p} meta={meta} onFindModule={(cri) => setParam({ tab: "analyses", q: cri, run: null })} />}
           {tab === "analyses" && (p.area ? (
             <AnalysesTab project={p} meta={meta} phase={phase} setPhase={(v) => setParam({ phase: v })}
+              open={params.get("category")} setOpen={(v) => setParam({ category: v })}
               query={params.get("q") ?? ""} setQuery={(v) => setParam({ q: v })}
-              runId={runId} openRun={openRun} onReview={review} onOpenTable={setTable} picker={picker}
+              runId={runId} openRun={openRun} onReview={review} onOpenTable={setTable} onPlace={showPlace} setDraw={setDrawTask}
               layers={satLayers}
-              renderLayers={(ls) => <LayerList code={p.code} layers={ls} on={sat} setOn={setSat} errors={satErrors} loading={satLoading} />} />
+              renderAnimation={(l) => <AnimationCard key={l.id} layer={l} on={sat} setOn={setSat} error={satErrors[l.id]} loading={satLoading.has(l.id)} />} />
           ) : <p className="muted">Analyses need an area of influence. {p.permissions.can_edit && <Link className="text-link" to={`/projects/${p.code}/edit`}>Add one</Link>}</p>)}
           {tab === "toolbox" && !p.area && <p className="muted">The toolbox works on the area of influence. {p.permissions.can_edit && <Link className="text-link" to={`/projects/${p.code}/edit`}>Add one</Link>}</p>}
           {toolboxSeen && p.area && (
             <div hidden={tab !== "toolbox"}>
               <ToolboxView code={p.code} canRun={p.permissions.can_edit || p.permissions.can_review} shown={tools.layers}
-                onShow={tools.add} onHide={tools.remove} onRunDeleted={tools.removeRun} />
+                onShow={tools.add} onHide={tools.remove} onRunDeleted={tools.removeRun}
+                at={{ view: params.get("view"), category: params.get("toolcat"), tool: params.get("tool"), result: idParam("result") }}
+                go={(to, step) => setParam({
+                  ...("view" in to ? { view: to.view ?? null } : {}), ...("category" in to ? { toolcat: to.category ?? null } : {}),
+                  ...("tool" in to ? { tool: to.tool ?? null } : {}), ...("result" in to ? { result: to.result == null ? null : String(to.result) } : {}),
+                }, step)} />
             </div>
           )}
           {tab === "evidence" && <EvidenceTab items={evidence.data ?? []} meta={meta} canReview={canReview} onReview={review} onOpenRun={(id) => openRun(id)} />}
-          {tab === "reports" && <ReportsTab p={p} />}
+          {tab === "reports" && <ReportsTab p={p} open={params.get("report") === "new" ? "new" : idParam("report")}
+            setOpen={(id, step) => setParam({ report: id == null ? null : String(id) }, step)} />}
           {tab === "documents" && <DocumentsTab p={p} meta={meta} />}
           {tab === "activity" && <ActivityTab p={p} />}
           </div>
         </aside>
 
-        <div className="pw-map">
-          <ProjectMap area={showArea ? p.area?.geometry ?? null : null} fitBbox={fit} images={images} vectors={[...toolVectors, ...vectors]} rasters={rasters} vectorTiles={vectorTiles} areaStyle={styles.area} onRastersLoading={setTilesLoading}
-            marker={pickMarker} onMapClick={onPick ?? undefined} cursor={onPick ? "crosshair" : ""} onMap={setMapRef} onExport={() => setPrinting(true)}>
+        <div className="pw-map" ref={mapBox}>
+          <ProjectMap area={showArea ? p.area?.geometry ?? null : null} fitBbox={fit} images={images} vectors={[...toolVectors, ...vectors]} rasters={rasters} vectorTiles={vectorTiles} areaStyle={areaStyle} onRastersLoading={setTilesLoading}
+            view={params.get("map")} onView={(v) => setParam({ map: v })} viewFor={runId} viewStep={popped ? step : null}
+            drawing={!!draw.tool} onMap={setMapRef} onExport={() => setPrinting(true)}>
             <LayerPanel showArea={showArea} onToggleArea={() => setShowArea((v) => !v)} run={run} hidden={hiddenNow} onToggle={toggle} onClearRun={() => openRun(null)}
               styles={styles} setStyles={setStyles} satLayers={satLayers.filter((l) => sat[l.id])} sat={sat} setSat={setSat} satLoading={satLoading}
               tools={tools.layers} onToolPatch={tools.patch} onToolRemove={tools.remove} />
+            <DrawToolbox surface={surface} d={draw} />
+            <BackToMap box={mapBox} />
             {table && <TableDrawer table={table} onClose={() => setTable(null)} />}
             {satLayers.filter((l) => sat[l.id]?.series && rasters.some((r) => r.id === l.id)).map((l) => (
               <div key={l.id} className="pmap-date" aria-live="polite"><span>{l.name}</span><strong>{String(sat[l.id].year ?? "")}</strong></div>

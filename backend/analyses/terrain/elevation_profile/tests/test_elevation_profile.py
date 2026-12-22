@@ -22,13 +22,13 @@ class TestElevationProfile(AnalysisTestCase):
         self.use_dataset("elevation", path)
 
     def test_elevation_range_bands_and_map(self):
-        run = self.run_analysis({"bands": 4})
+        run = self.run_analysis({"range_size": 500})
         self.assertAlmostEqual(self.metric(run, "min_elevation"), 1000, delta=40)
         self.assertAlmostEqual(self.metric(run, "max_elevation"), 3000, delta=40)
         self.assertAlmostEqual(self.metric(run, "mean_elevation"), 2000, delta=40)
-        bands = self.table(run, "bands")
-        self.assertAlmostEqual(sum(b["share"] for b in bands), 100, delta=0.5)
-        self.assertGreaterEqual(len(bands), 4, bands)
+        ranges = self.table(run, "ranges")
+        self.assertAlmostEqual(sum(b["share"] for b in ranges), 100, delta=0.5)
+        self.assertEqual([r["range"] for r in ranges][1:3], ["1,500–2,000 m", "2,000–2,500 m"])
         self.assertEqual(len(self.table(run, "per_zone")), 1)  # no admin units in tests: the whole area
 
         out = self.output(run, "elevation")
@@ -42,7 +42,7 @@ class TestElevationProfile(AnalysisTestCase):
             self.assertEqual(src.crs.to_epsg(), 32636)
             self.assertTrue(src.overviews(1) or max(src.width, src.height) < 512)  # COG (overviews when large)
         labels = [i["label"] for i in out["legend"]]
-        self.assertRegex(labels[0], r"^1,0\d\d–1,250 m$")       # value ranges (2,000 m over 7 colours: 250 m steps)
+        self.assertEqual(labels, [r["range"] for r in ranges])   # the map legend shows the table's ranges
         self.assertNotIn("above", labels[-1])                    # the ramp ends at the highest value
         self.client.force_login(self.user)
         r = self.client.get(f"/api/analysis/runs/{run.pk}/files/{out['data_file']}?download=1")
@@ -87,3 +87,42 @@ class TestElevationProfileFromCatalogueSources(AnalysisTestCase):
         self.assertIn("at native resolution", run.log)
         self.assertIn("30 m pixels in EPSG:32636", run.log)
         self.assertEqual(self.output(run, "elevation")["resolution_m"], 30)
+
+
+class TestElevationSpecialPlaces(AnalysisTestCase):
+    analysis_id = "elevation_profile"
+
+    def test_sea_is_left_out(self):
+        # West half sea (exactly 0 m), east half land at 300 m
+        self.synthetic_dataset("elevation", lambda lon, lat: np.where(lon < 34.25, 0.0, 300.0))
+        run = self.run_analysis()
+        # 150 m if the sea counted as land (shoreline pixels blend sea and land when the data is reprojected)
+        self.assertAlmostEqual(self.metric(run, "mean_elevation"), 300, delta=2)
+        self.assertRegex(run.summary, r"Water at sea level \([\d,.]+ km²\) is left out")
+
+    def test_only_sea_is_a_clear_error(self):
+        self.synthetic_dataset("elevation", lambda lon, lat: lon * 0.0)
+        self.assertIn("all sea", self.run_analysis(expect="failed").error)
+
+    def test_below_sea_level_reads_well(self):
+        self.synthetic_dataset("elevation", lambda lon, lat: -20 + (lon - 34.0) / 0.5 * 30)
+        run = self.run_analysis({"range_size": 10})
+        labels = [r["range"] for r in self.table(run, "ranges")]
+        self.assertEqual(labels[:2], ["−20 to −10 m", "−10 to 0 m"])
+        self.assertNotIn("-0", run.summary)
+
+    def test_too_many_ranges_uses_larger_ones(self):
+        self.synthetic_dataset("elevation", lambda lon, lat: 1000 + (lon - 34.0) / 0.5 * 2000)
+        run = self.run_analysis({"range_size": 10})
+        self.assertLessEqual(len(self.table(run, "ranges")), 26)
+        self.assertIn("100 m is used", self.output(run, "ranges")["note"])
+
+
+class TestElevationSmallSite(AnalysisTestCase):
+    analysis_id = "elevation_profile"
+    area_bbox = (34.2, 2.2, 34.202, 2.202)   # about 220 m × 220 m
+
+    def test_areas_are_not_rounded_to_zero(self):
+        self.synthetic_dataset("elevation", lambda lon, lat: 1000 + (lon - 34.2) * 1e4, bbox=(34.15, 2.15, 34.25, 2.25))
+        rows = self.table(self.run_analysis(), "ranges")
+        self.assertAlmostEqual(sum(r["area_km2"] for r in rows), 0.049, delta=0.006)

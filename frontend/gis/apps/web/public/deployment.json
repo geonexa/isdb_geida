@@ -63,11 +63,20 @@
       "view.googleMaps",
       "view.googleEarth",
       "settings.environment",
-      "settings.managePlugins",
       "add.comment",
       "view.comments",
       "contextMenu.whatsHere"
     ]
+  },
+  "plugins": {
+    "registryUrl": "/gis-assets/approved-plugins/registry.json",
+    "allowed": [
+      "geolibre-netcdf",
+      "kml-kmz-import",
+      "overpass-turbo-plugin",
+      "plot-sampling"
+    ],
+    "sideload": false
   },
   "services": {
     "builtins": false,

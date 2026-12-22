@@ -82,7 +82,7 @@ select.input { padding: 0 10px; }
 .pmap-search-status[hidden] { display: none; }
 
 /* List page ------------------------------------------------------------ */
-.plist { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(360px, 1fr); height: calc(100vh - var(--header-h)); }
+.plist { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(360px, 1fr); height: calc(100vh - var(--header-h)); height: calc(100dvh - var(--header-h)); }
 .plist-main { display: flex; flex-direction: column; min-height: 0; padding: 28px 28px 0 var(--gutter); }
 .plist-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; margin-bottom: 18px; }
 .plist-head h1 { display: flex; align-items: center; gap: 12px; margin: 0 0 6px; font-size: 2rem; }
@@ -115,7 +115,7 @@ select.input { padding: 0 10px; }
 .dot.published { background: var(--green); } .dot.review { background: var(--gold); } .dot.draft { background: #8A8A90; }
 
 /* Wizard ----------------------------------------------------------------- */
-.wizard { display: flex; flex-direction: column; height: calc(100vh - var(--header-h)); }
+.wizard { display: flex; flex-direction: column; height: calc(100vh - var(--header-h)); height: calc(100dvh - var(--header-h)); }
 .wizard-head { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 20px; padding: 12px var(--gutter); border-bottom: 1px solid var(--line); background: var(--paper); }
 .wizard-head .back-link { margin: 0; }
 .wizard-title { display: flex; align-items: center; gap: 12px; min-width: 0; }
@@ -154,8 +154,6 @@ select.input { padding: 0 10px; }
 .dropzone { position: relative; display: flex; align-items: center; gap: 12px; padding: 16px; border: 1.5px dashed #BFC1C6; background: var(--sand); font-size: .92rem; color: var(--ink-2); cursor: pointer; }
 .dropzone:hover, .dropzone:focus-within { border-color: var(--ink); }
 .dropzone input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
-.draw-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.draw-tools p { flex-basis: 100%; margin: 0; }
 .feature-pick { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--line); }
 .feature-pick legend { padding: 0 4px; font-weight: 600; font-size: .9rem; }
 .feature-pick label { display: flex; gap: 8px; align-items: center; font-size: .9rem; }
@@ -258,7 +256,7 @@ ol.plain-list { list-style: decimal; padding-left: 20px; }
 .import-actions { display: flex; gap: 10px; margin-top: 16px; }
 
 @media (max-width: 1100px) {
-  .plist { grid-template-columns: 1fr; height: auto; }
+  .plist { grid-template-columns: minmax(0, 1fr); height: auto; }
   .plist-map { height: 420px; border-left: 0; border-top: 1px solid var(--line); }
   .pfilters { grid-template-columns: 1fr 1fr; }
   .wizard { height: auto; }
@@ -269,6 +267,20 @@ ol.plain-list { list-style: decimal; padding-left: 20px; }
   .ind-grid { grid-template-columns: 1fr 1fr; }
   .ind-grid .span-4, .ind-grid .span-2 { grid-column: span 2; }
   .doc-list li { grid-template-columns: 1fr 1fr; }
+}
+
+/* Phones: the list's buttons go under the title, tabs scroll, and the table keeps code, title (with country and stage) and status */
+.plist-more, .pw-to-map { display: none; }
+@media (max-width: 640px) {
+  .plist-main { padding: 20px var(--gutter) 0; }
+  .plist-head { flex-direction: column; align-items: stretch; gap: 14px; }
+  .plist-actions .btn { flex: 1; justify-content: center; }
+  .ptabs { overflow-x: auto; }
+  .ptabs button { flex: none; padding: 0 10px; }
+  .plist .ptable :is(th, td):is(:nth-child(3), :nth-child(4), :nth-child(5), :nth-child(6)) { display: none; }
+  .plist .plist-more { display: block; }
+  .plist .ptable :is(th, td) { padding-inline: 6px; }
+  .plist .ptable td { overflow-wrap: break-word; }
 }
 
 /* Analyses ------------------------------------------------------------------- */
@@ -295,6 +307,9 @@ ol.plain-list { list-style: decimal; padding-left: 20px; }
 .run-point .input { width: 100%; padding-left: 32px; font-variant-numeric: tabular-nums; }
 .run-point.is-active svg { color: #C9A25B; }
 .run-point .input[aria-invalid="true"] { border-color: #B3261E; }
+.run-line { display: grid; gap: 6px; }
+.run-line-state { display: flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 10px; border: 1px solid var(--line); background: var(--paper); font-size: .9rem; font-variant-numeric: tabular-nums; }
+.run-line-state svg { width: 16px; height: 16px; color: #C9A25B; }
 .run-list { display: grid; grid-template-columns: minmax(0, 1fr); border: 1px solid var(--line); background: var(--paper); }
 .run-list li + li { border-top: 1px solid var(--line); }
 .run-row { position: relative; display: flex; align-items: center; gap: 9px; width: 100%; min-height: 38px; padding: 7px 10px; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
@@ -450,6 +465,7 @@ ol.plain-list { list-style: decimal; padding-left: 20px; }
 .pw-link .muted { margin-left: auto; font-weight: 500; }
 .icon-btn-xs { width: 26px; height: 26px; }
 .icon-btn-xs .lucide { width: 14px; height: 14px; }
+@media (pointer: coarse) { .icon-btn-xs { width: 34px; height: 34px; } }
 
 /* Evidence cards */
 .ev-list { display: grid; gap: 8px; }
@@ -506,7 +522,6 @@ ol.plain-list { list-style: decimal; padding-left: 20px; }
 .pw-sat .pw-layer span { flex: 1; min-width: 0; }
 .pw-layer-group-head .link-btn { font-size: .78rem; text-transform: none; letter-spacing: 0; }
 .pw-sat .pw-layer small { font-size: .74rem; }
-.pw-sat-spin { flex: none; width: 14px; height: 14px; margin-left: 4px; color: var(--teal); }
 .pw-sat-error { margin: 0; font-size: .76rem; color: var(--danger); }
 .pw-sat-src { margin: 0; font-size: .72rem; }
 .pw-sat-classes { margin: 0; }
@@ -525,16 +540,19 @@ ol.plain-list { list-style: decimal; padding-left: 20px; }
 @media (max-width: 900px) {
   .pw { height: auto; }
   .pw-body { display: flex; flex-direction: column; }
-  .pw-map { order: 1; height: 52vh; flex: none; }
+  .pw-map { order: 1; height: 52vh; min-height: 300px; flex: none; }      /* 300px: all map buttons fit, also on a phone held sideways */
   .pw-rail { order: 2; position: sticky; top: var(--header-h); z-index: 5; flex-direction: row; padding: 0; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); }
   .pw-rail-btn { flex: 1 0 auto; min-width: 72px; border-left: 0; border-bottom: 3px solid transparent; }
   .pw-rail-btn[aria-current="page"] { border-bottom-color: var(--green); }
   .pw-panel { order: 3; border-right: 0; }
-  .pw-panel-body { overflow: visible; }
+  .pw-panel-body { overflow: visible; padding-bottom: 76px; }      /* room for the Map button */
   .pw { overflow-x: hidden; }
   .pw-filter { flex-wrap: wrap; }
   .pw-layers { width: 220px; }
-  .pw-drawer.is-tall { height: 92%; }
+  /* Tables open from the bottom of the screen: the map may be scrolled out of view */
+  .pw-drawer { position: fixed; z-index: 55; height: 60vh; height: 60dvh; }
+  .pw-drawer.is-tall { height: 92vh; height: 92dvh; }
+  .pw-to-map { position: fixed; z-index: 40; right: 16px; bottom: 16px; display: inline-flex; box-shadow: 0 6px 20px rgba(18,17,20,.3); }
 }
 
 
@@ -553,22 +571,6 @@ ol.plain-list { list-style: decimal; padding-left: 20px; }
 .fpop-none { margin: 0; font-size: .8rem; color: var(--ink-muted); }
 .fpop-osm { display: inline-block; margin-top: 8px; font-size: .76rem; font-weight: 600; color: var(--teal); text-decoration: none; }
 .fpop-osm:hover { text-decoration: underline; }
-
-/* Data Catalog layers inside a planned analysis row (or alone in a category): data to view before the analysis exists */
-.pw-layer-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); background: var(--paper); }
-.pw-layer-list > li:first-child { border-top: 0; }
-.pw-mod.has-layers .pw-layer-list { margin-top: 10px; }
-.pw-mod.is-planned.has-layers .pw-mod-text strong { color: var(--ink); }
-.pw-loose-layers { margin-bottom: 8px; }
-.avail-data { background: #EEF5F6; color: var(--teal); border: 1px solid currentColor; }
-.pw-mod.is-planned.has-layers { border-style: solid; background: var(--paper); }
-.pw-layer-list .gp-item { padding: 9px 10px 9px 12px; }
-/* "On map" sits on its own line under the layer name, never wrapping */
-.pw-layer-list .gp-item.is-on .gp-item-name::after { display: table; margin: 4px 0 2px; white-space: nowrap; }
-.pw-layer-list .pw-sat-error { grid-column: 1 / -1; padding-left: 48px; }
-.pw-dl-row { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; padding-left: 48px; }
-.pw-dl-row .input { width: auto; min-width: 96px; height: 32px; padding: 0 8px; font-size: .84rem; }
-.pw-dl-row .btn-sm { min-height: 32px; padding: 0 10px; font-size: .82rem; }
 
 /* Layers panel: rows with a style button and inline style editors */
 .pw-layer .pw-layer-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -694,7 +696,6 @@ ol.plain-list { list-style: decimal; padding-left: 20px; }
 .rep-delete .lucide { width: 15px; height: 15px; }
 
 /* Time series player for layers with several dates (Wayback imagery, monthly NDVI, yearly WaPOR) */
-.pw-dl-row .btn-sm.is-on { background: var(--teal); color: #fff; border-color: var(--teal); }
 .pw-ts { grid-column: 1 / -1; display: grid; gap: 8px; margin: 4px 0 2px 48px; padding: 10px 12px; background: var(--sand); border: 1px solid var(--line); }
 .pw-ts-range { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .pw-ts-range label { display: grid; gap: 3px; font-size: .74rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-muted); }
@@ -705,7 +706,7 @@ ol.plain-list { list-style: decimal; padding-left: 20px; }
 .pw-ts-controls .icon-btn { width: 32px; height: 32px; }
 .pw-ts-controls .icon-btn.is-on { color: var(--teal); border-color: var(--teal); background: var(--paper); }
 .pw-ts-play { min-height: 32px; padding: 0 12px; }
-.pw-ts .pw-ts-speed { width: auto; margin-left: auto; }
+.pw-ts .pw-ts-speed { flex: 1 1 0; width: auto; min-width: 84px; max-width: 120px; margin-left: auto; }
 .pw-ts-now { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0; font-size: .84rem; }
 .pw-ts-now strong { font-variant-numeric: tabular-nums; color: var(--teal); }
 .pw-ts-now span { color: var(--ink-muted); font-size: .76rem; }
@@ -713,6 +714,24 @@ ol.plain-list { list-style: decimal; padding-left: 20px; }
 .pmap-date { position: absolute; z-index: 3; left: 50%; top: 12px; transform: translateX(-50%); display: flex; align-items: baseline; gap: 8px; padding: 6px 12px; background: rgba(18,17,20,.78); color: #fff; font-size: .78rem; pointer-events: none; white-space: nowrap; }
 .pmap-date strong { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
 .pmap-date + .pmap-date { top: 52px; }
+
+/* The drawing toolbox leaves room for the Layers panel */
+.pw-map .draw-wrap { --draw-left: 304px; }
+/* A playing satellite series keeps its date below the drawing tools */
+.draw-wrap ~ .pmap-date { top: 72px; }
+.draw-wrap ~ .pmap-date + .pmap-date { top: 112px; }
+/* Narrow maps: the date goes under the Layers button instead of over it */
+@media (max-width: 700px) {
+  .pmap-date, .draw-wrap ~ .pmap-date { left: 12px; top: 62px; transform: none; }
+  .pmap-date + .pmap-date, .draw-wrap ~ .pmap-date + .pmap-date { top: 100px; }
+}
+
+/* Month and year side by side in a run form */
+.run-period { display: grid; grid-template-columns: 3fr 2fr; gap: 6px; }
+
+/* The place on the map of a hovered chart value (workspace/mapCursor.ts) */
+.map-cursor { width: 18px; height: 18px; border: 3px solid #fff; border-radius: 50%; background: #D7263D; box-shadow: 0 1px 6px rgba(18,17,20,.5); pointer-events: none; }
+.map-cursor span { position: absolute; left: 50%; bottom: calc(100% + 7px); transform: translateX(-50%); padding: 3px 8px; background: rgba(18,17,20,.86); color: #fff; font: 600 .78rem var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* Charts in run results (time series) */
 .run-chart { margin: 12px 0; padding: 10px 12px 8px; border: 1px solid var(--line); background: var(--paper); }
@@ -724,3 +743,6 @@ ol.plain-list { list-style: decimal; padding-left: 20px; }
 .run-chart-cursor { stroke: var(--ink-muted); stroke-dasharray: 3 3; }
 .run-chart-read { display: flex; flex-wrap: wrap; gap: 4px 12px; min-height: 20px; font-size: .78rem; color: var(--ink-2); }
 .run-chart-read i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; vertical-align: -1px; }
+
+/* The player inside an analysis card uses the card's full width. */
+.pw-mod > .pw-ts { margin: 10px 0 0; }

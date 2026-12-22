@@ -15,11 +15,11 @@ import { useConfirm } from "@/shared/components/Confirm";
 import { captureMap, MM_TO_CSS, projector, scaleOf, type BBox, type Camera } from "@/features/print/capture";
 import { copyPng, embeddedFontCss, exportPdf, exportPng, exportSvg, loadPicture, printPage, toDataUrl, usableDpi } from "@/features/print/export";
 import {
-  buildTemplate, deleteTemplate, fitToPage, instantiate, isGlobe, ISDB_LOGO, ITEM_LABEL, layoutOr, openStore,
+  buildTemplate, deleteTemplate, fitToPage, instantiate, isGlobe, ITEM_LABEL, layoutOr, logoOf, LOGOS, openStore,
   newItem, pageSize, PAPERS, saveDpi, saveLayout, storeTemplate, TEMPLATES, uid, VARIABLES, type LayoutStore,
-  type ColorbarItem, type Font, type Frame, type Item, type ItemType, type Layout, type LegendEntry, type LegendItem,
+  type ColorbarItem, type Font, type Frame, type Item, type ItemType, type Layout, type LegendEntry, type LegendItem, type LogoId,
   type MapItem, type NorthItem, type OverviewItem, type Page, type PictureItem, type PrintContext, type Ramp,
-  type SavedTemplate, type ScaleBarItem, type ShapeItem, type TemplateId, type TextItem, type Vars,
+  type SavedTemplate, type ScaleBarItem, type ShapeItem, type TemplateId, type TextItem, type Vars, withLogo,
 } from "@/features/print/layout";
 import { DEFAULT_GLOBE, loadWorld, type World } from "@/features/print/globe";
 import { loadOutlines, type Outlines } from "@/features/print/outlines";
@@ -547,7 +547,7 @@ function LayoutEditor({ map, code, context, legend, areaBbox, countryBbox, ramp 
         <aside className="ple-right">
           {item ? (
             <ItemProps key={item.id} it={item} layout={layout} legend={legend} ramp={ramp} caps={caps} pictures={pictures} areaBbox={areaBbox} countryBbox={countryBbox} outlines={outlines}
-              update={(p, k) => update(item.id, p, k)} onDelete={() => remove(item.id)} onDuplicate={() => duplicate(item.id)} onOrder={(d) => reorder(item.id, d)}
+              update={(p, k) => update(item.id, p, k)} onLogo={(logo) => commit((l) => withLogo(l, item.id, logo))} onDelete={() => remove(item.id)} onDuplicate={() => duplicate(item.id)} onOrder={(d) => reorder(item.id, d)}
               onError={setError} onPan={() => setPanMode(panMode === item.id ? null : item.id)} panning={panMode === item.id} />
           ) : (
             <PageProps page={layout.page} set={setPage} />
@@ -681,7 +681,7 @@ function PageProps({ page, set }: { page: Page; set: (p: Partial<Page>) => void 
 type PropsArgs = {
   it: Item; layout: Layout; legend: LegendEntry[]; ramp: Ramp | null; caps: Record<string, MapImage>;
   pictures: Env["pictures"]; areaBbox?: BBox | null; countryBbox?: BBox | null; outlines?: Outlines | null;
-  update: (p: Partial<Item>, key?: string) => void; onDelete: () => void; onDuplicate: () => void;
+  update: (p: Partial<Item>, key?: string) => void; onLogo: (logo: LogoId) => void; onDelete: () => void; onDuplicate: () => void;
   onOrder: (d: 1 | -1 | "top" | "bottom") => void; onError: (m: string) => void; onPan: () => void; panning: boolean;
 };
 
@@ -721,7 +721,7 @@ function ItemProps(a: PropsArgs) {
       {it.type === "scalebar" && <ScaleBarProps it={it} update={update} layout={a.layout} />}
       {it.type === "north" && <NorthProps it={it} update={update} />}
       {it.type === "colorbar" && <ColorbarProps it={it} update={update} ramp={a.ramp} />}
-      {it.type === "picture" && <PictureProps it={it} update={update} onError={a.onError} />}
+      {it.type === "picture" && <PictureProps it={it} update={update} onLogo={a.onLogo} onError={a.onError} />}
       {it.type === "shape" && <ShapeProps it={it} update={update} />}
 
       {it.type !== "shape" && (
@@ -994,21 +994,25 @@ function ColorbarProps({ it, update, ramp }: { it: ColorbarItem; update: PropsAr
   );
 }
 
-function PictureProps({ it, update, onError }: { it: PictureItem; update: PropsArgs["update"]; onError: (m: string) => void }) {
+function PictureProps({ it, update, onLogo, onError }: { it: PictureItem; update: PropsArgs["update"]; onLogo: PropsArgs["onLogo"]; onError: (m: string) => void }) {
+  const current = logoOf(it.src);
   function onFile(file?: File) {
     if (!file) return;
     if (file.size > MAX_PICTURE_BYTES) { onError("Use a picture under 1.5 MB."); return; }
-    toDataUrl(file).then((src) => update({ src } as Partial<PictureItem>)).catch(() => onError("That picture couldn't be read."));
+    toDataUrl(file).then((src) => update({ src, logo: undefined, ...(current && it.name === LOGOS[current].label ? { name: "Picture" } : {}) } as Partial<PictureItem>)).catch(() => onError("That picture couldn't be read."));
   }
   return (
     <Section title="Picture" open>
       <div className="ple-btnrow">
-        <button type="button" className={`btn btn-sm ${it.src === ISDB_LOGO ? "btn-dark" : "btn-outline"}`} onClick={() => update({ src: ISDB_LOGO } as Partial<PictureItem>)}>IsDB logo</button>
+        {(Object.keys(LOGOS) as LogoId[]).map((k) => (
+          <button key={k} type="button" className={`btn btn-sm ${current === k ? "btn-dark" : "btn-outline"}`} aria-pressed={current === k}
+            title={k === "geida" ? "IsDB and GEIDA logos, as in the tool" : "IsDB logo only"} onClick={() => onLogo(k)}>{LOGOS[k].label}</button>
+        ))}
         <label className="btn btn-outline btn-sm"><Upload aria-hidden="true" />Upload logo or image
           <input type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" hidden onChange={(e) => onFile(e.target.files?.[0])} />
         </label>
       </div>
-      {it.src !== ISDB_LOGO && <img className="ple-pic" src={it.src} alt="" />}
+      {!current && <img className="ple-pic" src={it.src} alt="" />}
       <Seg label="Fit" value={it.fit} options={[["contain", "Whole picture"], ["cover", "Fill the box"]]} onChange={(fit) => update({ fit } as Partial<PictureItem>)} />
     </Section>
   );

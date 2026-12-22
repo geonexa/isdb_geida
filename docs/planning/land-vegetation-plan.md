@@ -49,10 +49,8 @@ GeoParquet over HTTP range requests); nothing is downloaded in bulk or stored.
 
 | Analysis | Waiting for |
 |---|---|
-| Seasonal profile and anomaly (MODIS 250 m, 2000 onwards) | Time-series helpers and a chart output (water plan step 1) |
-| Per-field statistics (NDVI, biomass per field) | 3 and 6 built; a zonal helper per polygon |
-| Cropland and irrigated area (ESA WorldCereal) | A readable copy of WorldCereal (only a WMTS picture is used today) |
-| Cropland / urban expansion | Uses 2 plus GHSL; after 2 |
+| Seasonal profile and anomaly (MODIS 250 m, 2001 onwards) | Built (December 2026) |
+| Cropland and irrigated area | Built with ESA CCI land cover (300 m, 1992 to 2020). WorldCereal 2021 (10 m) still has no dependable service to read values from |
 | Forest loss in the tropics with JRC TMF | Licence and access check |
 
 ## 5. Licences

@@ -11,28 +11,31 @@ import { toolFileUrl, type ToolLayer } from "@/features/projects/workspace/toolR
 import { api, ApiError, upload } from "@/shared/api/client";
 import { useConfirm } from "@/shared/components/Confirm";
 import { useToast } from "@/shared/components/Toasts";
+import type { VectorStyle } from "@/features/projects/types";
+import { legendSwatches } from "@/features/projects/vectorStyle";
 
 /* ------------------------------------------------------------------ API types */
 type FormParam = {
   name: string; label: string; description: string; required: boolean;
-  kind: "layer" | "choice" | "bool" | "number" | "text";
+  kind: "layer" | "choice" | "multi" | "bool" | "number" | "text";
   layer_kind?: "vector" | "raster" | "table"; multiple?: boolean;
-  choices?: (string | number)[]; integer?: boolean; default?: unknown;
+  choices?: (string | number)[]; choice_labels?: string[]; shown?: boolean; integer?: boolean; default?: unknown;
 };
-type Tool = { id: string; title: string; summary: string; params: FormParam[]; engine: string };
+type Tool = { id: string; title: string; summary: string; params: FormParam[]; engine: string; note?: string | null };
 type Catalog = { categories: { id: string; title: string; icon: string; tools: Tool[] }[]; count: number; engine: string };
 type InputRef = Record<string, string | number>;
 type InputOption = { ref: InputRef; label: string; kind: "vector" | "raster" | "table"; group: string; years?: number[] };
 type Output = {
   name: string; title: string; kind: "vector" | "raster" | "table" | "file"; file: string;
   geojson?: string; preview?: string; bounds?: [number, number, number, number]; legend?: { label: string; color: string }[];
-  features?: number; geometry?: string; fields?: string[]; style?: { color?: string };
+  features?: number; geometry?: string; fields?: string[]; style?: VectorStyle;
   columns?: string[]; rows?: string[][]; row_count?: number; stats?: Record<string, number>; resolution_m?: number;
 };
 type ToolRunT = {
   id: number; tool: string; tool_title: string; engine: string; name: string; status: "queued" | "running" | "done" | "failed";
+  progress?: number; stopping?: boolean;
   error: string; created: string; finished: string | null; created_by: string; size_bytes: number; outputs: Output[];
-  can_delete: boolean; report?: Record<string, unknown> | null; log?: string; params?: Record<string, unknown>;
+  can_delete: boolean; can_stop?: boolean; report?: Record<string, unknown> | null; log?: string; params?: Record<string, unknown>;
 };
 type Upload = { id: number; name: string; kind: string; size_bytes: number; info: Record<string, unknown>; created: string; created_by: string; can_delete: boolean };
 
@@ -47,6 +50,9 @@ type Props = {
   code: string; canRun: boolean;
   /** Results on the map, and how to add / remove them. */
   shown: ToolLayer[]; onShow: (l: ToolLayer) => void; onHide: (id: string) => void; onRunDeleted: (run: number) => void;
+  /** Where the toolbox is, kept in the page's address. step: a step the browser's Back returns from. */
+  at: { view: string | null; category: string | null; tool: string | null; result: number | null };
+  go: (to: Partial<Props["at"]>, step?: boolean) => void;
 };
 
 /**
@@ -54,14 +60,15 @@ type Props = {
  * project's layers. Every run is saved with its settings and results; results can be shown on the map,
  * downloaded, used as inputs to other tools, renamed and deleted. Uploaded files are kept with the project.
  */
-export function ToolboxView({ code, canRun, shown, onShow, onHide, onRunDeleted }: Props) {
-  const [view, setView] = useState<"tools" | "results" | "files">("tools");
-  const [tool, setTool] = useState<Tool | null>(null);
+export function ToolboxView({ code, canRun, shown, onShow, onHide, onRunDeleted, at, go }: Props) {
+  const view = at.view === "results" || at.view === "files" ? at.view : "tools";
+  const setView = (v: "tools" | "results" | "files") => go({ view: v === "tools" ? null : v });
   const catalog = useQuery({ queryKey: ["tb-tools"], queryFn: () => api<Catalog>("/api/toolbox/tools/"), staleTime: Infinity });
   const runs = useQuery({
     queryKey: ["tb-runs", code], queryFn: () => api<{ runs: ToolRunT[] }>(`/api/toolbox/${code}/runs/`).then((r) => r.runs),
     refetchInterval: (q) => ((q.state.data ?? []).some((r) => ACTIVE.has(r.status)) ? 2000 : false),
   });
+  const tool = at.tool ? catalog.data?.categories.flatMap((c) => c.tools).find((t) => t.id === at.tool) : undefined;
   const uploads = useQuery({ queryKey: ["tb-uploads", code], queryFn: () => api<{ uploads: Upload[] }>(`/api/toolbox/${code}/uploads/`).then((r) => r.uploads) });
   const active = (runs.data ?? []).filter((r) => ACTIVE.has(r.status)).length;
 
@@ -75,18 +82,20 @@ export function ToolboxView({ code, canRun, shown, onShow, onHide, onRunDeleted 
         <button type="button" role="tab" aria-selected={view === "files"} onClick={() => setView("files")}>Files{(uploads.data ?? []).length > 0 && <em>{uploads.data!.length}</em>}</button>
       </div>
       {view === "tools" && (tool
-        ? <ToolForm code={code} tool={tool} canRun={canRun} onBack={() => setTool(null)} onStarted={() => { setTool(null); setView("results"); }} />
-        : <ToolList catalog={catalog} onPick={setTool} />)}
-      {view === "results" && <Results code={code} runs={runs.data} loading={runs.isPending} shown={shown} onShow={onShow} onHide={onHide} onRunDeleted={onRunDeleted} />}
+        ? <ToolForm key={tool.id} code={code} tool={tool} canRun={canRun} onBack={() => go({ tool: null })} onStarted={() => go({ tool: null, view: "results" })} />
+        : <ToolList catalog={catalog} onPick={(t) => go({ tool: t.id }, true)} open={at.category} setOpen={(category) => go({ category })} />)}
+      {view === "results" && <Results code={code} runs={runs.data} loading={runs.isPending} shown={shown} onShow={onShow} onHide={onHide} onRunDeleted={onRunDeleted}
+        openId={at.result} setOpenId={(result) => go({ result })} />}
       {view === "files" && <Files code={code} canRun={canRun} uploads={uploads.data} />}
     </div>
   );
 }
 
 /* ------------------------------------------------------------------ tool list */
-function ToolList({ catalog, onPick }: { catalog: UseQueryResult<Catalog>; onPick: (t: Tool) => void }) {
+function ToolList({ catalog, onPick, open, setOpen }: {
+  catalog: UseQueryResult<Catalog>; onPick: (t: Tool) => void; open: string | null; setOpen: (id: string | null) => void;
+}) {
   const [q, setQ] = useState("");
-  const [open, setOpen] = useState<string | null>(null);
   if (catalog.isError) return <p className="field-error"><CircleAlert aria-hidden="true" />{(catalog.error as Error).message}</p>;
   if (!catalog.data) return <p className="muted">Loading the tools…</p>;
   const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -128,7 +137,8 @@ function ToolForm({ code, tool, canRun, onBack, onStarted }: { code: string; too
   const [busy, setBusy] = useState(false);
   const [more, setMore] = useState(false);
   const required = tool.params.filter((p) => p.required);
-  const optional = tool.params.filter((p) => !p.required);
+  const always = tool.params.filter((p) => p.required || p.shown);
+  const optional = tool.params.filter((p) => !p.required && !p.shown);
 
   async function run() {
     for (const p of required) {
@@ -142,6 +152,10 @@ function ToolForm({ code, tool, canRun, onBack, onStarted }: { code: string; too
       if (p.kind === "layer") continue;
       const v = vals[p.name];
       if (v == null || v === "") continue;
+      if (p.kind === "multi" && !(v as unknown[]).length) {
+        toast(`Tick at least one of ${p.label.toLowerCase()}.`, "error");
+        return;
+      }
       params[p.name] = p.kind === "number" ? Number(v) : v;
     }
     const ins = Object.fromEntries(Object.entries(layers).filter(([, v]) => v.length).map(([k, v]) => {
@@ -166,9 +180,20 @@ function ToolForm({ code, tool, canRun, onBack, onStarted }: { code: string; too
         <LayerPicker id={`tbx-${p.name}`} param={p} options={inputs.data} value={layers[p.name] ?? []} onChange={(v) => setLayers({ ...layers, [p.name]: v })} />
       ) : p.kind === "choice" ? (
         <select id={`tbx-${p.name}`} className="input" value={String(vals[p.name] ?? "")} onChange={(e) => setVals({ ...vals, [p.name]: e.target.value })}>
-          {!p.required && <option value="">(default)</option>}
-          {(p.choices ?? []).map((c) => <option key={String(c)} value={String(c)}>{String(c)}</option>)}
+          {!p.required && p.default == null && <option value="">(default)</option>}
+          {(p.choices ?? []).map((c, i) => <option key={String(c)} value={String(c)}>{p.choice_labels?.[i] ?? String(c)}</option>)}
         </select>
+      ) : p.kind === "multi" ? (
+        <div id={`tbx-${p.name}`} className="tbx-checks" role="group" aria-label={p.label}>
+          {(p.choices ?? []).map((c, i) => {
+            const on = (vals[p.name] as (string | number)[] | undefined) ?? [];
+            return (
+              <label key={String(c)}><input type="checkbox" checked={on.includes(c)}
+                onChange={(e) => setVals({ ...vals, [p.name]: (p.choices ?? []).filter((x) => (x === c ? e.target.checked : on.includes(x))) })} />
+                {p.choice_labels?.[i] ?? String(c)}</label>
+            );
+          })}
+        </div>
       ) : p.kind === "bool" ? (
         <input id={`tbx-${p.name}`} type="checkbox" checked={!!vals[p.name]} onChange={(e) => setVals({ ...vals, [p.name]: e.target.checked })} />
       ) : (
@@ -186,7 +211,7 @@ function ToolForm({ code, tool, canRun, onBack, onStarted }: { code: string; too
         <div><h3>{tool.title}</h3><p className="muted small">{tool.summary}</p></div>
       </div>
       {inputs.isPending && <p className="muted small">Loading the project's layers…</p>}
-      {required.map(field)}
+      {always.map(field)}
       {optional.length > 0 && (
         <>
           <button type="button" className="link-btn small" aria-expanded={more} onClick={() => setMore((v) => !v)}>{more ? "Hide" : "Show"} optional settings ({optional.length})</button>
@@ -197,7 +222,7 @@ function ToolForm({ code, tool, canRun, onBack, onStarted }: { code: string; too
         <label htmlFor="tbx-name">Result name</label>
         <input id="tbx-name" className="input" value={name} onChange={(e) => setName(e.target.value)} />
       </div>
-      <p className="tbx-hint">Inputs are taken for the extent of the area of influence (its bounding box plus 1 km) and put in its UTM zone, so distances and areas are in metres. Use Clip to keep only what is inside the area.</p>
+      <p className="tbx-hint">{tool.note ?? "Inputs are taken for the extent of the area of influence (its bounding box plus 1 km) and put in its UTM zone, so distances and areas are in metres. Use Clip to keep only what is inside the area."}</p>
       <div className="tbx-actions">
         <button type="button" className="btn btn-dark" disabled={!canRun || busy} onClick={run} title={canRun ? undefined : "Only the project's owner or a reviewer can run tools"}>
           {busy ? <LoaderCircle className="spin" aria-hidden="true" /> : <Play aria-hidden="true" />}Run
@@ -254,14 +279,14 @@ function LayerPicker({ id, param, options, value, onChange }: {
 }
 
 /* ------------------------------------------------------------------ results */
-function Results({ code, runs, loading, shown, onShow, onHide, onRunDeleted }: {
+function Results({ code, runs, loading, shown, onShow, onHide, onRunDeleted, openId, setOpenId }: {
   code: string; runs?: ToolRunT[]; loading: boolean; shown: ToolLayer[];
   onShow: (l: ToolLayer) => void; onHide: (id: string) => void; onRunDeleted: (run: number) => void;
+  openId: number | null; setOpenId: (id: number | null) => void;
 }) {
   const confirm = useConfirm();
   const toast = useToast();
   const qc = useQueryClient();
-  const [openId, setOpenId] = useState<number | null>(null);
   const [selecting, setSelecting] = useState(false);
   const [picked, setPicked] = useState<Set<number>>(new Set());
   if (loading) return <p className="muted">Loading results…</p>;
@@ -299,11 +324,19 @@ function Results({ code, runs, loading, shown, onShow, onHide, onRunDeleted }: {
     } catch (e) { toast(e instanceof ApiError ? e.message : "Couldn't rename.", "error"); }
   }
 
+  async function stop(r: ToolRunT) {
+    try {
+      await api(`/api/toolbox/runs/${r.id}/cancel/`, { method: "POST" });
+      qc.invalidateQueries({ queryKey: ["tb-runs", code] });
+    } catch (e) { toast(e instanceof ApiError ? e.message : "Couldn't stop it.", "error"); }
+  }
+
   const layerOf = (r: ToolRunT, o: Output): ToolLayer => ({
     id: `${r.id}:${o.name}`, run: r.id, name: r.outputs.length > 1 ? `${r.name} · ${o.title}` : r.name, source: `${r.tool_title} · #${r.id}`,
     kind: o.kind === "raster" ? "raster" : "vector",
     url: toolFileUrl(r.id, o.kind === "raster" ? o.preview! : o.geojson!), bounds: o.bounds,
-    legend: o.kind === "raster" ? o.legend ?? [] : [], color: o.style?.color,
+    legend: o.kind === "raster" ? o.legend ?? [] : o.style?.property ? legendSwatches(o.style).map((s) => ({ color: s.color, label: s.label ?? "" })) : [],
+    color: o.style?.color, style: o.style?.property ? o.style : undefined,
     download: toolFileUrl(r.id, o.file), downloadLabel: o.kind === "raster" ? "GeoTIFF" : "GeoPackage",
     opacity: 0.85, visible: true,
   });
@@ -333,6 +366,8 @@ function Results({ code, runs, loading, shown, onShow, onHide, onRunDeleted }: {
                   <strong>{r.name}</strong>
                   <span>{r.tool_title} · #{r.id} · {when(r.created)}{r.size_bytes ? ` · ${fmtBytes(r.size_bytes)}` : ""}</span>
                 </button>
+                {ACTIVE.has(r.status) && (r.progress ?? 0) > 0 && <span className="muted small">{r.progress}%</span>}
+                {ACTIVE.has(r.status) && (r.can_stop) && <button type="button" className="link-btn small" disabled={r.stopping} onClick={() => stop(r)}>{r.stopping ? "Stopping…" : "Stop"}</button>}
                 {r.status === "done" && r.outputs.filter((o) => o.kind === "vector" || o.kind === "raster").map((o) => {
                   const id = `${r.id}:${o.name}`;
                   const on = shownIds.has(id);

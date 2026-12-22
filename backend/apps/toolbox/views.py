@@ -8,6 +8,7 @@ Toolbox API.
     GET    /api/toolbox/runs/<id>/                   one run, with outputs and log
     PATCH  /api/toolbox/runs/<id>/                   {name}
     DELETE /api/toolbox/runs/<id>/
+    POST   /api/toolbox/runs/<id>/cancel/            stop a queued or running tool
     POST   /api/toolbox/runs/delete/                 {ids: [...]}
     GET    /api/toolbox/runs/<id>/files/<name>       an output file (?download=1)
     GET    /api/toolbox/<code>/uploads/              files uploaded for the Toolbox
@@ -34,7 +35,7 @@ from .tasks import enqueue
 
 MAX_UPLOAD_BYTES = 200 * 1024 * 1024
 VECTOR_EXT = {".geojson", ".json", ".gpkg", ".kml", ".kmz", ".zip", ".shp", ".fgb", ".gml", ".gpx", ".parquet"}
-RASTER_EXT = {".tif", ".tiff", ".vrt", ".img", ".asc"}
+RASTER_EXT = {".tif", ".tiff", ".img", ".asc"}   # no .vrt: it can point at other files on the server
 TABLE_EXT = {".csv", ".txt", ".tsv"}
 
 
@@ -59,7 +60,8 @@ def _run_dict(t, user, detail=False):
     d = {"id": t.pk, "project": t.project.code, "tool": t.tool, "tool_title": t.tool_title, "engine": t.engine,
          "name": t.name, "status": t.status, "error": t.error, "created": t.created.isoformat(),
          "finished": t.finished.isoformat() if t.finished else None, "created_by": _person(t.created_by),
-         "size_bytes": t.size_bytes, "outputs": t.outputs, "can_delete": _can_manage(user, t) and t.status != "running"}
+         "size_bytes": t.size_bytes, "progress": t.progress, "stopping": t.cancel and t.status == "running", "outputs": t.outputs, "can_delete": _can_manage(user, t) and t.status != "running",
+         "can_stop": _can_manage(user, t) and t.status in ("queued", "running")}
     if detail:
         d.update({"params": t.params, "inputs": t.inputs, "report": t.report, "log": t.log})
     return d
@@ -153,6 +155,22 @@ def run_detail(request, run_id):
     if t.status == "running":
         return error("This tool is still running. Wait until it ends, then delete it.")
     return JsonResponse({"deleted": [_delete_run(request.user, t)]})
+
+
+@require_POST
+def run_cancel(request, run_id):
+    """A queued run stops at once, a running one at its next step."""
+    from django.utils import timezone
+    t = ToolRun.objects.select_related("project", "created_by").filter(pk=run_id).first()
+    if t is None or not can_view(request.user, t.project):
+        return error("Run not found.", status=404)
+    if not _can_manage(request.user, t):
+        return error("You can only stop runs you made (reviewers can stop any).", status=403)
+    if not ToolRun.objects.filter(pk=t.pk, status="queued").update(
+            status="failed", cancel=True, error="Stopped before it started.", finished=timezone.now()):
+        ToolRun.objects.filter(pk=t.pk, status="running").update(cancel=True)
+    t.refresh_from_db()
+    return JsonResponse({"run": _run_dict(t, request.user)})
 
 
 @require_POST

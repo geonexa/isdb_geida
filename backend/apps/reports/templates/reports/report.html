@@ -32,22 +32,11 @@
 <main class="doc">
 
 <section class="cover">
-  <div class="cover-band">
-    <div class="cover-logos"><img src="{{ isdb_logo }}" alt="Islamic Development Bank"><img src="{{ geida_logo }}" alt="GEIDA"></div>
-    <p class="cover-kicker">{{ project.code }} · {{ project.country }}</p>
+  <div class="cover-photo" style="background-image: url({{ cover_photo }})">
     <h1 class="cover-title">{{ report.title }}</h1>
-    {% if report.subtitle %}<p class="cover-subtitle">{{ report.subtitle }}</p>{% endif %}
-    <p class="cover-project">{{ project.title }}</p>
+    <p class="cover-subtitle">{{ report.subtitle|default:project.title }}</p>
   </div>
-  {% if area_map %}
-  <figure class="cover-map"{% if imaps.base.area %} data-imap="cover"{% endif %}>{% if imaps.base.area %}<div class="imap" hidden></div>{% if cover_globe %}<div class="imap-globe" hidden>{{ cover_globe|safe }}</div>{% endif %}{% endif %}<div class="smap">{{ area_map|safe }}</div><figcaption>Area of influence{% if project.area %}: {{ project.area.km2|floatformat:"0" }} km²{% endif %}</figcaption></figure>
-  {% endif %}
-  <dl class="cover-meta">
-    <div><dt>Date</dt><dd>{{ report.date }}</dd></div>
-    {% if report.author %}<div><dt>Prepared by</dt><dd>{{ report.author }}</dd></div>{% endif %}
-    <div><dt>Analyses</dt><dd>{{ sections|length }}</dd></div>
-    <div><dt>Produced with</dt><dd>GEIDA, IsDB Geoinformatics Data Platform</dd></div>
-  </dl>
+  <div class="cover-logos"><img src="{{ isdb_logo }}" alt="Islamic Development Bank"><img src="{{ geida_logo }}" alt="GEIDA"></div>
 </section>
 
 {% if mode == "pdf" %}
@@ -59,6 +48,12 @@
     {% for s in sections %}<li><a href="#run-{{ s.run }}">{{ forloop.counter }}. {{ s.title }}</a></li>{% endfor %}
     {% if options.annex %}<li><a href="#annex">Annex</a></li>{% endif %}
   </ol>
+  <dl class="doc-meta">
+    <div><dt>Project</dt><dd>{{ project.code }} · {{ project.title }}</dd></div>
+    <div><dt>Country</dt><dd>{{ project.country }}</dd></div>
+    <div><dt>Date</dt><dd>{{ report.date }}</dd></div>
+    {% if report.author %}<div><dt>Prepared by</dt><dd>{{ report.author }}</dd></div>{% endif %}
+  </dl>
 </section>
 {% endif %}
 
@@ -80,6 +75,11 @@
   {% else %}
   <p class="muted">No analyses are included in this report yet.</p>
   {% endif %}
+  {% if not options.project %}
+  {% if area_map %}
+  <figure class="map area-map"{% if imaps.base.area %} data-imap="cover"{% endif %}>{% if imaps.base.area %}<div class="imap" hidden></div>{% if cover_globe %}<div class="imap-globe" hidden>{{ cover_globe|safe }}</div>{% endif %}{% endif %}<div class="smap">{{ area_map|safe }}</div><figcaption><strong>Figure 1.</strong> Area of influence{% if project.area %}: {{ project.area.km2|floatformat:"0" }} km²{% endif %}.</figcaption></figure>
+  {% endif %}
+  {% endif %}
 </section>
 
 {% if options.project %}
@@ -97,6 +97,9 @@
     </div>
     {% endif %}
   </div>
+  {% if area_map %}
+  <figure class="map area-map"{% if imaps.base.area %} data-imap="cover"{% endif %}>{% if imaps.base.area %}<div class="imap" hidden></div>{% if cover_globe %}<div class="imap-globe" hidden>{{ cover_globe|safe }}</div>{% endif %}{% endif %}<div class="smap">{{ area_map|safe }}</div><figcaption><strong>Figure 1.</strong> Area of influence{% if project.area %}: {{ project.area.km2|floatformat:"0" }} km²{% endif %}.</figcaption></figure>
+  {% endif %}
   {% if project.indicators %}
   <h3>Results framework</h3>
   <table class="data">
@@ -174,9 +177,13 @@
   </table>
   {% endif %}
   <h3>About this report</h3>
-  <p>This report was generated with GEIDA, the IsDB Geoinformatics Data Platform, on {{ report.date }}{% if report.generated_by %} by {{ report.generated_by }}{% endif %}. Each analysis section comes from a recorded GEIDA run (number, date, settings and data are given with it), computed for the project's area of influence. Figures are copied into the report when it is generated, so later changes to the project or its runs don't change this version.</p>
-  <p>Maps: {{ area_map_attribution }}. Map projection Web Mercator; scale bars are true at the map's centre.</p>
-  <p class="small muted">Values from satellite and global datasets are estimates with the resolution and dates stated; check them against local information before using them for decisions. Boundaries shown do not imply any judgement by the Islamic Development Bank on the legal status of any territory.</p>
+  <p>This report was generated with GEIDA, the IsDB Geoinformatics Data Platform, on {{ report.date }}. Each analysis section comes from a recorded GEIDA run, computed for the project's area of influence.</p>
+  <p>This report is generated using publicly available satellite imagery and global geospatial datasets, together with project information recorded in GEIDA.{% if datasets %} The sources are listed under "Data sources" above.{% endif %}</p>
+  <h3>Disclaimer</h3>
+  <p>The results are estimates that depend on the resolution, date and accuracy of the source data. They are intended to support project planning and review, and do not replace field surveys, engineering studies or official statistics. They should be checked against local information before being used for decisions.</p>
+  <p>The boundaries, names and designations shown on the maps do not imply any judgement by the Islamic Development Bank on the legal status of any territory.</p>
+  <h3>Maps</h3>
+  <p>{{ area_map_attribution }}. Map projection: Web Mercator. Scale bars are true at the map's centre.</p>
 </section>
 {% endif %}
 

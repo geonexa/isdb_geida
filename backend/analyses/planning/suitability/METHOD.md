@@ -25,18 +25,22 @@ of influence.
    - Population density: WorldPop 2025 people per km² over 1 km blocks (so a single house doesn't make a
      cell "dense").
    - Distances: straight-line distance in km from each cell to the nearest OpenStreetMap feature, counting
-     features up to 10 km outside the area. Where there is none within 10 km, the distance counts as over
-     10 km.
+     features inside the area and up to 10 km outside it. Where there is none within 10 km of the area, the
+     distance counts as over 10 km. If OpenStreetMap can't be read, the run stops rather than guess.
 4. **Test.** Each condition gives met / not met for every cell. A cell with no data for a layer counts as not
    meeting that condition.
 5. **Score.** Score = the sum of the weights of the conditions a cell meets, as a share of all weights (0–100%).
    If every condition is a must-have with no weight, the score is 100% where all are met.
-6. **Classes.** Not suitable (fails a must-have), low (under 50%), moderate (50–74%), high (75–99%), all
+6. **Open water.** Lakes and wide rivers (permanent water in ESA WorldCover) are left out unless you untick
+   *Leave out open water*: water is flat, so it would pass a slope condition. Keep it for floating solar, fish
+   farming or ports.
+7. **Classes.** Open water, not suitable (fails a must-have), low (under 50%), moderate (50–74%), high (75–99%), all
    conditions met (100%).
-7. **Suitable land and sites.** Cells not excluded and scoring at least the chosen score (default 75%) are
+8. **Suitable land and sites.** Cells not excluded and scoring at least the chosen score (default 75%) are
    suitable. Touching suitable cells (8 neighbours) form sites; sites at least the smallest size (default
-   0.5 km²) are listed, largest first, with their area, mean score and centre, and drawn on the map.
-8. **Summary.** Area and share per class; for each condition the area that meets it (to see which condition
+   0.5 km²) are listed, largest first, with their area, mean score, centre and the conditions that less than
+   half of the site meets, and drawn on the map.
+9. **Summary.** Area and share per class; for each condition the area that meets it (to see which condition
    limits the result); suitable and excluded land per administrative unit.
 
 ## Data
@@ -52,7 +56,7 @@ of influence.
 | Travel time to cities | Malaria Atlas Project (Weiss et al. 2018) | ~1 km | 2015 | CC BY 4.0 |
 | Roads, rivers, places, power lines, schools, health | OpenStreetMap | Vector | Current snapshot | ODbL |
 
-Only the layers used by your conditions are read.
+Only the layers used by your conditions are read, and the land cover to leave out open water.
 
 ## Outputs
 
@@ -64,7 +68,7 @@ Only the layers used by your conditions are read.
 | `criteria` | Each condition with its weight and the area meeting it |
 | `classes` | Area per suitability class |
 | `per_zone` | Suitable and excluded land per administrative unit |
-| `sites` | The largest sites: area, mean score, centre |
+| `sites` | The largest sites: area, mean score, conditions mostly missed, centre |
 | `suitability`, `score` | Class map and score map (GeoTIFF + map) |
 | `site_polygons` | Site outlines (map, GeoJSON) |
 
@@ -74,6 +78,9 @@ Only the layers used by your conditions are read.
   different limits and weights to grade a layer (e.g. ≤ 5° weight 20 and ≤ 10° weight 10).
 - Rainfall is at about 5 km and travel time at about 1 km; on a 30 m grid their limits fall along coarse
   blocks.
-- Distances are straight lines, not along roads or paths, and depend on how complete OpenStreetMap is.
+- Distances are straight lines, not along roads or paths, and depend on how complete OpenStreetMap is. Above
+  10 km, a nearer feature farther outside the area may exist: use limits up to 10 km.
+- Where most land is suitable, touching cells form one very large site. Stricter limits, more must-haves or a
+  higher score split it into sites that can be compared.
 - The result ranks land by your conditions; it isn't a feasibility study. Check sites on imagery and on the
   ground (land tenure, soils, flood risk, protected areas).

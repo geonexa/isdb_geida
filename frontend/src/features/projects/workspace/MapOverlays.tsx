@@ -296,7 +296,7 @@ export function TableDrawer({ table, onClose }: { table: TableOut; onClose: () =
   return (
     <section className={`pw-drawer${tall ? " is-tall" : ""}`} aria-label={table.title}>
       <header>
-        <h3>{table.title} <span className="muted small">{table.rows.length} rows</span></h3>
+        <h3>{table.title} <span className="muted small">{table.rows.length} row{table.rows.length === 1 ? "" : "s"}</span></h3>
         <button type="button" className="btn btn-outline btn-sm" onClick={csv}><Download aria-hidden="true" />CSV</button>
         <button type="button" className="icon-btn" aria-label={tall ? "Shrink" : "Expand"} onClick={() => setTall((v) => !v)}>{tall ? <Minimize2 aria-hidden="true" /> : <Maximize2 aria-hidden="true" />}</button>
         <button type="button" className="icon-btn" aria-label="Close table" onClick={onClose}><X aria-hidden="true" /></button>

@@ -1,0 +1,43 @@
+id: utility_networks
+version: 0.1.0
+title: Telecoms, water and pipelines
+question: Which telecom towers, water works and pipelines are in or near the area?
+description: >
+  Maps the telecom towers and exchanges, the water works, water towers, reservoirs, pumping stations and
+  wastewater plants, and the pipelines (water, sewage, gas, oil and fuel) in the area and up to a chosen
+  distance around it, with the nearest of each and totals per administrative unit. From OpenStreetMap.
+status: experimental
+category: infrastructure
+themes: [infrastructure, water, urban]
+phases: [preparation]
+cri: []
+inputs:
+  required:
+    - {name: telecoms, type: vector_point, default: osm_telecoms, label: "Telecom towers and exchanges (OpenStreetMap)", color: "#7048E8"}
+    - {name: water_utilities, type: vector_point, default: osm_water_utilities, label: "Water and wastewater works (OpenStreetMap)", color: "#1971C2"}
+    - {name: pipelines, type: vector_line, default: osm_pipelines, label: "Pipelines (OpenStreetMap)", color: "#E8590C"}
+parameters:
+  - {name: networks, type: choice, default: all, label: Show,
+     choices: [{value: all, label: "Telecoms, water and pipelines"}, {value: telecoms, label: Telecoms only}, {value: water, label: Water and wastewater only}, {value: pipelines, label: Pipelines only}]}
+  - {name: around_km, type: number, default: 25, min: 0, max: 200, label: Also look around the area (km)}
+  - {name: zone_level, type: choice, default: 2, label: Summarise by,
+     choices: [{value: 1, label: Province / region (level 1)}, {value: 2, label: District (level 2)}, {value: 3, label: Sub-district (level 3)}]}
+outputs:
+  - {type: metric, name: telecoms, optional: true}
+  - {type: metric, name: water, optional: true}
+  - {type: metric, name: pipeline_km, optional: true}
+  - {type: metric, name: nearest_*, optional: true}
+  - {type: table, name: nearest}
+  - {type: table, name: by_kind}
+  - {type: table, name: sites_list, optional: true}
+  - {type: table, name: pipes, optional: true}
+  - {type: table, name: per_zone}
+  - {type: vector, name: sites, optional: true}
+  - {type: vector, name: pipelines_map, optional: true}
+  - {type: file, name: csv}
+limits: {max_area_km2: 50000}
+runtime: under a minute; one to three minutes the first time a country is used
+citations: ["© OpenStreetMap contributors (ODbL)"]
+steps:
+  - read: OpenStreetMap telecom sites, water and wastewater works and pipelines in and around the area
+  - measure: number of sites and km of pipeline in the area and per unit, distance to the nearest of each

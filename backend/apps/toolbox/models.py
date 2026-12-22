@@ -22,6 +22,8 @@ class ToolRun(models.Model):
     params = models.JSONField(default=dict)           # values typed in the form
     inputs = models.JSONField(default=dict)           # {param: ref or [refs]} (see inputs.py)
     status = models.CharField(max_length=10, choices=STATUS, default="queued", db_index=True)
+    progress = models.PositiveSmallIntegerField(default=0)   # percent, for tools that report it
+    cancel = models.BooleanField(default=False)              # someone asked to stop it
     error = models.TextField(blank=True)
     log = models.TextField(blank=True)
     outputs = models.JSONField(default=list)          # [{name, title, kind, file, ...}]

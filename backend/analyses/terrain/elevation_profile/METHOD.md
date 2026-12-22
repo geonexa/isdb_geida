@@ -6,10 +6,11 @@
 
 1. The Copernicus DEM GLO-30 is clipped to the area of influence and reprojected to the area's
    UTM zone (30 m pixels; larger areas are read at a coarser resolution, reported in the log).
-2. Pixels whose centre lies inside the area are kept.
+2. Pixels whose centre lies inside the area are kept. Sea (exactly 0 m in the elevation model) is left out.
 3. Lowest, mean and highest elevation are computed over those pixels.
-4. Hypsometry: the elevation range is split into equal bands (rounded to a readable step,
-   about the number of bands chosen) and the area of each band is counted.
+4. The land is grouped into elevation ranges of equal size, chosen in the settings or picked
+   automatically (a readable size giving about eight ranges), and the area of each is counted.
+   A size giving more than 25 ranges is replaced by a larger one, stated under the table.
 5. The same statistics are computed per administrative unit.
 
 ## Data
@@ -23,7 +24,7 @@
 | Output | Meaning |
 |---|---|
 | `min_elevation`, `mean_elevation`, `max_elevation` | Over the area of influence, metres above sea level |
-| `bands` | Area (km²) and share (%) per elevation band |
+| `ranges` | Area (km²) and share (%) per elevation range; the map legend shows the same ranges |
 | `per_zone` | Lowest, mean and highest elevation and area per administrative unit |
 | `elevation` | Elevation map (GeoTIFF values and map preview) |
 

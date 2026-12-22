@@ -178,23 +178,12 @@ class ProjectSatelliteTests(TestCase):
     def setUp(self):
         self.client.force_login(self.owner)
 
-    def test_lists_layers_no_analysis_uses_with_their_category(self):
-        from apps.analysis.core.registry import read_planned
-        from . import project_rs
-
-        planned = {a["id"]: a["category"] for a in read_planned(built=set())}
-        for layer, (cat, analysis) in project_rs.ANALYSIS_LAYERS.items():   # each points at a planned analysis
-            self.assertEqual(planned.get(analysis), cat, layer)
+    def test_lists_only_animations(self):
+        """No catalogue layer is listed as plain data: their values reach the project through analyses."""
         groups = self.client.get("/api/projects/UGA1072/satellite/").json()["groups"]
         layers = {l["id"]: l for g in groups for l in g["layers"]}
-        self.assertEqual((layers["eta"]["category"], layers["eta"]["analysis"]), ("water", "evapotranspiration"))
-        self.assertEqual(layers["surface-water"]["analysis"], "surface_water")
-        self.assertEqual((layers["irrigation"]["category"], layers["irrigation"]["analysis"]), ("land", "cropland_irrigation"))
-        for covered in ("hillshade", "slope", "elevation", "landcover", "biomass-global", "ftw-fields", "population"):
-            self.assertNotIn(covered, layers)   # reached through their analyses
-        self.assertNotIn("biomass", layers)  # WaPOR L2: analyses use L1 only
-        self.assertNotIn("temperature", layers)  # planned
-        self.assertNotIn("member-countries", layers)
+        self.assertEqual(list(layers), ["wayback"])
+        self.assertEqual((layers["wayback"]["category"], layers["wayback"]["animation"]["title"]), ("monitoring", "Satellite image animation"))
 
     def test_needs_access_and_an_area(self):
         self.client.logout()
@@ -226,10 +215,12 @@ class ProjectSatelliteTests(TestCase):
         self.assertTrue(0 < (alpha > 0).sum() < alpha.size)
 
     def test_continuous_layers_offer_palette_and_range(self):
-        layers = {l["id"]: l for g in self.client.get("/api/projects/UGA1072/satellite/").json()["groups"] for l in g["layers"]}
-        self.assertEqual(layers["eta"]["style"]["cmap"], "gnbu")
-        self.assertEqual(layers["eta"]["style"]["range"], [0, 1500])
-        self.assertNotIn("style", layers["irrigation"])  # classes keep their own colours
+        from . import project_rs
+
+        style = project_rs._style_info(LAYERS["eta"])["style"]
+        self.assertEqual(style["cmap"], "gnbu")
+        self.assertEqual(style["range"], [0, 1500])
+        self.assertNotIn("style", project_rs._style_info(LAYERS["landcover"]))  # classes keep their own colours
 
     def test_palette_and_range_reach_the_tile_server(self):
         r = self.client.get("/api/projects/UGA1072/satellite/eta/tiles/?year=2024&cmap=viridis_r&range=0,900").json()
@@ -248,7 +239,7 @@ class ProjectSatelliteTests(TestCase):
         self.assertIn("{year}", ftw["pmtiles"]["url"])
         self.assertEqual([l["source_layer"] for l in ftw["pmtiles"]["layers"]], ["cells", "fields"])
         self.assertEqual(ftw["legend"]["type"], "ramp")  # field density, as in the FTW app
-        self.assertNotIn("ftw-fields", project_rs.ANALYSIS_LAYERS)
+        self.assertNotIn("ftw-fields", project_rs.ANIMATIONS)
         # Read by the browser from the archive: no GEIDA tiles or GeoTIFF.
         self.assertEqual(self.client.get("/api/projects/UGA1072/satellite/ftw-fields/tiles/?year=2025").status_code, 400)
         self.assertEqual(self.client.get("/api/projects/UGA1072/satellite/ftw-fields/download/?year=2025").status_code, 400)
@@ -257,7 +248,7 @@ class ProjectSatelliteTests(TestCase):
         from . import project_rs
 
         layers = {l["id"]: l for g in self.client.get("/api/projects/UGA1072/satellite/").json()["groups"] for l in g["layers"]}
-        self.assertEqual(layers["eta"]["phases"], ["preparation", "implementation", "completion"])  # default: all
+        self.assertEqual(layers["wayback"]["phases"], ["preparation", "implementation", "completion"])  # default: all
         self.assertEqual(project_rs._phases({"phases": ["completion", "nonsense"]}), ["completion"])
 
     def test_bad_palette_or_range_is_a_400(self):
@@ -345,9 +336,8 @@ class ProjectViewOnlyTests(TestCase):
     def test_listed_with_view_only_flag_and_no_download(self):
         groups = self.client.get("/api/projects/UGA1072/satellite/").json()["groups"]
         layers = {l["id"]: l for g in groups for l in g["layers"]}
-        self.assertTrue(layers["ndvi"]["view_only"])
-        self.assertEqual(layers["ndvi"]["period_label"], "Month")
-        self.assertNotIn("view_only", layers["eta"])
+        self.assertTrue(layers["wayback"]["view_only"])
+        self.assertTrue(layers["wayback"]["period_label"])
         r = self.client.get("/api/projects/UGA1072/satellite/ndvi/download/")
         self.assertEqual(r.status_code, 400)
         self.assertIn("view only", r.json()["error"])

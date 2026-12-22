@@ -219,9 +219,9 @@ def vector_svg(frame, geojson_path, style):
         gt = geom.geom_type
         if gt in ("Point", "MultiPoint"):
             points += 1
-            r = 2.2 if len(feats) > 2000 else 3.6
+            r = 2.2 if len(feats) > 2000 else 3.6 if len(feats) > 50 else 1.3 * (style.get("radius") or 5)
             for p in getattr(geom, "geoms", [geom]):
-                out.append(f'<circle cx="{p.x:.1f}" cy="{p.y:.1f}" r="{r}" fill="{color}" stroke="#fff" stroke-width="0.8"/>')
+                out.append(f'<circle cx="{p.x:.1f}" cy="{p.y:.1f}" r="{r}" fill="{color}" stroke="#fff" stroke-width="{0.8 if r < 5 else 2}"/>')
             continue
         geom = shapely.simplify(geom, 0.6)
         if geom.is_empty:
@@ -394,9 +394,10 @@ def furniture(frame, attribution):
     return scale + north + attr
 
 
-def map_svg(area, basemap="satellite", raster=None, vector=None, bbox=None, dim=True, globe=None):
+def map_svg(area, basemap="satellite", raster=None, vector=None, bbox=None, dim=True, globe=None, marks=()):
     """
     One map: area (ProjectArea or None), raster=(png_path, bounds) and/or vector=(geojson_path, style).
+    marks: [(geojson_path, style, title)] drawn on top, e.g. the start and end of a line; they join the legend.
     globe: the country's ISO3 to add a globe locator (top left), as the print layout's overview map.
     Returns {"svg", "legend" (vector rows), "width", "height"}.
     """
@@ -419,6 +420,11 @@ def map_svg(area, basemap="satellite", raster=None, vector=None, bbox=None, dim=
     if vector and Path(vector[0]).exists():
         svg, legend = vector_svg(frame, vector[0], vector[1])
         parts.append(svg)
+    for path, style, title in marks:
+        if Path(path).exists():
+            svg, rows = vector_svg(frame, path, style)
+            parts.append(svg)
+            legend = legend + [{**r, "label": r["label"] or title} for r in rows]
     attribution = BASEMAPS.get(basemap, BASEMAPS["light"])["attribution"]
     parts.append(furniture(frame, attribution))
     globe_alone = ""

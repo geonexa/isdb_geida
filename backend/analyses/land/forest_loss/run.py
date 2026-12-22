@@ -15,7 +15,7 @@ def _span(a, b):
 
 def run(ctx):
     thr = float(ctx.params["threshold"])
-    y0 = int(ctx.params["from_year"])
+    y0 = int(ctx.period("from_year"))
     cover = ctx.raster("treecover")
     ctx.progress(30)
     loss = ctx.raster("lossyear")

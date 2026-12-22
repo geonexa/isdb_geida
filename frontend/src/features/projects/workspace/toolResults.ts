@@ -4,6 +4,8 @@
  */
 import { useCallback, useState } from "react";
 
+import type { VectorStyle } from "@/features/projects/types";
+
 export type ToolLegendItem = { label: string; color: string };
 export type ToolLayer = {
   /** `${runId}:${outputName}` */
@@ -11,6 +13,8 @@ export type ToolLayer = {
   /** PNG preview (raster) or GeoJSON (vector) on the server. */
   url: string; bounds?: [number, number, number, number];
   legend: ToolLegendItem[]; color?: string;
+  /** Colours by an attribute (zonal statistics); without it the layer has one colour. */
+  style?: VectorStyle;
   /** Download link (GeoTIFF or GeoPackage). */
   download: string; downloadLabel: string;
   opacity: number; visible: boolean;

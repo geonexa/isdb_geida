@@ -38,8 +38,8 @@ if ! $BACKEND_ONLY; then
 fi
 
 log "Restarting services"
-sudo systemctl restart geida-api geida-worker
+sudo systemctl restart geida-api geida-worker geida-worker-heavy
 sudo systemctl reload apache2
-systemctl --no-pager --lines=0 status geida-api geida-worker
+systemctl --no-pager --lines=0 status geida-api geida-worker geida-worker-heavy
 
 log "Deployed $(git -C "$REPO_DIR" rev-parse --short HEAD)"

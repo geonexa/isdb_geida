@@ -9,6 +9,7 @@ import { Protocol } from "pmtiles";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type React from "react";
 
+import { formatView, parseView } from "@/shared/map/view";
 import type { BBox, VectorStyle } from "@/features/projects/types";
 import type { PmtilesDef } from "@/features/projects/workspace/satellite";
 import { colorExpr, radiusExpr, widthExpr } from "@/features/projects/vectorStyle";
@@ -53,12 +54,8 @@ export type MapProps = {
   units?: FeatureCollection | null;
   selectedUnits?: string[];
   onUnitClick?: (gid: string) => void;
-  /** Polygon being drawn, as [lon, lat] vertices. */
-  drawCoords?: [number, number][];
-  /** Buffer centre. */
-  marker?: [number, number] | null;
-  onMapClick?: (lngLat: [number, number]) => void;
-  cursor?: "crosshair" | "pointer" | "";
+  /** A drawing tool is on (shared/map/draw): clicks belong to it, not to the layers. */
+  drawing?: boolean;
   /** Raster previews (PNG) drawn under the area outline, e.g. analysis results. */
   images?: { id: string; url: string; bounds: [number, number, number, number]; opacity?: number }[];
   /** Raster tile layers (satellite data), drawn under analysis results and the area outline. */
@@ -79,11 +76,20 @@ export type MapProps = {
   children?: React.ReactNode;
   /** The MapLibre map once its layers are in place (null on unmount), e.g. for map export. */
   onMap?: (map: maplibregl.Map | null) => void;
+  /**
+   * The position kept in the page's address (shared/map/view.ts), which the map starts at instead of the box to fit;
+   * null: fitted. onView is told when it changes. `viewFor`: what the page shows (the open run), so a kept position
+   * holds until something else is opened. `viewStep`: changes when the browser's Back or Forward chose the position.
+   */
+  view?: string | null;
+  onView?: (v: string | null) => void;
+  viewFor?: number | null;
+  viewStep?: string | null;
   /** Adds an "Export map" button below the fullscreen and search buttons. */
   onExport?: () => void;
 };
 
-/** MapLibre map for project onboarding: area display, drawing, admin-unit picking. */
+/** MapLibre map of the project pages: area, admin-unit picking and layers. The drawing toolbox goes on top as a child. */
 export function ProjectMap(props: MapProps) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
@@ -93,18 +99,31 @@ export function ProjectMap(props: MapProps) {
   const handlers = useRef(props);
   handlers.current = props;
   const popup = useRef<maplibregl.Popup | null>(null);
+  /** The position last put in, or taken from, the address; and what it was kept for. */
+  const lastView = useRef(parseView(props.view) ? props.view! : null);
+  const heldFor = useRef(lastView.current ? { what: props.viewFor } : null);
+  const restoring = useRef(false);
+  /** Where the last fit left the map. */
+  const fittedAt = useRef<string | null>(null);
   /** Paint last applied per vector layer (JSON of its style). */
   const painted = useRef(new Map<string, string>());
 
   useEffect(() => {
     if (!el.current) return;
+    const start = parseView(lastView.current);
     const m = new maplibregl.Map({
       container: el.current,
       style: INITIAL_STYLE,
-      center: [30, 15],
-      zoom: 2.2,
+      center: start?.center ?? [30, 15],
+      zoom: start?.zoom ?? 2.2,
       attributionControl: { compact: true },
       dragRotate: false,
+    });
+    // Narrow maps start with the credits folded into their (i) button; open, they cover the bottom of the map.
+    if (el.current.clientWidth < 640) m.once("idle", () => {
+      const credits = m.getContainer().querySelector(".maplibregl-ctrl-attrib");
+      credits?.classList.remove("maplibregl-compact-show");
+      credits?.removeAttribute("open");
     });
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
     m.addControl(new maplibregl.FullscreenControl(), "top-right");
@@ -116,8 +135,21 @@ export function ProjectMap(props: MapProps) {
       addLayers(m); setReady(true); handlers.current.onMap?.(m);
       if (import.meta.env.DEV) (window as unknown as { geidaProjectMap?: maplibregl.Map }).geidaProjectMap = m; // for debugging in the console
     });
+    m.on("moveend", (e: maplibregl.MapLibreEvent & { fit?: boolean }) => {
+      if (restoring.current) return;
+      const c = m.getCenter().wrap();
+      const at = formatView(m.getZoom(), c.lat, c.lng);
+      if (e.fit) fittedAt.current = at;
+      else if (at !== fittedAt.current) userMoved.current = true;
+      // Fitted (also after a resize, which doesn't move the map): nothing to keep.
+      const now = at === fittedAt.current ? null : at;
+      if (now === lastView.current) return;
+      lastView.current = now;
+      handlers.current.onView?.(now);
+    });
     m.on("click", (e: MapLayerMouseEvent) => {
       const h = handlers.current;
+      if (h.drawing) { popup.current?.remove(); return; }
       if (h.onUnitClick && m.getLayer("units-fill")) {
         const f = m.queryRenderedFeatures(e.point, { layers: ["units-fill"] })[0];
         if (f) { h.onUnitClick(String(f.properties?.gid)); return; }
@@ -128,7 +160,11 @@ export function ProjectMap(props: MapProps) {
       }
       // Analysis layers: show the clicked feature's attributes (OSM tags and computed values).
       const vecLayers = (m.getStyle().layers ?? []).map((l) => l.id).filter((id) => id.startsWith("vec-"));
-      const hit = vecLayers.length && !h.onMapClick ? m.queryRenderedFeatures(e.point, { layers: vecLayers })[0] : undefined;
+      // Thin lines and small points are hard to hit exactly: look a few pixels around when nothing is right under the click.
+      const { x, y } = e.point, near = 4;
+      const hit = vecLayers.length
+        ? m.queryRenderedFeatures(e.point, { layers: vecLayers })[0] ?? m.queryRenderedFeatures([[x - near, y - near], [x + near, y + near]], { layers: vecLayers })[0]
+        : undefined;
       if (hit) {
         const src = String(hit.source);
         const title = h.vectors?.find((v) => `vec-${v.id}` === src)?.title ?? "";
@@ -138,11 +174,10 @@ export function ProjectMap(props: MapProps) {
         return;
       }
       popup.current?.remove();
-      h.onMapClick?.([e.lngLat.lng, e.lngLat.lat]);
     });
     for (const layer of ["units-fill", "points"]) {
-      m.on("mouseenter", layer, () => { m.getCanvas().style.cursor = "pointer"; });
-      m.on("mouseleave", layer, () => { m.getCanvas().style.cursor = handlers.current.cursor ?? ""; });
+      m.on("mouseenter", layer, () => { if (!handlers.current.drawing) m.getCanvas().style.cursor = "pointer"; });
+      m.on("mouseleave", layer, () => { if (!handlers.current.drawing) m.getCanvas().style.cursor = ""; });
     }
     map.current = m;
     return () => { handlers.current.onMap?.(null); m.remove(); map.current = null; setReady(false); };
@@ -194,24 +229,6 @@ export function ProjectMap(props: MapProps) {
       features: data.features.map((f: Feature) => ({ ...f, properties: { ...f.properties, selected: sel.has(String(f.properties?.gid)) } })),
     });
   }, [props.units, props.selectedUnits, ready]);
-  useEffect(() => {
-    const c = props.drawCoords ?? [];
-    const features: Feature[] = c.map((p) => ({ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: p } }));
-    if (c.length >= 2) {
-      features.push({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: c.length >= 3 ? [...c, c[0]] : c } });
-    }
-    if (c.length >= 3) {
-      features.push({ type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [[...c, c[0]]] } });
-    }
-    set("draw", { type: "FeatureCollection", features });
-  }, [props.drawCoords, ready]);
-  useEffect(() => {
-    set("marker", props.marker ? { type: "FeatureCollection", features: [{ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: props.marker } }] } : EMPTY);
-  }, [props.marker, ready]);
-  useEffect(() => {
-    const m = map.current;
-    if (m) m.getCanvas().style.cursor = props.cursor ?? "";
-  }, [props.cursor, ready]);
 
   // Analysis overlays: add/remove image and vector sources as the list changes.
   const imagesKey = (props.images ?? []).map((i) => i.id + i.url).join("|");
@@ -409,8 +426,8 @@ export function ProjectMap(props: MapProps) {
         paint: { "circle-radius": radiusExpr(s) as never, "circle-color": color, "circle-opacity": s.lineOpacity ?? 1, "circle-stroke-color": s.outline ?? "#fff", "circle-stroke-width": (s.radius ?? 4.5) < 3 ? 0.5 : 1.5 } });
       painted.current.set(id, JSON.stringify(s));
       for (const layer of [`${id}-fill`, `${id}-line`, id]) {
-        m.on("mouseenter", layer, () => { if (!handlers.current.onMapClick) m.getCanvas().style.cursor = "pointer"; });
-        m.on("mouseleave", layer, () => { m.getCanvas().style.cursor = handlers.current.cursor ?? ""; });
+        m.on("mouseenter", layer, () => { if (!handlers.current.drawing) m.getCanvas().style.cursor = "pointer"; });
+        m.on("mouseleave", layer, () => { if (!handlers.current.drawing) m.getCanvas().style.cursor = ""; });
       }
     }
     if (popup.current && !want.size) { popup.current.remove(); popup.current = null; }
@@ -451,10 +468,14 @@ export function ProjectMap(props: MapProps) {
       const [x0, y0, x1, y1] = handlers.current.fitBbox ?? props.fitBbox!;
       const { width, height } = m.getContainer().getBoundingClientRect();
       if (width < 50 || height < 50) return;
-      m.fitBounds([[x0, y0], [x1, y1]], { padding: 48, maxZoom: 13, duration: animate ? 600 : 0 });
+      m.fitBounds([[x0, y0], [x1, y1]], { padding: 48, maxZoom: 13, duration: animate ? 600 : 0 }, { fit: true });
     };
-    userMoved.current = false;
-    fit(fitted.current);
+    if (heldFor.current && heldFor.current.what === handlers.current.viewFor) userMoved.current = true;
+    else {
+      heldFor.current = null;
+      userMoved.current = false;
+      fit(fitted.current);
+    }
     fitted.current = true;
     const onResize = () => { if (!userMoved.current) fit(false); };
     const onMove = (e: { originalEvent?: unknown }) => { if (e.originalEvent) userMoved.current = true; };
@@ -462,6 +483,23 @@ export function ProjectMap(props: MapProps) {
     m.on("movestart", onMove);
     return () => { m.off("resize", onResize); m.off("movestart", onMove); };
   }, [fitKey, ready]);
+  // Back and Forward return to the position kept in that step of the history (after any fit above).
+  useEffect(() => {
+    const m = map.current;
+    const v = parseView(props.view);
+    if (!m || !ready || !props.viewStep || (v ? props.view : null) === lastView.current) return;
+    if (!v) {
+      userMoved.current = false;
+      if (props.fitBbox) m.fitBounds(props.fitBbox, { padding: 48, maxZoom: 13, duration: 0 }, { fit: true });
+      return;
+    }
+    restoring.current = true;
+    m.jumpTo(v);
+    restoring.current = false;
+    lastView.current = props.view!;
+    fittedAt.current = null;
+    userMoved.current = true;
+  }, [props.viewStep, ready]);
 
   return (
     <div className={`pmap ${props.className ?? ""}`}>
@@ -516,7 +554,7 @@ function vtFilter(l: VtLayer, threshold?: number): ExpressionSpecification | und
 }
 
 function addLayers(m: maplibregl.Map) {
-  for (const id of ["units", "area", "preview", "draw", "marker", "points"]) {
+  for (const id of ["units", "area", "preview", "points"]) {
     m.addSource(id, { type: "geojson", data: EMPTY });
   }
   m.addLayer({ id: "units-fill", type: "fill", source: "units", paint: {
@@ -528,10 +566,6 @@ function addLayers(m: maplibregl.Map) {
   m.addLayer({ id: "area-line", type: "line", source: "area", paint: { "line-color": TEAL, "line-width": 2.5 } });
   m.addLayer({ id: "preview-fill", type: "fill", source: "preview", paint: { "fill-color": GOLD, "fill-opacity": 0.25 } });
   m.addLayer({ id: "preview-line", type: "line", source: "preview", paint: { "line-color": GOLD, "line-width": 2.5, "line-dasharray": [2, 1.5] } });
-  m.addLayer({ id: "draw-fill", type: "fill", source: "draw", filter: ["==", ["geometry-type"], "Polygon"], paint: { "fill-color": GOLD, "fill-opacity": 0.2 } });
-  m.addLayer({ id: "draw-line", type: "line", source: "draw", filter: ["==", ["geometry-type"], "LineString"], paint: { "line-color": GOLD, "line-width": 2 } });
-  m.addLayer({ id: "draw-pts", type: "circle", source: "draw", filter: ["==", ["geometry-type"], "Point"], paint: { "circle-radius": 5, "circle-color": "#fff", "circle-stroke-color": TEAL, "circle-stroke-width": 2 } });
-  m.addLayer({ id: "marker", type: "circle", source: "marker", paint: { "circle-radius": 7, "circle-color": GOLD, "circle-stroke-color": TEAL, "circle-stroke-width": 2 } });
   m.addLayer({ id: "points", type: "circle", source: "points", paint: {
     "circle-radius": 7,
     "circle-color": ["match", ["get", "status"], "published", GREEN, "review", GOLD, "#8A8A90"],

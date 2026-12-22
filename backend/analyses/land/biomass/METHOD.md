@@ -14,6 +14,8 @@
 4. With a comparison year, the same is computed for it; the change is reported in percent for
    the area, per admin unit (on pixels valid in both years) and per pixel (map, pixels with at
    least 100 kg/ha in the comparison year).
+5. The map's colours cover the values found in the area (2nd to 98th percentile), so differences show in dry and in
+   green areas. Compare the legends, not the colours, between two areas or years.
 
 ## Data
 

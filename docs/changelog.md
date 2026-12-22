@@ -11,6 +11,137 @@ How to add an entry: [Maintaining the documentation](development/documentation.m
 
 Changes merged but not yet deployed go here, then move under a dated heading at release.
 
+## 2026-12-22
+
+Update note: [2026-12-22](updates/2026-12-22.md).
+
+### Added
+- Two analyses in **Climate and natural hazards**:
+    - **Flood hazard** (JRC, 90 m): depth of river floods from the 10-year to the 500-year flood and how often each place floods,
+      with the people, cropland, built-up land, roads, schools and health facilities in flooded land.
+      When JRC's server is closed, the same files are read from their copy on Source Cooperative.
+    - **Earthquake hazard** (GEM, USGS): expected shaking and the people in each class, and past earthquakes in and around the area.
+- **Zonal statistics on the server**, in the Toolbox and in Analytics (**Processing > Raster > Zonal statistics**): mean, sum, minimum,
+  maximum, standard deviation, cells, median and percentiles of a raster per polygon, or the area of each class for land cover.
+  Works on Data Catalog layers, results, files and layers of the Analytics map, also very large rasters; shows progress, can be
+  stopped, and colours the map by the first statistic.
+- **Manage Plugins** is back in Analytics, with four plugins approved for GEIDA: NetCDF Loader, KML / KMZ Import, Overpass Turbo
+  and Plot Sampling. Other plugins, .zip files and web addresses are refused.
+- Four analyses complete **Infrastructure and services**:
+    - **Public facilities** (OpenStreetMap): government offices, police and courts, post and community facilities, markets,
+      banks and places of worship, all of them or one group.
+    - **Railways, airports and seaports** (OpenStreetMap, OurAirports, World Bank): what lies in and around the area, and the
+      nearest railway, station, airport with scheduled flights and international seaport, also across the border.
+    - **Power grid and power plants** (OpenStreetMap, WRI Global Power Plant Database): lines by voltage, substations, plants by
+      fuel and capacity, distance to each, and the land and settlements close to a line.
+    - **Telecoms, water and pipelines** (OpenStreetMap): telecom towers, water and wastewater works, pipelines by content.
+- Three analyses replace the layers that could only be viewed:
+    - **Seasonal profile and anomaly** (MODIS, 250 m, 2001 to now): NDVI or EVI of a chosen year and period against normal
+      years, the profile through the year, the vegetation condition and the rank among the years.
+    - **Heat (land surface temperature)** (MODIS, 1 km, 2003 to 2024): by day or night, against normal years, per month.
+      2025 and 2026 aren't offered: the satellite passes too late in the day by then, and the land looks cooler than it is.
+    - **Cropland and irrigated area** (ESA CCI / Copernicus land cover, 300 m, 1992 to 2020): rainfed and irrigated cropland
+      per year, and what was gained and lost.
+- Two analyses complete **Terrain and site conditions**:
+    - **Soil properties** (SoilGrids 2.0, 250 m): soil texture, pH and organic carbon at three depths, the carbon
+      stock, clay, sand, silt, nutrient-holding capacity, nitrogen, bulk density and stones, and how certain each is.
+    - **Terrain profile**: elevation, climb and gradient along a line, with the sections steeper than a limit.
+- **One drawing toolbox** for every map, with pin, line, polygon, rectangle and circle; each page offers the tools it needs.
+    - Used for the project area (Draw, and Point + buffer), the points and lines analyses ask for, and the area in the
+      Data Catalog.
+    - Points can be dragged, added on a side or removed (double-click); undo, redo and delete; the size is shown while drawing.
+    - An area can have several shapes; shapes that overlap are joined.
+    - WaPOR time series can use an area drawn on the map (`polygon` parameters, for any analysis).
+- **Satellite image animation** is an analysis in **Monitoring and impact**, in every phase: it plays Esri Wayback images of
+  the area through time. The planned **Baseline snapshot** is removed.
+- Map layouts offer two logos: **GEIDA logo** (the IsDB and GEIDA pair used in the tool, now the default) and
+  **IsDB logo**. Saved layouts that still have the old default get the pair; a logo chosen after that is kept.
+- Pointing at the terrain profile's chart marks the same place on the line, in the workspace and in web reports.
+- Results that reach beyond the project area zoom the map out to show all of them, in the workspace and in reports.
+- Elevation now covers Azerbaijan, Armenia and their borders with Iran, Türkiye and Georgia, where the 30 m data
+  isn't published: the 90 m version is used there, and terrain results say so.
+- **Water resources**: six new analyses.
+    - **Rivers and water bodies**: where rivers, streams, canals, lakes, reservoirs and ponds are, in and around the area
+      (OpenStreetMap), plus water seen by satellite that isn't mapped there.
+    - **Precipitation**: rain monthly (one year, a map per month), annual (one year) or as an annual average.
+    - **Evapotranspiration**: a chosen product (all water used, transpiration, evaporation or interception)
+      with the same choices.
+    - **ET deficit and water stress**: how much of the atmosphere's water demand is met, on all land or cropland.
+    - **Water productivity and gap**: biomass per m³ of water, a local target, and what reaching it could bring.
+    - **Surface water occurrence and change**: permanent and seasonal water for every year from 1984 to 2021 (JRC).
+- Run forms can ask for months or years the data has. WaPOR analyses offer 2018 to two months ago.
+- Every analysis asks for years with a dropdown of the years its data has, instead of a typed number: biomass, land cover and
+  its change, forest loss, vegetation indices, population and its change, access to services, travel time, site suitability.
+  The years follow the chosen data (WorldPop yearly, GHSL every 5 years; WorldCover 2020 and 2021).
+- **Site suitability** lists, for each site, the conditions that less than half of it meets, and leaves out open water
+  (lakes and rivers) unless you choose to keep it.
+
+### Fixed
+- Phones and tablets: the Projects list fits the screen; the Map layout window can be closed and used; tables open from the bottom
+  of the screen; a **Map** button leads back to the map; the image date no longer covers Layers; larger buttons for touch.
+- A server's maintenance page is no longer saved as population data (GHSL).
+- Reports: "Add analyses" stays open while you pick analyses, and closes when the report is generated.
+- The open analysis categories stay open after a refresh, on going back from a result and in shared links; the browser's Back
+  button returns from a result to the list.
+- The open Toolbox view, category, tool and result, the open report, and the map's position and zoom on a project page also
+  survive a refresh and go with shared links; Back returns from a tool or report to its list.
+- **Site suitability**: a road, school or other place just outside the area now counts when it is the nearest one.
+  Distances near the edge could be several km too long.
+- **Site suitability**: decimals can be typed in the conditions; the run stops with a message when OpenStreetMap can't be
+  read, instead of treating every place as more than 10 km away.
+- Population density is no longer too low along the right and bottom edges of the area (Site suitability, Population).
+- **Buildings and settlement density** failed where more than 60,000 buildings are mapped (a large city); the density map is
+  now shown without the single buildings.
+- **Health facilities**: health centres, clinics and health posts tagged as hospitals get the type in their name.
+- **Schools**: the level is read from the name when it isn't mapped (in Kampala, unknown levels drop from 59% to 26%).
+- A school, health or public facility mapped twice, as a point and as a building, counts once. The maps of schools and
+  health facilities are coloured by type.
+- **Road network** shows no paved share where no surface is mapped, instead of 0%, and names the densest unit correctly.
+- **Area profile** lists layers under Settlements, Services, Transport, Water and Power; water points had no heading.
+- OpenStreetMap: water works, water towers and tanks drawn as outlines are read, not only those drawn as points.
+
+### Changed
+- Not listed in the Analyses tab for now: **Field boundaries**, and the planned Landslide susceptibility, Drought indicators and
+  Climate profile.
+- Reports: the web report has a white header with only the title and subtitle (project code, country, date and author are at the
+  top of its Overview tab) and GEIDA's basemap button on the map, without the globe; the PDF has a full-page photo cover with the title, and the logos on white below. The area map moved
+  to the project chapter, the date and author to the contents page. PDF pages have no header text, and the
+  annex has a clearer disclaimer. Versions already generated keep their look.
+- Analytics no longer lists seven raster tools that couldn't run there (reproject, resample, clip by mask, polygonize, contour,
+  interpolate, mosaic). The Toolbox has them.
+- The Toolbox no longer accepts .vrt uploads (they can point at other files on the server) or lists SoilGrids, which never
+  worked there: use the results of Soil properties.
+- Server: new worker service `geida-worker-heavy` for zonal statistics, new Python package `exactextract`.
+- Every analysis names its data products in the list, also those it reads directly (WaPOR, JRC, Sentinel-2).
+- Analyses are listed from simple to advanced in each category (order in `analyses/categories.yaml`), not by name.
+- The "Data only" tag and the view-only layers (cropland, irrigation, NDVI, land surface temperature) are gone from the
+  analyses list: every item is an analysis. The layers are still in the Data Catalog. WaPOR time series (0.2.0) picks months instead of whole years and
+  weights pixels on the border by the part inside. Relative soil moisture was shown 100 times too low; it is now in %.
+- Water balance, water accounting summary, water points and runoff estimate are no longer planned analyses.
+- Biomass maps are coloured over the values found in the area, not always 0 to 25,000 kg/ha.
+- Per-field statistics, and cropland and urban expansion, are no longer planned analyses.
+- Built-up area and growth, and bridges and river crossings, are no longer planned analyses. Infrastructure and services is in
+  a fixed order: overview, buildings, schools, health, public facilities, roads, transport hubs, power, utilities.
+- Electrification, relative wealth and poverty, subnational development indicators, and census indicators are no longer planned analyses.
+- Lakes larger than the area (from OpenStreetMap) keep their whole shape; they used to be lost when the area was cut out.
+- Reports write years in tables and settings as 2024, not 2,024; map captions give the resolution of the data; tables of
+  changes below zero no longer get a bar chart.
+- **Terrain and site conditions reviewed** (elevation profile, slope, aspect, hillshade, contours; all 0.2.0). Runs
+  made before this keep their old results until they are run again.
+    - Elevation profile: "Number of elevation bands" is now **Group elevation by** (automatic ranges, or every 10 to
+      500 m); the table, chart and map legend use the same ranges.
+    - Slope: figures, classes and the steep limit all follow the chosen unit (degrees or percent), and the map is
+      coloured by the classes in the table.
+    - Aspect: the sunnier side follows the hemisphere; flat areas say so instead of naming a direction.
+    - Hillshade: the legend is in words. Contours: automatic intervals of at least 5 m; click a line for its height.
+    - Sea is left out of land figures, small sites no longer show 0 km², and tables say how much of the area lies
+      outside the country's administrative units.
+- Landforms and ruggedness, and viewshed, are no longer planned analyses.
+- Chart text in the analysis panel is larger, and a run's settings are listed in the order of its form.
+- Run forms no longer repeat the data sources or mention caching; run settings show the form's labels.
+- Project map: with results shown, the area of influence is an outline only, so colours match the legend; thin lines
+  and small points are easier to click.
+
 ### Added
 - **Web report as an interactive project dashboard** (`apps/reports/dashboard.py`, `dashboard.html`, `dashboard.js`,
   `dashboard.css`): a large map with every map layer of the report's analyses (layer list by category and analysis,
@@ -169,6 +300,9 @@ Changes merged but not yet deployed go here, then move under a dated heading at 
   Field boundaries. Existing environments: `conda env update -f backend/environment.yml`.
 
 ### Removed
+- The planned **Exposure to hazards**: each hazard analysis counts what is exposed itself.
+- Five planned entries in **Site selection and planning** (Solar and wind resource, Service gaps, Candidate sites, Off-grid
+  candidates, Alternatives comparison); Site suitability lists the sites it finds.
 - The browser-side Toolbox engine (`features/toolbox/engine.js`, `render.ts`, the processing worker, the
   `public/vendor` copy and `scripts/copy-engine.mjs`, about 31 MB downloaded by users) and the Toolbox list in
   the Geo-Portal config (`toolbox`, `clippable`, `tool_count`). Terrain and hydrology tools left the Toolbox:

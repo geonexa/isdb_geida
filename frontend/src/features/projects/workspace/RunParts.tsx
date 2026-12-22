@@ -1,12 +1,14 @@
-import { CircleAlert, CircleCheck, Clock, Download, LoaderCircle, MapPin, Play, Plus, Table2, X } from "lucide-react";
+import { CircleAlert, CircleCheck, Clock, Download, LoaderCircle, MapPin, Pentagon, Play, Plus, Spline, Table2, X } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 
 import { api } from "@/shared/api/client";
 
 import { label } from "@/features/projects/data";
-import type { CriteriaLayer, Criterion, DatasetInfo, Evidence, Meta, ModuleInfo, ModuleParam, ParamWhen, PointPicker, Run, RunOutput } from "@/features/projects/types";
+import type { CriteriaLayer, Criterion, DatasetInfo, Evidence, Meta, ModuleInfo, ModuleParam, ParamWhen, Run, RunOutput, SetDrawTask, YearOption } from "@/features/projects/types";
 import { ACTIVE, fileUrl, fmtNum } from "@/features/projects/workspace/data";
+import type { ShowPlace } from "@/features/projects/workspace/mapCursor";
+import { isComplete, measure, toMultiPolygon, type DrawTool, type Shape } from "@/shared/map/draw/geometry";
 
 export type TableOut = Extract<RunOutput, { type: "table" }>;
 export type ChartOut = Extract<RunOutput, { type: "chart" }>;
@@ -21,13 +23,22 @@ const niceStep = (span: number, n: number) => {
 };
 
 /** A time series chart (SVG): lines with gaps for missing values, or bars for one annual series; hover shows values. */
-function SeriesChart({ chart }: { chart: ChartOut }) {
+function SeriesChart({ chart, onPlace }: { chart: ChartOut; onPlace?: ShowPlace }) {
   const [hover, setHover] = useState<number | null>(null);
-  const W = 640, H = 260, L = 52, R = 12, T = 14, B = 44;
+  // A chart along a line marks the hovered place on the map.
+  useEffect(() => {
+    const at = hover === null ? undefined : chart.places?.[hover];
+    if (!at || !onPlace) return;
+    const v = chart.series[0]?.points[hover!]?.[1];
+    onPlace(at, v == null ? "No data" : `${Math.round(v).toLocaleString("en")}${chart.unit ? ` ${chart.unit}` : ""}`);
+  }, [hover, chart, onPlace]);
+  const placed = !!chart.places && hover !== null;
+  useEffect(() => (placed && onPlace ? () => onPlace(null) : undefined), [placed, onPlace]);
+  const W = 400, H = 220, L = 46, R = 10, T = 12, B = 42;   // about the panel's width, so the text stays readable
   const xs = chart.series[0]?.points.map((p) => p[0]) ?? [];
   const all = chart.series.flatMap((s) => s.points.map((p) => p[1])).filter((v): v is number => v != null);
   if (!xs.length || !all.length) return null;
-  let lo = Math.min(0, ...all), hi = Math.max(...all);
+  let lo = chart.zero === false ? Math.min(...all) : Math.min(0, ...all), hi = Math.max(...all);
   if (hi === lo) hi = lo + 1;
   const step = niceStep(hi - lo, 5);
   lo = Math.floor(lo / step) * step;
@@ -39,7 +50,7 @@ function SeriesChart({ chart }: { chart: ChartOut }) {
   const xw = (W - L - R) / n;
   const x = (i: number) => L + xw * (i + 0.5);
   const y = (v: number) => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
-  const every = Math.max(1, Math.ceil(n / 8));
+  const every = chart.x_every || Math.max(1, Math.ceil(n / 5));
   const fmt = (v: number) => (Math.abs(v) >= 100 ? Math.round(v).toLocaleString("en") : String(Number(v.toFixed(2))));
   const path = (pts: [string, number | null][]) => {
     let d = "", pen = false;
@@ -88,7 +99,7 @@ function SeriesChart({ chart }: { chart: ChartOut }) {
           ))}</>
         ) : chart.series.length > 1 ? chart.series.map((s, k) => (
           <span key={s.name}><i style={{ background: SERIES_COLORS[k % SERIES_COLORS.length] }} />{s.name}</span>
-        )) : <span className="muted">Point at the chart to read values.</span>}
+        )) : <span className="muted">{chart.places ? "Point at the chart to read values and see the place on the map." : "Point at the chart to read values."}</span>}
       </div>
       {chart.note && <p className="muted small">{chart.note}</p>}
     </figure>
@@ -111,7 +122,28 @@ export function parsePoint(text: string): [number, number] | null {
   if (n.length !== 2 || !n.every(Number.isFinite)) return null;
   return Math.abs(n[0]) <= 180 && Math.abs(n[1]) <= 90 ? [n[0], n[1]] : null;
 }
-const initial = (p: ModuleParam) => p.type === "point" ? (Array.isArray(p.default) ? fmtPoint(p.default as [number, number]) : "")
+/** [[lon, lat], …] from a line parameter's JSON text. */
+const parseLine = (text: string): [number, number][] => { try { const v = JSON.parse(text || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
+/** Shapes of an area drawn on the map, kept as JSON text in the form; sent as a GeoJSON geometry. */
+const parseShapes = (text: string): Shape[] => { try { const v = JSON.parse(text || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
+const DRAWN = { point: ["pin"], line: ["line"], polygon: ["polygon", "rectangle", "circle"] } satisfies Record<string, DrawTool[]>;
+type DrawnType = keyof typeof DRAWN;
+/** A drawn parameter's value as shapes for the drawing toolbox, and back. */
+function toShapes(type: DrawnType, value: string): Shape[] {
+  if (type === "polygon") return parseShapes(value);
+  if (type === "line") {
+    const coords = parseLine(value);
+    return coords.length ? [{ tool: "line", coords }] : [];
+  }
+  const at = parsePoint(value);
+  return at ? [{ tool: "pin", coords: [at] }] : [];
+}
+function fromShapes(type: DrawnType, shapes: Shape[]) {
+  if (type === "polygon") return JSON.stringify(shapes);
+  if (type === "line") return JSON.stringify(shapes[0]?.coords ?? []);
+  return shapes[0] ? fmtPoint(shapes[0].coords[0]) : "";
+}
+const initial = (p: ModuleParam) => p.type === "line" || p.type === "polygon" ? "[]" : p.type === "point" ? (Array.isArray(p.default) ? fmtPoint(p.default as [number, number]) : "")
   : p.type === "criteria" ? JSON.stringify(p.default ?? []) : String(p.default ?? "");
 
 /** Whether a `when` rule holds for the form's values (compared as text). */
@@ -121,12 +153,12 @@ const whenOk = (when: ParamWhen | null | undefined, vals: Record<string, string>
 type ProjectLayer = { id: string; title: string; source: string; group: string; kind: string; geometry?: string | null };
 
 /**
- * Run form. Point parameters are picked on the project map (each click moves the marker) or typed. Parameters
+ * Run form. Points, lines and areas are drawn on the project map with the drawing toolbox (points can also be typed). Parameters
  * with a `when` rule show only while it holds, and choices with one are offered only then. `layer` parameters
  * list the project's vector layers (area, analysis and Toolbox results).
  */
-export function RunForm({ module, project, picker, onStart, onCancel }: {
-  module: ModuleInfo; project: string; picker?: PointPicker; onStart: (p: Record<string, string>) => void; onCancel: () => void;
+export function RunForm({ module, project, setDraw, onStart, onCancel }: {
+  module: ModuleInfo; project: string; setDraw?: SetDrawTask; onStart: (p: Record<string, string>) => void; onCancel: () => void;
 }) {
   const [vals, setVals] = useState<Record<string, string>>(Object.fromEntries(module.parameters.map((p) => [p.name, initial(p)])));
   const shown = module.parameters.filter((p) => whenOk(p.when, vals));
@@ -152,18 +184,24 @@ export function RunForm({ module, project, picker, onStart, onCancel }: {
   const pointNames = points.map((p) => p.name).join(",");
   // The active point follows the visible point parameters (e.g. when "A point on the map" is chosen).
   useEffect(() => { if (!active || !points.some((p) => p.name === active)) setActive(points[0]?.name); }, [pointNames]); // eslint-disable-line react-hooks/exhaustive-deps
-  const activeValue = active ? vals[active] : "";
-  // While the form is open, map clicks set the active point.
+  // What the drawing toolbox draws: the line or area, or the active point.
+  const target = shown.find((p) => p.type === "line" || p.type === "polygon") ?? points.find((p) => p.name === active);
+  const targetName = target?.name, targetLabel = target?.label ?? "", type = target?.type as DrawnType | undefined;
+  const targetValue = targetName ? vals[targetName] : "";
+  // A line being drawn stays open between clicks; its value has only the points.
+  const [drawn, setDrawn] = useState<{ value: string; shapes: Shape[] } | null>(null);
   useEffect(() => {
-    if (!picker || !active) return;
-    picker.start((ll) => setVals((v) => ({ ...v, [active]: fmtPoint(ll) })));
-    return () => picker.stop();
-  }, [picker, active]);
-  useEffect(() => { if (picker) picker.show(active ? parsePoint(activeValue) : null); }, [picker, active, activeValue]);
-  useEffect(() => () => picker?.show(null), [picker]);
-  const missing = [...points.filter((p) => !parsePoint(vals[p.name])), ...shown.filter((p) => p.type === "layer" && !vals[p.name])];
-  const data = module.inputs.filter((i) => i.dataset);
-  const submit = () => onStart(Object.fromEntries(shown.map((p) => [p.name, vals[p.name]])));
+    if (!setDraw) return;
+    if (!targetName || !type) { setDraw(null); return; }
+    setDraw({
+      id: `${module.id}.${targetName}`, title: targetLabel, tools: DRAWN[type], multi: type === "polygon",
+      shapes: drawn?.value === targetValue ? drawn.shapes : toShapes(type, targetValue),
+      onChange: (shapes) => { const value = fromShapes(type, shapes); setDrawn({ value, shapes }); setVals((v) => ({ ...v, [targetName]: value })); },
+    });
+  }, [setDraw, module.id, targetName, targetLabel, type, targetValue, drawn]);
+  useEffect(() => () => setDraw?.(null), [setDraw]);
+  const missing = [...points.filter((p) => !parsePoint(vals[p.name])), ...shown.filter((p) => (p.type === "layer" && !vals[p.name]) || (p.type === "line" && parseLine(vals[p.name]).length < 2) || (p.type === "polygon" && !parseShapes(vals[p.name]).some(isComplete)))];
+  const submit = () => onStart(Object.fromEntries(shown.map((p) => [p.name, p.type === "period" ? periodValue(p, vals) : p.type === "polygon" ? JSON.stringify(toMultiPolygon(parseShapes(vals[p.name]))) : vals[p.name]])));
   return (
     <form className="run-form" onSubmit={(e) => { e.preventDefault(); if (!missing.length) submit(); }}>
       {shown.map((p) => p.type === "criteria" ? (
@@ -171,15 +209,19 @@ export function RunForm({ module, project, picker, onStart, onCancel }: {
           <span className="run-field-label">{p.label}</span>
           <CriteriaEditor layers={p.layers ?? []} value={vals[p.name]} onChange={(v) => setVals({ ...vals, [p.name]: v })} />
         </div>
+      ) : p.type === "line" || p.type === "polygon" ? (
+        <DrawnField key={p.name} label={p.label} area={p.type === "polygon"} shapes={toShapes(p.type, vals[p.name])} />
       ) : (
         <label key={p.name}>{p.label}
-          {p.type === "choice" ? (
+          {p.type === "period" ? (
+            <PeriodSelect param={p} years={isYearly(p, vals) ? yearOptions(p, vals) : undefined} value={periodValue(p, vals)} onChange={(v) => setVals({ ...vals, [p.name]: v })} />
+          ) : p.type === "choice" ? (
             <select className="input" value={vals[p.name]} onChange={(e) => setVals({ ...vals, [p.name]: e.target.value })}>
               {options(p).map((c) => <option key={String(c.value)} value={String(c.value)}>{c.label}</option>)}
             </select>
           ) : p.type === "layer" ? (
             <LayerSelect layers={(layers.data ?? []).filter((l) => l.kind === "vector" && (!p.geometry || !l.geometry || l.geometry === p.geometry))}
-              loading={layers.isPending} value={vals[p.name]} onChange={(v) => setVals({ ...vals, [p.name]: v })} />
+              geometry={p.geometry} loading={layers.isPending} value={vals[p.name]} onChange={(v) => setVals({ ...vals, [p.name]: v })} />
           ) : p.type === "point" ? (
             <>
               <span className={`run-point${active === p.name ? " is-active" : ""}`}>
@@ -188,18 +230,16 @@ export function RunForm({ module, project, picker, onStart, onCancel }: {
                   aria-invalid={vals[p.name] !== "" && !parsePoint(vals[p.name])}
                   onFocus={() => setActive(p.name)} onChange={(e) => setVals({ ...vals, [p.name]: e.target.value })} />
               </span>
-              <span className="muted small">{picker ? "Click the map to place it; each click moves it." : "Longitude, latitude in degrees."}</span>
+              <span className="muted small">{setDraw ? "Click the map to place it; click again or drag to move it." : "Longitude, latitude in degrees."}</span>
             </>
           ) : (
             <input className="input" inputMode="decimal" value={vals[p.name]} onChange={(e) => setVals({ ...vals, [p.name]: e.target.value })} />
           )}
         </label>
       ))}
-      {/* Short list only: modules that read many layers (e.g. an area profile) already show them as tags above. */}
-      {data.length > 0 && data.length <= 3 && <p className="muted small">Data: {data.map((i) => i.dataset!.title).join(", ")} — fetched for the project area and cached.</p>}
       <div className="run-form-actions">
         <button className="btn btn-dark btn-sm" disabled={missing.length > 0}
-          title={missing.length ? (missing[0].type === "layer" ? `Choose ${missing[0].label.toLowerCase()} first` : `Pick ${missing[0].label.toLowerCase()} on the map first`) : undefined}>
+          title={missing.length ? (missing[0].type === "layer" ? `Choose ${missing[0].label.toLowerCase()} first` : missing[0].type === "line" ? "Draw a line on the map first" : missing[0].type === "polygon" ? "Draw an area on the map first" : `Pick ${missing[0].label.toLowerCase()} on the map first`) : undefined}>
           <Play aria-hidden="true" />Start
         </button>
         <button type="button" className="btn btn-outline btn-sm" onClick={onCancel}>Cancel</button>
@@ -208,9 +248,78 @@ export function RunForm({ module, project, picker, onStart, onCancel }: {
   );
 }
 
+/** A line or area drawn with the drawing toolbox on the map: its size so far. */
+function DrawnField({ label: name, area, shapes }: { label: string; area: boolean; shapes: Shape[] }) {
+  const done = shapes.filter(isComplete);
+  const parts = area ? (done.length > 1 ? ` · ${done.length} shapes` : "") : ` · ${shapes[0]?.coords.length} points`;
+  return (
+    <div className="run-line" role="group" aria-label={name}>
+      <span className="run-field-label">{name}</span>
+      <p className="run-line-state">
+        {area ? <Pentagon aria-hidden="true" /> : <Spline aria-hidden="true" />}
+        {done.length ? <><strong>{measure(done)}</strong>{parts}</> : "Not drawn yet"}
+      </p>
+      <span className="muted small">{area ? "Draw it with the tools on the map: a polygon, a rectangle or a circle." : "Click the map to draw it; each click adds a point. Drag a point to move it."}</span>
+    </div>
+  );
+}
+
+/** Whether a period parameter asks for a year with the form's values. */
+const isYearly = (p: ModuleParam, vals: Record<string, string>) => !!p.yearly || (!!p.yearly_when && whenOk(p.yearly_when, vals));
+/** The newest year offered: the running one too where it makes sense (seasons). */
+const lastYear = (p: ModuleParam, vals: Record<string, string>) => (p.running_when && whenOk(p.running_when, vals) ? p.running_year! : p.last_year!);
+/** The years a period parameter offers with the form's values, newest first. */
+function yearOptions(p: ModuleParam, vals: Record<string, string>): YearOption[] {
+  const listed = p.other_years?.find((o) => whenOk(o.when, vals))?.years ?? p.years;
+  if (listed) return listed;
+  const y0 = Number(p.first_year), y1 = Number(lastYear(p, vals));
+  return Array.from({ length: y1 - y0 + 1 }, (_, i) => String(y1 - i)).map((y) => ({ value: y, label: y }));
+}
+/** A period parameter's value as the form asks for it: a year the data has (the nearest one), or a month within the limits. */
+function periodValue(p: ModuleParam, vals: Record<string, string>) {
+  const value = vals[p.name];
+  if (!isYearly(p, vals) || (p.optional && value === "none")) return value;
+  const y = Number(value.slice(0, 4));
+  return yearOptions(p, vals).reduce((a, b) => (Math.abs(Number(b.value) - y) < Math.abs(Number(a.value) - y) ? b : a)).value;
+}
+
+/** A year, or a month and a year, among those the data has (newest first). */
+function PeriodSelect({ param, years: offered, value, onChange }: { param: ModuleParam; years?: YearOption[]; value: string; onChange: (v: string) => void }) {
+  if (offered) {
+    return (
+      <select className="input" aria-label={param.label} value={value} onChange={(e) => onChange(e.target.value)}>
+        {param.optional && <option value="none">None</option>}
+        {offered.map((y) => <option key={y.value} value={y.value}>{y.label}</option>)}
+      </select>
+    );
+  }
+  const [first, last] = [param.first!, param.last!];
+  const [y0, y1] = [Number(first.slice(0, 4)), Number(last.slice(0, 4))];
+  const years = Array.from({ length: y1 - y0 + 1 }, (_, i) => String(y1 - i));
+  const year = value.slice(0, 4), month = value.slice(5, 7) || "01";
+  const clamp = (v: string) => (v > last ? last : v < first ? first : v);
+  const yearSelect = (
+    <select className="input" aria-label={`${param.label}, year`} value={year} onChange={(e) => onChange(clamp(`${e.target.value}-${month}`))}>
+      {years.map((y) => <option key={y} value={y}>{y}</option>)}
+    </select>
+  );
+  return (
+    <span className="run-period">
+      <select className="input" aria-label={`${param.label}, month`} value={month} onChange={(e) => onChange(clamp(`${year}-${e.target.value}`))}>
+        {MONTH_NAMES.map((m, i) => {
+          const code = String(i + 1).padStart(2, "0"), full = `${year}-${code}`;
+          return <option key={code} value={code} disabled={full > last || full < first}>{m}</option>;
+        })}
+      </select>
+      {yearSelect}
+    </span>
+  );
+}
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
 /** A project vector layer, grouped by where it comes from (project, analyses, Toolbox). */
-function LayerSelect({ layers, loading, value, onChange }: {
-  layers: ProjectLayer[]; loading: boolean; value: string; onChange: (v: string) => void;
+function LayerSelect({ layers, geometry, loading, value, onChange }: {
+  layers: ProjectLayer[]; geometry?: ModuleParam["geometry"]; loading: boolean; value: string; onChange: (v: string) => void;
 }) {
   const groups = useMemo(() => {
     const by = new Map<string, ProjectLayer[]>();
@@ -218,7 +327,7 @@ function LayerSelect({ layers, loading, value, onChange }: {
     return [...by];
   }, [layers]);
   if (loading) return <span className="muted small">Loading the project's layers…</span>;
-  if (!layers.length) return <span className="muted small">No polygon layers in this project yet: run an analysis or a Toolbox tool that makes one.</span>;
+  if (!layers.length) return <span className="muted small">No {geometry ?? "vector"} layers in this project yet: run an analysis or a Toolbox tool that makes one.</span>;
   return (
     <select className="input" value={value} onChange={(e) => onChange(e.target.value)}>
       <option value="">Choose a layer…</option>
@@ -259,6 +368,23 @@ function dataSources(datasets: DatasetInfo[]) {
   });
 }
 
+const readNumber = (s: string) => {
+  const n = Number(s.trim().replace(",", "."));
+  return s.trim() === "" || Number.isNaN(n) ? null : n;
+};
+
+/** A number field that keeps what is being typed ("0.", "-") until it reads as a number. */
+function DecimalInput({ value, onChange, label, placeholder }: { value: number | null | undefined; onChange: (v: number | null) => void; label: string; placeholder?: string }) {
+  const [text, setText] = useState(value == null ? "" : String(value));
+  // A value set elsewhere (another layer chosen, a condition removed) replaces the text; an empty weight counts as 0.
+  const typed = readNumber(text);
+  const shown = typed === (value ?? null) || (typed === null && value === 0) ? text : value == null ? "" : String(value);
+  return (
+    <input className="input" inputMode="decimal" aria-label={label} placeholder={placeholder} value={shown}
+      onChange={(e) => { setText(e.target.value); onChange(readNumber(e.target.value)); }} />
+  );
+}
+
 /**
  * Conditions for site suitability: a layer, its limits (min / max) or classes, a weight and "must-have".
  * The value is kept as JSON text in the form (the API checks it again).
@@ -270,7 +396,6 @@ function CriteriaEditor({ layers, value, onChange }: { layers: CriteriaLayer[]; 
   const groups = [...new Set(layers.map((l) => l.group || ""))];
   const set = (next: Criterion[]) => onChange(JSON.stringify(next));
   const patch = (i: number, p: Partial<Criterion>) => set(rows.map((r, j) => (j === i ? { ...r, ...p } : r)));
-  const num = (s: string) => (s.trim() === "" ? null : Number(s));
   const total = rows.reduce((a, r) => a + (Number(r.weight) || 0), 0);
   const addRow = () => {
     const used = new Set(rows.map((r) => r.layer));
@@ -309,15 +434,15 @@ function CriteriaEditor({ layers, value, onChange }: { layers: CriteriaLayer[]; 
             ) : (
               <div className="crit-range">
                 <span>from</span>
-                <input className="input" inputMode="decimal" aria-label="Minimum" placeholder="no minimum" value={r.min ?? ""} onChange={(e) => patch(i, { min: num(e.target.value) })} />
+                <DecimalInput label="Minimum" placeholder="no minimum" value={r.min} onChange={(v) => patch(i, { min: v })} />
                 <span>to</span>
-                <input className="input" inputMode="decimal" aria-label="Maximum" placeholder="no maximum" value={r.max ?? ""} onChange={(e) => patch(i, { max: num(e.target.value) })} />
+                <DecimalInput label="Maximum" placeholder="no maximum" value={r.max} onChange={(v) => patch(i, { max: v })} />
                 <span className="crit-unit">{l?.unit}</span>
               </div>
             )}
             <div className="crit-foot">
               <label className="crit-weight">Weight
-                <input className="input" inputMode="decimal" aria-label="Weight" value={r.weight} onChange={(e) => patch(i, { weight: Number(e.target.value) || 0 })} />
+                <DecimalInput label="Weight" value={r.weight} onChange={(v) => patch(i, { weight: v ?? 0 })} />
                 <span>{total > 0 ? `= ${Math.round((100 * (Number(r.weight) || 0)) / total)}%` : ""}</span>
               </label>
               <label className="crit-must" title="Land failing a must-have is excluded, whatever else it meets">
@@ -336,9 +461,9 @@ function CriteriaEditor({ layers, value, onChange }: { layers: CriteriaLayer[]; 
 }
 
 /** Run results for the side panel: metrics, summary, evidence, tables (opened in the drawer), files. */
-export function RunResult({ run, meta, canReview, onReview, onOpenTable }: {
+export function RunResult({ run, meta, canReview, onReview, onOpenTable, onPlace }: {
   run: Run; meta?: Meta; canReview: boolean;
-  onReview: (e: Evidence, a: "accept" | "reject") => void; onOpenTable: (t: TableOut) => void;
+  onReview: (e: Evidence, a: "accept" | "reject") => void; onOpenTable: (t: TableOut) => void; onPlace?: ShowPlace;
 }) {
   const [showLog, setShowLog] = useState(false);
   const [showData, setShowData] = useState(false);
@@ -353,7 +478,7 @@ export function RunResult({ run, meta, canReview, onReview, onOpenTable }: {
   return (
     <div className="run-result">
       <p className="muted small">v{run.module_version} · run #{run.id} · {run.instrument} · {new Date(run.created).toLocaleString()} · {run.created_by}</p>
-      {Object.keys(run.params).length > 0 && <p className="run-params">{Object.entries(run.params).map(([k, v]) => <span key={k}>{k.replace(/_/g, " ")}: <strong>{Array.isArray(v) && typeof v[0] === "object" ? `${v.length} condition${v.length === 1 ? "" : "s"}` : String(v)}</strong></span>)}</p>}
+      {(run.settings ?? []).length > 0 && <p className="run-params">{run.settings!.map(({ label: name, value: v }) => <span key={name}>{name}: <strong>{Array.isArray(v) && typeof v[0] === "object" ? `${v.length} condition${v.length === 1 ? "" : "s"}` : v === true ? "yes" : v === false ? "no" : String(v)}</strong></span>)}</p>}
       {ACTIVE.has(run.status) && (
         <div className="run-progress"><div style={{ width: `${Math.max(3, run.progress)}%` }} /><span>{run.status === "queued" ? "Queued — waiting for the analysis worker" : `Running… ${run.progress}%`}</span></div>
       )}
@@ -362,7 +487,7 @@ export function RunResult({ run, meta, canReview, onReview, onOpenTable }: {
         <>
           {metrics.length > 0 && <dl className="metrics">{metrics.map((m) => <div key={m.name}><dt>{m.title}</dt><dd>{fmtNum(m.value)}<span>{m.unit}</span></dd></div>)}</dl>}
           {run.summary && <p className="run-summary">{run.summary}</p>}
-          {charts.map((c) => <SeriesChart key={c.name} chart={c} />)}
+          {charts.map((c) => <SeriesChart key={c.name} chart={c} onPlace={onPlace} />)}
           {(run.evidence ?? []).length > 0 && (
             <section>
               <h4 className="pw-h4">Evidence for indicators</h4>
@@ -373,7 +498,7 @@ export function RunResult({ run, meta, canReview, onReview, onOpenTable }: {
             <section>
               <h4 className="pw-h4">Tables</h4>
               <ul className="pw-links">{tables.map((t) => (
-                <li key={t.name}><button type="button" className="pw-link" onClick={() => onOpenTable(t)}><Table2 aria-hidden="true" />{t.title}<span className="muted small">{t.rows.length} rows</span></button></li>
+                <li key={t.name}><button type="button" className="pw-link" onClick={() => onOpenTable(t)}><Table2 aria-hidden="true" />{t.title}<span className="muted small">{t.rows.length} row{t.rows.length === 1 ? "" : "s"}</span></button></li>
               ))}</ul>
             </section>
           )}

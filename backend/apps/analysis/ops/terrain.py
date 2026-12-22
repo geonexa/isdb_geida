@@ -10,6 +10,7 @@ import math
 
 import numpy as np
 
+SEA_MIN_PIXELS = 100   # exactly-zero pixels in a group this large (0.09 km² at 30 m) are sea
 DEM_BUFFER_M = 250   # read DEMs this far beyond the area so edge pixels have neighbours
 
 ASPECT_CLASSES = [  # (label, from°, to°), clockwise from north; flat land is class 0
@@ -82,16 +83,82 @@ def classify(r, breaks):
     return r.like(out)
 
 
+def land_mask(ctx, dem):
+    """
+    (mask of the land inside the area of influence, sentences for the summary: sea left out, 90 m data used). The Copernicus DEM sets the sea to exactly 0 m, so groups of
+    exactly-zero pixels are sea (or water at sea level): counted as land they would make a coastal area look
+    flatter and lower than it is. AnalysisError when nothing is left.
+    """
+    from scipy.ndimage import label
+    from ..core.errors import AnalysisError
+
+    inside, note = ctx.area_mask(dem) & dem.valid, ""
+    if not inside.any():
+        raise AnalysisError("The elevation model has no values inside the area of influence.")
+    zero = dem.data == 0
+    if zero.any():
+        groups, _ = label(zero)
+        sizes = np.bincount(groups.ravel())
+        sizes[0] = 0
+        sea = (sizes >= SEA_MIN_PIXELS)[groups] & inside
+        if sea.any():
+            inside &= ~sea
+            if not inside.any():
+                raise AnalysisError("The area of influence is all sea in the elevation model.")
+            km2 = sea.sum() * dem.grid.pixel_area_m2 / 1e6
+            ctx.log(f"Sea left out: {km2:,.2f} km² at exactly 0 m")
+            note = f" Water at sea level ({km2:,.{area_digits(km2)}f} km²) is left out."
+    return inside, note + coarse_note(dem)
+
+
+def coarse_note(dem):
+    """A sentence for the summary where the 90 m elevation version had to be used (data/elevation.py), else ""."""
+    note = dem.info.get("coarse_note")
+    return f" {note}" if note else ""
+
+
+def area_digits(total_km2):
+    """Decimals for areas in km², so that a small site doesn't read as 0 (0.0001 km² = 100 m²)."""
+    return 1 if total_km2 >= 100 else 2 if total_km2 >= 1 else 4
+
+
+def percent(share):
+    """A share for a sentence: "12%", and "less than 1%" or "over 99%" instead of a rounded 0% or 100%."""
+    if 0 < share < 0.5:
+        return "less than 1%"
+    if 99.5 <= share < 100:
+        return "over 99%"
+    return f"{share:.0f}%"
+
+
+def metres(v):
+    """A height in whole metres ("1,234", "−6"), never "-0"."""
+    return f"{int(round(float(v))):,}".replace("-", "−")
+
+
+def outside_units_note(ctx, inside, masks, pixel_area_m2):
+    """A table note when part of the area is in no administrative unit (over a border or a data gap), else ""."""
+    covered = np.zeros(inside.shape, dtype=bool)
+    for m in masks:
+        covered |= m
+    km2, left = inside.sum() * pixel_area_m2 / 1e6, (inside & ~covered).sum() * pixel_area_m2 / 1e6
+    if left < 0.01 * km2:
+        return ""
+    return (f"{left:,.{area_digits(km2)}f} km² of the area ({percent(100 * left / km2)}) is outside the administrative "
+            f"units of {ctx.project.country_name or 'the country'} and isn't in this table.")
+
+
 def class_areas(classes, labels, mask=None):
     """[{class, label, area_km2, share}] for classes 1..len(labels) (and 0 when labels has key 0)."""
     sel = np.isfinite(classes.data) if mask is None else np.isfinite(classes.data) & mask
     px_km2 = classes.grid.pixel_area_m2 / 1e6
     vals = classes.data[sel].astype(int)
     total = max(vals.size, 1)
+    digits = area_digits(vals.size * px_km2)
     rows = []
     for k, label in labels.items():
         n = int((vals == k).sum())
-        rows.append({"class": k, "label": label, "area_km2": round(n * px_km2, 1), "share": round(100 * n / total, 1)})
+        rows.append({"class": k, "label": label, "area_km2": round(n * px_km2, digits), "share": round(100 * n / total, 1)})
     return rows
 
 
@@ -120,8 +187,8 @@ def smooth(r, size=3):
 def contours(r, interval, gpkg_path, geojson_path, index_every=5, simplify_m=None, base=0.0):
     """
     Contour lines of r every `interval` (starting from base), written as a GeoPackage in the
-    raster's CRS (download) and a simplified GeoJSON in lon/lat (map). Each line has `elev` and
-    `index` (1 for every index_every-th contour, drawn bolder). Returns (lines, total_km).
+    raster's CRS (download) and a simplified GeoJSON in lon/lat (map). Each line has `elev`, `name` ("1,500 m")
+    and `index` (1 for every index_every-th contour, drawn bolder). Returns (lines, total_km).
     """
     from osgeo import gdal, ogr, osr
 
@@ -138,25 +205,27 @@ def contours(r, interval, gpkg_path, geojson_path, index_every=5, simplify_m=Non
     band.SetNoDataValue(nodata)
     band.WriteArray(np.where(np.isfinite(r.data), r.data, nodata).astype("float32"))
 
-    mem = ogr.GetDriverByName("Memory").CreateDataSource("contours")
+    mem = ogr.GetDriverByName("MEM").CreateDataSource("contours")
     layer = mem.CreateLayer("contours", srs, ogr.wkbLineString)
     layer.CreateField(ogr.FieldDefn("id", ogr.OFTInteger))
     layer.CreateField(ogr.FieldDefn("elev", ogr.OFTReal))
     gdal.ContourGenerate(band, float(interval), float(base), [], 1, nodata, layer, 0, 1)
 
     layer.CreateField(ogr.FieldDefn("index", ogr.OFTInteger))
+    layer.CreateField(ogr.FieldDefn("name", ogr.OFTString))   # shown when a line is clicked on the map
     lines, total_m = 0, 0.0
     step = interval * index_every
     layer.ResetReading()
     for feat in layer:
         elev = feat.GetField("elev")
         feat.SetField("index", 1 if abs((elev - base) / step - round((elev - base) / step)) < 1e-6 else 0)
+        feat.SetField("name", f"{elev:,.10g} m".replace("-", "−"))
         layer.SetFeature(feat)
         lines += 1
         total_m += feat.GetGeometryRef().Length()
 
     gdal.VectorTranslate(str(gpkg_path), mem, format="GPKG", layerName="contours")
-    opts = {"format": "GeoJSON", "dstSRS": "EPSG:4326", "layerCreationOptions": ["COORDINATE_PRECISION=6"]}
+    opts = {"format": "GeoJSON", "dstSRS": "EPSG:4326", "selectFields": ["elev", "index", "name"], "layerCreationOptions": ["COORDINATE_PRECISION=6"]}
     if simplify_m:
         opts["simplifyTolerance"] = simplify_m
     gdal.VectorTranslate(str(geojson_path), mem, **opts)

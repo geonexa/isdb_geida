@@ -36,6 +36,7 @@ class TestSuitability(AnalysisTestCase):
         self.assertEqual(len(sites), 1)                                             # one connected block
         self.assertAlmostEqual(sites[0]["lon"], 34.375, delta=0.02)
         self.assertAlmostEqual(sites[0]["lat"], 2.375, delta=0.02)
+        self.assertEqual(sites[0]["missed"], "")
         polys = json.loads((run.workdir / self.output(run, "site_polygons")["file"]).read_text())
         self.assertEqual(len(polys["features"]), 1)
 
@@ -48,6 +49,44 @@ class TestSuitability(AnalysisTestCase):
         run = self.run_analysis({"criteria": [{"layer": "dist_roads", "max": 2, "weight": 1, "must": False}],
                                  "min_score": 100, "min_site_km2": 0})
         self.assertAlmostEqual(self.metric(run, "suitable_share"), 4 / 55.6 * 100, delta=1.5)
+
+    def test_open_water_is_left_out(self):
+        self.synthetic_dataset("landcover", lambda lon, lat: np.where(lat > 2.25, 80.0, 30.0), bbox=(33.9, 1.9, 34.6, 2.6), size=700)
+        crit = [{"layer": "slope", "max": 10, "weight": 1, "must": True}]
+        run = self.run_analysis({"criteria": crit})
+        self.assertAlmostEqual(self.metric(run, "suitable_share"), 50, delta=2)
+        self.assertEqual(self.metric(run, "excluded_share"), 0)
+        classes = {r["class"]: r["share"] for r in self.table(run, "classes")}
+        self.assertAlmostEqual(classes["Open water (left out)"], 50, delta=2)
+        self.assertAlmostEqual(sum(classes.values()), 100, delta=0.3)
+        run = self.run_analysis({"criteria": crit, "skip_water": False})
+        self.assertAlmostEqual(self.metric(run, "suitable_share"), 100, delta=0.1)
+
+    def test_a_site_says_what_it_misses(self):
+        run = self.run_analysis({"criteria": [{"layer": "slope", "max": 10, "weight": 80, "must": False},
+                                              {"layer": "elevation", "min": 2000, "weight": 20, "must": False}], "min_score": 75})
+        self.assertEqual(self.table(run, "sites")[0]["missed"], "Elevation (0%)")
+
+    def test_a_road_outside_the_area_counts(self):
+        # One road on the west edge, one 2 km east of the area: the east side is near a road too.
+        def line(lon):
+            return {"type": "Feature", "properties": {"highway": "primary"},
+                    "geometry": {"type": "LineString", "coordinates": [[lon, 1.95], [lon, 2.55]]}}
+        path = self._tmp / "roads2.geojson"
+        path.write_text(json.dumps({"type": "FeatureCollection", "features": [line(34.0), line(34.5 + 2 / 111.2)]}))
+        self.use_dataset("osm_roads", path)
+        run = self.run_analysis({"criteria": [{"layer": "dist_roads", "max": 4, "weight": 1, "must": False}],
+                                 "min_score": 100, "min_site_km2": 0})
+        self.assertAlmostEqual(self.metric(run, "suitable_share"), (4 + 2) / 55.6 * 100, delta=1)
+
+    def test_no_openstreetmap_stops_the_run(self):
+        from unittest import mock
+
+        from apps.analysis.core.runner import RunContext
+        from apps.analysis.data.base import DatasetUnavailable
+        with mock.patch.object(RunContext, "features", side_effect=DatasetUnavailable("OpenStreetMap can't be reached")):
+            run = self.run_analysis({"criteria": [{"layer": "dist_roads", "max": 2, "weight": 1, "must": False}]}, expect="failed")
+        self.assertIn("Distance to roads: OpenStreetMap can't be reached", run.error)
 
     def test_criteria_are_checked(self):
         ok, problem = parse_criteria([{"layer": "slope", "max": 10, "weight": 2}], LAYERS)

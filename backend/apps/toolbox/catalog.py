@@ -17,15 +17,34 @@ GEIDA_TOOLS = {
     },
     "geida_zonal_statistics": {
         "display_name": "Zonal statistics by polygon",
-        "summary": "For each polygon, statistics of a raster's values inside it (count, mean, min, max, median, sum, "
-                   "standard deviation); adds them to the polygons and returns a table.",
+        "summary": "Statistics of a raster inside each polygon (mean, sum, minimum, maximum…), or the area of each class for "
+                   "land cover and other classes. Runs on the server, also for very large rasters.",
+        "note": "Polygons are used whole, also where they reach beyond the area of influence. The raster is read at its own "
+                "resolution.",
         "params": [
-            {"name": "input", "data_kind": "raster", "io_role": "input", "required": True, "description": "Raster to summarise."},
-            {"name": "zones", "data_kind": "vector", "io_role": "input", "required": True, "description": "Polygons (zones)."},
+            {"name": "input", "label": "Raster", "data_kind": "raster", "io_role": "input", "required": True,
+             "description": "A Data Catalog layer, a result or an uploaded GeoTIFF."},
+            {"name": "zones", "label": "Polygons", "data_kind": "vector", "io_role": "input", "required": True,
+             "description": "Admin units and OpenStreetMap layers are cut to the area; other layers are used whole."},
+            {"name": "values", "form": {
+                "label": "Raster values", "kind": "choice", "default": "auto", "shown": True, "choices": ["auto", "values", "classes"],
+                "choice_labels": ["Detect automatically", "Measured values (rainfall, elevation, population…)",
+                                  "Classes (land cover…): area of each"]}},
+            {"name": "stats", "form": {
+                "label": "Statistics", "kind": "multi", "default": ["mean", "min", "max", "sum", "std", "count"], "shown": True,
+                "choices": ["mean", "sum", "min", "max", "std", "count", "median"],
+                "choice_labels": ["Mean", "Sum", "Minimum", "Maximum", "Standard deviation", "Number of cells", "Median (slower)"]},
+             "description": "For measured values. The map is coloured by the first one."},
+            {"name": "bands", "form": {"label": "Bands", "kind": "text", "default": "1"},
+             "description": "1, or several such as 1,2,3, or all."},
+            {"name": "percentiles", "form": {"label": "Percentiles", "kind": "text", "default": None},
+             "description": "Whole numbers such as 10,90 (slower). Leave empty for none."},
             {"name": "output", "data_kind": "vector", "io_role": "output", "required": True, "description": "Polygons with statistics."},
         ],
     },
 }
+
+HEAVY_TOOLS = {"geida_zonal_statistics"}   # run in the "heavy" queue, so they don't hold up analyses
 
 CATEGORIES = [
     ("vector_overlay", "Vector: overlay", "layers", [

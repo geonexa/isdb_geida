@@ -1,6 +1,7 @@
 import type { FeatureCollection } from "geojson";
-import { CircleAlert, CircleCheck, FileUp, Globe2, MapPin, Map as MapIcon, PenLine, Trash2, Undo2 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { CircleAlert, CircleCheck, FileUp, Globe2, MapPin, Map as MapIcon, PenLine, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import type * as maplibregl from "maplibre-gl";
 
 import { api, ApiError, upload } from "@/shared/api/client";
 import { FormAlert } from "@/shared/components/Field";
@@ -8,6 +9,10 @@ import { useConfirm } from "@/shared/components/Confirm";
 import { useToast } from "@/shared/components/Toasts";
 import { km2, label, useSetProject } from "@/features/projects/data";
 import { ProjectMap } from "@/features/projects/ProjectMap";
+import { DrawToolbox } from "@/shared/map/draw/DrawToolbox";
+import { isComplete, measure, toMultiPolygon, type Shape } from "@/shared/map/draw/geometry";
+import { maplibreSurface, type DrawSurface } from "@/shared/map/draw/surface";
+import { useDraw, type DrawTask } from "@/shared/map/draw/useDraw";
 import type { AreaPreview, Meta, Project } from "@/features/projects/types";
 
 type Method = "upload" | "draw" | "admin" | "buffer" | "country";
@@ -35,7 +40,9 @@ export function StepArea({ meta, project, onBack, onNext }: Props) {
   // Inputs per method
   const [file, setFile] = useState<File | null>(null);
   const [picked, setPicked] = useState<number[] | null>(null);
-  const [coords, setCoords] = useState<[number, number][]>([]);
+  const [shapes, setShapes] = useState<Shape[]>([]);
+  const [surface, setSurface] = useState<DrawSurface | null>(null);
+  const onMap = useCallback((m: maplibregl.Map | null) => setSurface(m && maplibreSurface(m)), []);
   const [pt, setPt] = useState<{ lon: string; lat: string; km: string }>({
     lon: project.area?.buffer.lon?.toString() ?? "", lat: project.area?.buffer.lat?.toString() ?? "", km: project.area?.buffer.km?.toString() ?? "5",
   });
@@ -83,8 +90,9 @@ export function StepArea({ meta, project, onBack, onNext }: Props) {
     }
     const body: Record<string, unknown> = { method, country_iso3: project.country_iso3 };
     if (method === "draw") {
-      if (coords.length < 3) throw new Error("Click at least three points on the map.");
-      body.geometry = { type: "Polygon", coordinates: [[...coords, coords[0]]] };
+      const geometry = toMultiPolygon(shapes);
+      if (!geometry) throw new Error("Draw the area on the map first: a polygon, a rectangle or a circle.");
+      body.geometry = geometry;
     } else if (method === "buffer") {
       Object.assign(body, { lon: pt.lon, lat: pt.lat, km: pt.km });
     } else if (method === "admin") {
@@ -124,10 +132,20 @@ export function StepArea({ meta, project, onBack, onNext }: Props) {
     setProject(res.project);
   }
 
-  const onMapClick = (ll: [number, number]) => {
-    if (method === "draw") { setCoords((c) => [...c, ll]); setPreview(null); }
-    if (method === "buffer") { setPt((s) => ({ ...s, lon: ll[0].toFixed(6), lat: ll[1].toFixed(6) })); setPreview(null); }
-  };
+  // The drawing toolbox on the map: the area itself, or the point of "Point + buffer".
+  const { lon, lat } = pt;
+  const task = useMemo<DrawTask | null>(() => {
+    if (method === "draw") {
+      return { id: "area", title: "Project area", tools: ["polygon", "rectangle", "circle"], multi: true, shapes, onChange: (s) => { setShapes(s); setPreview(null); } };
+    }
+    if (method !== "buffer") return null;
+    const at: [number, number] = [Number(lon), Number(lat)];
+    const ok = lon.trim() !== "" && lat.trim() !== "" && Math.abs(at[0]) <= 180 && Math.abs(at[1]) <= 90;     // false for text that isn't a number
+    return { id: "centre", title: "Centre point", tools: ["pin"], shapes: ok ? [{ tool: "pin", coords: [at] }] : [],
+      onChange: (s) => { const c = s[0]?.coords[0]; setPt((v) => ({ ...v, lon: c ? String(c[0]) : "", lat: c ? String(c[1]) : "" })); setPreview(null); } };
+  }, [method, shapes, lon, lat]);
+  const draw = useDraw(task);
+  const drawnParts = shapes.filter(isComplete);
   const saved = project.area;
   const fit = preview?.bbox ?? saved?.bbox ?? country?.bbox ?? null;
   const warn = (n: string) => /outside|Only|Repaired|Ignored|no coordinate/.test(n);
@@ -180,11 +198,10 @@ export function StepArea({ meta, project, onBack, onNext }: Props) {
             </>
           )}
           {method === "draw" && (
-            <div className="draw-tools">
-              <p className="muted">Click on the map to add corners. {coords.length} point{coords.length === 1 ? "" : "s"}.</p>
-              <button type="button" className="btn btn-outline btn-sm" disabled={!coords.length} onClick={() => { setCoords((c) => c.slice(0, -1)); setPreview(null); }}><Undo2 aria-hidden="true" />Undo</button>
-              <button type="button" className="btn btn-outline btn-sm" disabled={!coords.length} onClick={() => { setCoords([]); setPreview(null); }}>Clear</button>
-            </div>
+            <p className="muted">
+              {drawnParts.length ? <><strong>{measure(drawnParts)}</strong> drawn{drawnParts.length > 1 ? ` in ${drawnParts.length} shapes` : ""}. </> : null}
+              Use the tools on the map to draw a polygon, a rectangle or a circle. An area can have several shapes.
+            </p>
           )}
           {method === "admin" && (
             <div className="admin-pick">
@@ -226,7 +243,7 @@ export function StepArea({ meta, project, onBack, onNext }: Props) {
               <div className="field"><label htmlFor="b-lat">Latitude</label><input id="b-lat" className="input" inputMode="decimal" value={pt.lat} onChange={(e) => setPt({ ...pt, lat: e.target.value })} placeholder="9.6373" /></div>
               <div className="field"><label htmlFor="b-lon">Longitude</label><input id="b-lon" className="input" inputMode="decimal" value={pt.lon} onChange={(e) => setPt({ ...pt, lon: e.target.value })} placeholder="6.3887" /></div>
               <div className="field"><label htmlFor="b-km">Radius (km)</label><input id="b-km" className="input" inputMode="decimal" value={pt.km} onChange={(e) => setPt({ ...pt, km: e.target.value })} /></div>
-              <p className="muted small span-all">Or click the map to place the point.</p>
+              <p className="muted small span-all">Or click the map to place the point; drag it to move it.</p>
             </div>
           )}
           {method === "country" && <p className="muted">Use the whole of {project.country_name} (GADM boundary). Suits country-wide programmes such as lines of finance.</p>}
@@ -258,8 +275,9 @@ export function StepArea({ meta, project, onBack, onNext }: Props) {
       </div>
       <ProjectMap className="wizard-map" fitBbox={fit} area={saved?.geometry ?? null} preview={preview?.geometry ?? null}
                   units={method === "admin" ? units : null} selectedUnits={gids} onUnitClick={method === "admin" ? toggleUnit : undefined}
-                  drawCoords={method === "draw" ? coords : []} marker={method === "buffer" && pt.lat && pt.lon ? [Number(pt.lon), Number(pt.lat)] : null}
-                  onMapClick={onMapClick} cursor={method === "draw" || method === "buffer" ? "crosshair" : ""} />
+                  drawing={!!draw.tool} onMap={onMap}>
+        <DrawToolbox surface={surface} d={draw} />
+      </ProjectMap>
     </div>
   );
 }

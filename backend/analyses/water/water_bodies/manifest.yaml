@@ -1,0 +1,49 @@
+id: water_bodies
+version: 0.1.0
+title: Rivers and water bodies
+question: Which rivers, lakes, reservoirs and ponds are in or near the area, and where are they?
+description: >
+  Locates the rivers, streams and canals and the lakes, reservoirs and ponds mapped in OpenStreetMap,
+  inside the area and up to a chosen distance around it, and adds water that satellites have seen
+  (JRC Global Surface Water, Landsat 1984 to 2021) but OpenStreetMap doesn't map. Gives their names,
+  types, length or size, distance from the area and coordinates, and totals per administrative unit.
+status: curated
+category: water
+themes: [water, agriculture, environment]
+phases: [preparation]
+cri: []
+inputs:
+  required:
+    - {name: waterways, type: vector_line, default: osm_waterways, label: "Rivers, streams and canals (OpenStreetMap)", color: "#2B83BA"}
+    - {name: bodies, type: vector_polygon, default: osm_water_bodies, label: "Lakes, reservoirs and ponds (OpenStreetMap)", color: "#2B83BA"}
+data:
+  - {title: "Water seen by satellite, 1984 to 2021 (JRC Global Surface Water v1.4)", resolution: "30 m", citation: "Pekel et al. 2016, JRC Global Surface Water v1.4, EC JRC / Google"}
+parameters:
+  - {name: lines, type: choice, default: all, label: Rivers and streams,
+     choices: [{value: all, label: "Rivers, canals, streams and ditches"}, {value: main, label: Rivers and canals only}]}
+  - {name: around_km, type: number, default: 5, min: 0, max: 50, label: Also look around the area (km)}
+  - {name: min_ha, type: number, default: 0, min: 0, max: 1000, label: Smallest water body (ha)}
+  - {name: satellite, type: choice, default: 50, label: Add water seen by satellite,
+     choices: [{value: 75, label: "Yes: there most of the time (75% or more)"}, {value: 50, label: "Yes: there half of the time or more"}, {value: 25, label: "Yes: also seasonal water (25% or more)"}, {value: 0, label: "No, OpenStreetMap only"}]}
+  - {name: zone_level, type: choice, default: 2, label: Summarise by,
+     choices: [{value: 1, label: Province / region (level 1)}, {value: 2, label: District (level 2)}, {value: 3, label: Sub-district (level 3)}]}
+outputs:
+  - {type: metric, name: line_km}
+  - {type: metric, name: river_km}
+  - {type: metric, name: bodies}
+  - {type: metric, name: water_km2}
+  - {type: metric, name: nearest, optional: true}
+  - {type: table, name: rivers_list}
+  - {type: table, name: bodies_list}
+  - {type: table, name: by_kind}
+  - {type: table, name: per_zone}
+  - {type: vector, name: rivers, optional: true}
+  - {type: vector, name: water, optional: true}
+  - {type: file, name: csv}
+limits: {max_area_km2: 20000}
+runtime: under a minute for 1,000 km²; a few minutes the first time a country is used
+citations: ["© OpenStreetMap contributors (ODbL)", "Pekel et al. 2016, JRC Global Surface Water v1.4 (Landsat)"]
+steps:
+  - read: OpenStreetMap waterways and water bodies in the area and the distance around it
+  - satellite: JRC water occurrence above the chosen share of time, as polygons; the parts OpenStreetMap doesn't map are kept
+  - measure: length and size inside the area and per administrative unit, distance to the area for those outside

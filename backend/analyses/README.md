@@ -44,7 +44,11 @@ Plan: `docs/planning/analysis-catalogue-plan.md`.
 | `schools_inventory` | Infrastructure and services | Which schools are mapped, by level and unit? (CRI 9.3 verify) | OSM schools |
 | `health_inventory` | Infrastructure and services | Which health facilities are mapped, by type and unit? (CRI 8.1 verify) | OSM health |
 | `buildings` | Infrastructure and services | How many buildings, what kind, how dense? | OSM building footprints |
+| `public_facilities` | Infrastructure and services | Which offices, police, post, markets, banks and places of worship are mapped? | OSM |
 | `road_network` | Infrastructure and services | Road km by class and surface, density per unit (CRI 2.2 verify) | OSM roads |
+| `transport_hubs` | Infrastructure and services | Railways, airports and seaports in and around the area, and the nearest (CRI 2.3 verify) | OSM, OurAirports, World Bank |
+| `power_grid` | Infrastructure and services | Lines by voltage, substations, plants, distance to the grid (CRI 1.3 verify) | OSM, WRI |
+| `utility_networks` | Infrastructure and services | Telecom sites, water works and pipelines | OSM |
 
 **Parked** (`_parked/`): `terrain` (superseded by the terrain analyses). `area_baseline` and
 `school_access` were removed (replaced by Population, Slope, Land cover and Access to services). Folders starting with `_` aren't read by the
@@ -70,6 +74,7 @@ version: 0.1.0
 title: Population beyond walking distance of a school
 question: How many people live more than 5 km from a school?
 status: curated                # curated | experimental
+# hidden: true                 # not listed, can't be started; earlier results still open
 category: people               # an id from categories.yaml
 themes: [education]
 phases: [preparation, implementation, completion]
@@ -86,12 +91,29 @@ outputs:
 citations: [OpenStreetMap, WorldPop R2025A]
 ```
 
+`data` names the data `run.py` reads itself rather than through an input (WaPOR, JRC, Sentinel-2):
+`data: [{title: "Precipitation (FAO WaPOR v3 L1, from CHIRPS)", resolution: about 5 km, citation: …}]`. The analysis card
+shows it next to the inputs; every analysis must name at least one data product.
+
 Parameter types: `number` (with `min` / `max`), `choice` (with `choices`), `text`, `boolean`,
-`point` and `criteria`. A `point` is a location the user picks on the project map in the run form (each click
-moves the marker; longitude, latitude can also be typed), stored as `[lon, lat]`. With
+`point`, `line`, `polygon`, `period` and `criteria`. A `point` is a location the user picks on the project map in the run form (each
+click moves the marker; longitude, latitude can also be typed), stored as `[lon, lat]`. With
 `default: null` it is required. It must lie inside the area of influence or within 10 km of it
 (a dam or bridge just downstream). In `run.py`, `lon, lat = ctx.point("outlet")`. On the command
-line: `--param outlet=34.25,2.31`.
+line: `--param outlet=34.25,2.31`. A `line` is drawn on the same map, one click per point (2 to 500), stored as
+`[[lon, lat], …]` and read with `ctx.line(name)`; part of it must lie within 10 km of the area. A `polygon` is an area drawn there with the
+drawing toolbox (polygons, rectangles, circles; several shapes make one area), stored as a GeoJSON MultiPolygon and read
+with `ctx.polygon(name)`; the same 10 km rule applies.
+
+A `period` is a month (`YYYY-MM`) or a year (`YYYY`) the data has. `source` says which data: `wapor` (2018 to two
+months ago, complete years only; `apps/analysis/data/periods.py`), `jrc_water` (1984 to 2021), `cci_lc` (1992 to 2020), `modis`
+(vegetation, 2001 to now) or `modis_aqua` (surface temperature, 2003 to 2024); also `sentinel2`, `lulc`, `worldcover`,
+`hansen`, `worldpop` and `ghsl`. The form shows a dropdown of the years the data has; never ask for a year with a `number`.
+`source_when: {ghsl: {population_dataset: [ghsl_pop]}}` takes another source while other parameters have those values, and
+`optional: true` adds None (`ctx.period` returns None). `yearly: true` asks for
+years only, `yearly_when: {step: [A, S]}` asks for years when another parameter has one of those values, and
+`running_when` also offers the current year. `default` is `first`, `latest`, or a period. Read it with
+`ctx.period("start")`.
 
 A `criteria` parameter is a list of conditions the user builds in the run form (site suitability): it lists
 the `layers` the conditions can use (`{id, label, kind: range | classes, unit, group, classes}`), and each
@@ -105,6 +127,7 @@ See `analyses/planning/suitability/`.
 |---|---|
 | `ctx.params`, `ctx.area`, `ctx.area_geojson`, `ctx.area_km2`, `ctx.iso3`, `ctx.bbox(buffer_m)` | inputs |
 | `ctx.point(name)` | a `point` parameter as `(lon, lat)`; a clear error if it is missing |
+| `ctx.line(name)` | a `line` parameter as `[[lon, lat], …]`, drawn on the map in the run form |
 | `ctx.dataset(name, bbox)` / `ctx.try_dataset(...)` | local file for a manifest input (downloaded and cached in `DATA_DIR/<dataset>/`) |
 | `ctx.zones(level)` | admin units clipped to the area (GADM, from `apps.boundaries`) |
 | `ctx.features(name, bbox)` / `ctx.try_features(...)` | a vector input as `vector.Layer` (geometry in metres, `ctx.frame`) |

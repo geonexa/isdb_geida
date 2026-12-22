@@ -1,5 +1,5 @@
 id: aspect
-version: 0.1.0
+version: 0.2.0
 title: Aspect
 question: Which way do the slopes face?
 description: >
@@ -16,13 +16,13 @@ inputs:
   required:
     - {name: dem, type: raster, default: elevation, label: Elevation (Copernicus DEM GLO-30)}
 parameters:
-  - {name: flat_threshold, type: number, default: 2, min: 0.5, max: 10, label: Flat below (degrees of slope)}
+  - {name: flat_threshold, type: number, default: 2, min: 0.5, max: 10, label: Count as flat below (degrees)}
   - {name: zone_level, type: choice, default: 2, label: Summarise by,
      choices: [{value: 1, label: Province / region (level 1)}, {value: 2, label: District (level 2)}, {value: 3, label: Sub-district (level 3)}]}
 outputs:
   - {type: metric, name: main_direction}
   - {type: metric, name: flat_share}
-  - {type: metric, name: south_facing_share}
+  - {type: metric, name: equator_facing_share}
   - {type: table, name: directions}
   - {type: table, name: per_zone}
   - {type: raster, name: aspect, legend: legend.yaml}

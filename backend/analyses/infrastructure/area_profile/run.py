@@ -7,10 +7,15 @@ import numpy as np
 
 from apps.analysis.ops import inventory, vector
 from apps.analysis.data.osm import taxonomy
-from apps.analysis.core.registry import read_categories
 
 MAX_ON_MAP = 60_000  # features per layer drawn on the map; above this the layer is listed but not drawn
 DRAW_ORDER = {"vector_polygon": 0, "vector_line": 1, "vector_point": 2}  # polygons under lines under points
+# Headings of the inventory table, in order, and the OpenStreetMap layers under each.
+GROUPS = {"Settlements": ("places", "buildings"), "Services": ("schools", "health", "markets", "worship", "public_services", "finance"),
+          "Transport": ("roads", "paths", "railways"), "Water": ("waterways", "water_bodies", "water_points"),
+          "Power": ("power_lines", "power_assets")}
+PLURAL = {"city": "cities", "locality": "localities"}
+GROUP_OF = {lid: g for g, ids in GROUPS.items() for lid in ids}
 PLACE_ORDER = ["city", "town", "suburb", "village", "quarter", "neighbourhood", "hamlet", "locality", "isolated_dwelling"]
 
 
@@ -19,21 +24,18 @@ def _inputs(manifest):
         yield from manifest.get("inputs", {}).get(group, []) or []
 
 
-def _layer_meta(dataset_id):
-    """(taxonomy layer, category id) for osm_<layer>[_points]."""
-    lid = dataset_id.removeprefix("osm_").removesuffix("_points")
-    try:
-        lay = taxonomy.get_layer(lid)
-        return lay, lay.category
-    except KeyError:
-        return None, ""
+def _group(dataset_id):
+    """The heading a layer osm_<layer>[_points] is listed under."""
+    lid = dataset_id.removeprefix("osm_")
+    if lid not in taxonomy.layers():  # osm_buildings_points; water_points is a layer of its own
+        lid = lid.removesuffix("_points")
+    return GROUP_OF.get(lid, "Other")
 
 
 def run(ctx):
     level = int(ctx.params.get("zone_level") or 2)
     zones = ctx.vzones(level)
     bbox = ctx.bbox(buffer_m=100)
-    cat_title = {c["id"]: c["title"] for c in read_categories()}
     area = ctx.area_km2 or 0
 
     rows, zone_vals, columns, missing, maps = [], {int(i): {} for i in zones.ids}, [], [], []
@@ -46,7 +48,7 @@ def run(ctx):
         if layer is None:
             missing.append(inp.get("label") or name)
             continue
-        _, cat = _layer_meta(inp.get("default", ""))
+        group = _group(inp.get("default", ""))
         label = inp.get("label") or name
         if kind == "vector_line":
             m = zones.measure(layer.geoms)
@@ -65,7 +67,7 @@ def run(ctx):
                 places = (layer.subset(z > 0), z[z > 0])
         if name != "places" and inp.get("color"):
             maps.append((DRAW_ORDER.get(kind, 2), k, inp, label, layer, kind))
-        rows.append({"category": cat_title.get(cat, cat.replace("_", " ").capitalize()), "layer": label,
+        rows.append({"category": group, "layer": label,
                      "value": round(value, digits) if digits else int(value), "unit": unit or "features",
                      "per_100km2": round(value / area * 100, 2) if area else 0})
         key = f"l{k}"
@@ -74,8 +76,7 @@ def run(ctx):
             zone_vals[z][key] = round(v, digits) if digits else int(v)
         ctx.log(f"{label}: {value:,.{digits}f} {unit or 'features'}")
 
-    order = {c["title"]: c["order"] for c in read_categories()}
-    rows.sort(key=lambda r: (order.get(r["category"], 99), r["category"]))
+    rows.sort(key=lambda r: list(GROUPS).index(r["category"]) if r["category"] in GROUPS else len(GROUPS))
 
     per_zone = [{"zone": name, "gid": gid, "area_km2": round(a, 1), **zone_vals[int(i)]} for i, gid, name, a in zones.rows()]
     per_zone.sort(key=lambda r: r["zone"])
@@ -139,7 +140,8 @@ def run(ctx):
     ctx.add_table("inventory", "What is mapped in the area", [
         {"key": "category", "label": "Category"}, {"key": "layer", "label": "Layer"},
         {"key": "value", "label": "Mapped"}, {"key": "unit", "label": "Unit"}, {"key": "per_100km2", "label": "Per 100 km²"}],
-        rows, note=inventory.OSM_CAVEAT)
+        rows, note=inventory.OSM_CAVEAT + " Schools and health facilities mapped twice are counted once in their own "
+                                          "analyses, so the numbers there can be slightly lower.")
     ctx.add_table("per_zone", "By administrative unit", [
         {"key": "zone", "label": "Unit"}, {"key": "area_km2", "label": "Area", "unit": "km²"}, *columns], per_zone)
     ctx.add_table("place_list", "Named places", [
@@ -153,12 +155,12 @@ def run(ctx):
     by_type = {}
     for r in place_rows:
         by_type[r["type"]] = by_type.get(r["type"], 0) + 1
-    settle = ", ".join(f"{c} {t}{'s' if c > 1 else ''}" for t, c in sorted(by_type.items(), key=lambda kv: -kv[1])[:3])
+    settle = ", ".join(f"{c} {PLURAL.get(t, t + 's') if c > 1 else t}" for t, c in sorted(by_type.items(), key=lambda kv: -kv[1])[:3])
     ctx.summary(
         f"OpenStreetMap{f' (snapshot {snap})' if snap else ''} holds the following for the {area:,.0f} km² area: "
         + "; ".join(f"{r['layer'].lower()} {r['value']:,}{(' ' + r['unit']) if r['unit'] != 'features' else ''}"
                     for r in rows if r["value"]) + ". "
-        + (f"Named places: {settle}. " if settle else "")
+        + (f"Settlements: {settle}. " if settle else "")
         + (f"Not available: {', '.join(missing)}. " if missing else "")
         + "Counts are of mapped features; completeness varies, especially for buildings in rural areas.")
     ctx.progress(100)

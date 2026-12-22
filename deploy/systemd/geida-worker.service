@@ -1,4 +1,5 @@
-# GEIDA analysis worker (Celery, Redis broker). Runs analysis modules queued by the API.
+# GEIDA analysis worker (Celery, Redis broker). Runs analyses and Toolbox tools queued by the API;
+# zonal statistics have their own worker (geida-worker-heavy.service).
 #   sudo cp deploy/systemd/geida-worker.service /etc/systemd/system/
 #   sudo systemctl daemon-reload && sudo systemctl enable --now geida-worker
 # Adjust User, paths and the conda env location to the server.
@@ -14,7 +15,7 @@ User=ecduser
 Group=ecduser
 WorkingDirectory=/home/ecduser/isdb_geida/backend
 Environment=DJANGO_SETTINGS_MODULE=config.settings
-ExecStart=/home/ecduser/miniconda3/envs/geida/bin/celery -A config worker -l info -c 2
+ExecStart=/home/ecduser/miniconda3/envs/geida/bin/celery -A config worker -Q celery -n main@%%h -l info -c 2
 # Let a running analysis finish (up to ANALYSIS_TIME_LIMIT) before a restart kills it.
 TimeoutStopSec=300
 KillSignal=SIGTERM

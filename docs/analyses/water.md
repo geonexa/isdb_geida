@@ -2,14 +2,508 @@
 
 # Water resources
 
-Where does water come from and go? Catchments, rivers, surface water, rainfall, evapotranspiration and water accounting.
+Where does water come from and go? Catchments, rivers, surface water, rainfall, evapotranspiration and water productivity.
 
 | Analysis | Question |
 |---|---|
-| [Catchment from a point](#catchment-from-a-point) | Which land drains to a chosen point (a dam, intake, bridge or road crossing), and how large and steep is it? |
-| [Stream network and order](#stream-network-and-order) | Where do streams run, how long are they by order, and how dense is the drainage? |
-| [Sub-catchments in the area](#sub-catchments-in-the-area) | Which drainage units does the area split into, how large and steep are they, and where does water leave the area? |
+| [Rivers and water bodies](#rivers-and-water-bodies) | Which rivers, lakes, reservoirs and ponds are in or near the area, and where are they? |
+| [Surface water occurrence and change](#surface-water-occurrence-and-change) | Where is water permanent or seasonal, and is it changing? |
+| [Precipitation](#precipitation) | How much rain falls in the area, by month, by year and in an average year? |
+| [Evapotranspiration](#evapotranspiration) | How much water do land and crops use, and how much of it goes through plants? |
+| [ET deficit and water stress](#et-deficit-and-water-stress) | Where and when are land and crops short of water? |
+| [Water productivity and gap](#water-productivity-and-gap) | How much biomass is produced per m³ of water, and what could be gained? |
 | [WaPOR time series](#wapor-time-series) | How do rainfall, water use and biomass change over time at a point or in each zone? |
+| [Catchment from a point](#catchment-from-a-point) | Which land drains to a chosen point (a dam, intake, bridge or road crossing), and how large and steep is it? |
+| [Sub-catchments in the area](#sub-catchments-in-the-area) | Which drainage units does the area split into, how large and steep are they, and where does water leave the area? |
+| [Stream network and order](#stream-network-and-order) | Where do streams run, how long are they by order, and how dense is the drainage? |
+
+---
+
+## Rivers and water bodies
+
+**Question:** Which rivers, lakes, reservoirs and ponds are in or near the area, and where are they?
+
+Locates the rivers, streams and canals and the lakes, reservoirs and ponds mapped in OpenStreetMap, inside the area and up to a chosen distance around it, and adds water that satellites have seen (JRC Global Surface Water, Landsat 1984 to 2021) but OpenStreetMap doesn't map. Gives their names, types, length or size, distance from the area and coordinates, and totals per administrative unit.
+
+### Input data
+
+| Input | Kind | Dataset | Resolution | Needed |
+|---|---|---|---|---|
+| Rivers, streams and canals (OpenStreetMap) | Lines | Rivers, streams and canals (OpenStreetMap) | lines | required |
+| Lakes, reservoirs and ponds (OpenStreetMap) | Polygons | Lakes, reservoirs and ponds (OpenStreetMap) | polygons | required |
+| Water seen by satellite, 1984 to 2021 (JRC Global Surface Water v1.4) | read directly | Water seen by satellite, 1984 to 2021 (JRC Global Surface Water v1.4) | 30 m | used by the analysis |
+
+### Settings
+
+| Setting | Type | Default | Options |
+|---|---|---|---|
+| Rivers and streams | choice | all | Rivers, canals, streams and ditches; Rivers and canals only |
+| Also look around the area (km) | number | 5 | 0–50 |
+| Smallest water body (ha) | number | 0 | 0–1000 |
+| Add water seen by satellite | choice | 50 | Yes: there most of the time (75% or more); Yes: there half of the time or more; Yes: also seasonal water (25% or more); No, OpenStreetMap only |
+| Summarise by | choice | 2 | Province / region (level 1); District (level 2); Sub-district (level 3) |
+
+### Workflow
+
+1. **read**: OpenStreetMap waterways and water bodies in the area and the distance around it
+2. **satellite**: JRC water occurrence above the chosen share of time, as polygons; the parts OpenStreetMap doesn't map are kept
+3. **measure**: length and size inside the area and per administrative unit, distance to the area for those outside
+
+### Method
+
+1. Rivers, streams, canals, drains and ditches (lines) and lakes, reservoirs, basins and ponds (shapes) are read from
+   OpenStreetMap for the area and the distance around it that you choose.
+2. **Water seen by satellite:** 30 m pixels that were water at least the chosen share of the time (half, by default)
+   are joined into shapes. A shape is added as **Seen by satellite only** when OpenStreetMap maps less than half of it.
+   Patches under 0.5 ha are left out.
+3. Length and size are measured inside the area and per administrative unit. Water mapped twice counts once in the
+   total. For water outside the area, the distance to the nearest point of the area is given.
+4. Water bodies smaller than the size you set are left out; by default all are listed.
+
+### Outputs
+
+Length of rivers, number and size of water bodies; lists with name, type, size, distance and coordinates; totals by
+type and administrative unit; maps of rivers and of water bodies; CSV.
+
+### Data sources and licences
+
+- OpenStreetMap: `waterway` lines, `natural=water`, `landuse=reservoir` and `landuse=basin` shapes.
+- JRC Global Surface Water v1.4, occurrence 1984–2021, from Landsat, 30 m (Pekel et al. 2016).
+
+### Limitations
+
+- OpenStreetMap is less complete in rural areas: small rivers and ponds may be missing, and many have no name. Use
+  **Stream network and order** to find where streams run from the terrain.
+- The satellite can't tell a lake from a reservoir or a wide river, doesn't see water narrower than about 30 m or
+  under plants, and may show water that has dried up or miss reservoirs built recently.
+- At the coast, the sea is included as water seen by satellite.
+- Near a border, rivers in the neighbouring country may be missing.
+- Lengths are of the lines as mapped; a river mapped as two channels counts twice.
+
+### Citations
+
+- © OpenStreetMap contributors (ODbL)
+- Pekel et al. 2016, JRC Global Surface Water v1.4 (Landsat)
+
+Source: `backend/analyses/water/water_bodies/`
+
+---
+
+## Surface water occurrence and change
+
+**Question:** Where is water permanent or seasonal, and is it changing?
+
+Maps open water for every year between 1984 and 2021 from Landsat images (JRC Global Surface Water, 30 m): the area of permanent and seasonal water each year, how often each place was water in the chosen years, what was gained and lost between the start and the end, and the same per administrative unit.
+
+### Input data
+
+| Input | Kind | Dataset | Resolution | Needed |
+|---|---|---|---|---|
+| Surface water by year, 1984 to 2021 (JRC Global Surface Water v1.4) | read directly | Surface water by year, 1984 to 2021 (JRC Global Surface Water v1.4) | 30 m | used by the analysis |
+
+### Settings
+
+| Setting | Type | Default | Options |
+|---|---|---|---|
+| Show first on the map | choice | often | How often there was water; What changed; Water in the last year |
+| From year | period | 2000 | 1984 to 2021 |
+| To year | period | latest | 1984 to 2021 |
+| Summarise by | choice | 2 | Province / region (level 1); District (level 2); Sub-district (level 3) |
+
+### Workflow
+
+1. **read**: JRC's map of each chosen year (land, seasonal water, permanent water, not seen), 30 m, and the places that were ever water
+2. **area**: km² of permanent and seasonal water per year; years when under 80 % of the places that were ever water could be seen are left out
+3. **how often**: the share of the years a pixel was seen in which it had water, permanent or seasonal; places JRC only added to its maps from 2015 on count as land before
+4. **change**: the class in the first years against the last years (the middle class of up to three years each, so one unusual year doesn't decide)
+
+### Method
+
+1. JRC's yearly maps are read for the chosen years (1984 to 2021). Each 30 m pixel is land, **seasonal water**
+   (there part of the year), **permanent water** (there all year) or not seen.
+2. The area of each class is added up per year. A year when Landsat saw less than 80% of the places that were ever
+   water has no figures and shows as a gap: common before 2000, when there were few images.
+3. JRC adds a place to its yearly maps when it first holds water. Places added from 2015 on are blank in the
+   earlier maps; they count as land there.
+4. **How often there was water** is the share of the years a pixel was seen in which it had water.
+5. **What changed** compares the first with the last years. Up to three years at each end are combined (the middle
+   class counts), so that one wet or dry year doesn't decide.
+
+### Outputs
+
+Permanent and seasonal water, new and lost water; a chart and table per year; tables of changes and per
+administrative unit; maps of how often there was water, what changed and the last year; CSV.
+
+### Data sources and licences
+
+JRC Global Surface Water v1.4, yearly water classification 1984–2021 and occurrence, from Landsat, 30 m (Pekel et al.
+2016). JRC hasn't published yearly maps after 2021.
+
+### Limitations
+
+- Streams, canals and ponds narrower than about 30 m, and water under plants, aren't seen.
+- The sea counts as permanent water where the area reaches the coast.
+- Later releases find small and short-lived water better, so a jump in small areas after 2015 may come from the data.
+- The data ends in 2021: use recent satellite images for the situation today.
+
+### Citations
+
+- JRC Global Surface Water v1.4 (Pekel et al. 2016, Nature 540, 418–422), EC JRC / Google
+
+Source: `backend/analyses/water/surface_water/`
+
+---
+
+## Precipitation
+
+**Question:** How much rain falls in the area, by month, by year and in an average year?
+
+Shows the rain that falls on the area (FAO WaPOR v3, based on CHIRPS, about 5 km): the depth and volume, the same per administrative unit, and a map. Monthly gives each month of a year with its map, annual the total of one year, annual average the mean of several years. Data from 2018 to two months ago.
+
+### Input data
+
+| Input | Kind | Dataset | Resolution | Needed |
+|---|---|---|---|---|
+| Precipitation (FAO WaPOR v3 L1, from CHIRPS) | read directly | Precipitation (FAO WaPOR v3 L1, from CHIRPS) | about 5 km | used by the analysis |
+
+### Settings
+
+| Setting | Type | Default | Options |
+|---|---|---|---|
+| Time step | choice | A | Monthly; Annual; Annual average |
+| Year | period | latest | from 2018 to two months ago |
+| From year | period | first | from 2018 to two months ago |
+| To year | period | latest | from 2018 to two months ago |
+| Summarise by | choice | 2 | Province / region (level 1); District (level 2); Sub-district (level 3) |
+
+### Workflow
+
+1. **read**: WaPOR precipitation (L1-PCP) for the year, each of its months, or each year of the average, only the window around the area
+2. **totals**: mm as the area-weighted mean of the pixels (border pixels count for the part inside); volume = depth × area
+3. **maps**: the total or annual average and, for monthly, one per month on a common scale
+
+### Method
+
+1. Choose the **time step**:
+    - **Monthly:** every month of one year, each with its map, and their total.
+    - **Annual:** the total of one year.
+    - **Annual average:** the mean of the yearly totals from one year to another, and the total of each year.
+2. Rainfall is read from FAO's yearly or monthly layers for the window around the area.
+3. The depth over the area is the mean of the pixels, weighted by the area of each pixel inside the border, so a
+   site smaller than one 5 km pixel gets that pixel's value. The volume is depth × area (1 mm on 1 km² = 1,000 m³).
+
+### Outputs
+
+Depth and volume; highest and lowest month or year; a chart and table per month or year; a table per administrative
+unit; a map of the total or average and, for monthly, one per month; all values as CSV.
+
+### Data sources and licences
+
+FAO WaPOR v3 level 1 precipitation, made from CHIRPS (satellites and rain gauges), about 5 km.
+
+WaPOR data is offered from 2018 to **two months ago**, because FAO publishes the newest months late and sometimes
+revises them. Annual figures need a complete year; the running year can be seen by month.
+
+### Limitations
+
+- The annual average covers 2018 onwards at most. Climate normals use 30 years, so read it as recent, not long-term.
+- At 5 km, single storms and rain on mountain slopes are smoothed out. Use gauge data for design rainfall.
+
+### Citations
+
+- FAO WaPOR v3, precipitation, level 1, FAO 2024, CC BY 4.0
+- CHIRPS (Funk et al. 2015), Climate Hazards Center, UC Santa Barbara
+
+Source: `backend/analyses/water/precipitation/`
+
+---
+
+## Evapotranspiration
+
+**Question:** How much water do land and crops use, and how much of it goes through plants?
+
+Shows the water that land and crops return to the air, for the chosen product (actual evapotranspiration and interception, or its parts: transpiration, evaporation, interception), from FAO WaPOR v3 at 300 m: the depth and volume, the same per administrative unit, and a map. Monthly gives each month of a year with its map, annual the total of one year, annual average the mean of several years. Data from 2018 to two months ago.
+
+### Input data
+
+| Input | Kind | Dataset | Resolution | Needed |
+|---|---|---|---|---|
+| Actual evapotranspiration and interception (FAO WaPOR v3 L1) | read directly | Actual evapotranspiration and interception (FAO WaPOR v3 L1) | 300 m | used by the analysis |
+| Transpiration, evaporation and interception (FAO WaPOR v3 L1) | read directly | Transpiration, evaporation and interception (FAO WaPOR v3 L1) | 300 m | used by the analysis |
+
+### Settings
+
+| Setting | Type | Default | Options |
+|---|---|---|---|
+| Data product | choice | AETI | Actual evapotranspiration and interception (all water used); Transpiration (through plants); Evaporation (from soil and water); Interception (rain evaporated from leaves) |
+| Time step | choice | A | Monthly; Annual; Annual average |
+| Year | period | latest | from 2018 to two months ago |
+| From year | period | first | from 2018 to two months ago |
+| To year | period | latest | from 2018 to two months ago |
+| Summarise by | choice | 2 | Province / region (level 1); District (level 2); Sub-district (level 3) |
+
+### Workflow
+
+1. **read**: the chosen WaPOR product for the year, each of its months, or each year of the average (transpiration, evaporation and interception per month are added up from their dekads), only the window around the area
+2. **totals**: mm as the area-weighted mean of the pixels; volume = depth × area
+3. **parts**: for all water used per year, the shares of transpiration, evaporation and interception
+
+### Method
+
+1. Choose the **data product**: actual evapotranspiration and interception (all water used), or one of its parts:
+   transpiration (through plants), evaporation (from soil and open water) or interception (rain evaporated from leaves).
+2. Choose the **time step**:
+    - **Monthly:** every month of one year, each with its map, and their total.
+    - **Annual:** the total of one year.
+    - **Annual average:** the mean of the yearly totals from one year to another, and the total of each year.
+3. Annual figures are read from FAO's yearly layers, months from the monthly ones. FAO publishes the parts per dekad
+   (10 days) and per year only; their months are added up from the dekads (mm per day × days).
+4. The depth over the area is the area-weighted mean of the pixels; the volume is depth × area.
+5. For all water used per year (annual and annual average), the shares of the three parts are given as well.
+
+### Outputs
+
+Depth and volume; highest and lowest month or year; the share used by plants; a chart and table per month or year; a
+table per administrative unit; a map of the total or average and, for monthly, one per month; all values as CSV.
+
+### Data sources and licences
+
+FAO WaPOR v3 level 1: AETI, T, E and I, 300 m.
+
+WaPOR data is offered from 2018 to **two months ago**, because FAO publishes the newest months late and sometimes
+revises them. Annual figures need a complete year; the running year can be seen by month.
+
+### Limitations
+
+- Modelled from satellite images and weather data, not measured: compare places rather than single values.
+- 300 m pixels mix small fields with their surroundings.
+- One year may be wetter or drier than usual: compare it with the annual average.
+
+### Citations
+
+- FAO WaPOR v3, actual evapotranspiration and interception, transpiration, evaporation, interception, level 1, FAO 2024, CC BY 4.0
+
+Source: `backend/analyses/water/evapotranspiration/`
+
+---
+
+## ET deficit and water stress
+
+**Question:** Where and when are land and crops short of water?
+
+Compares the water land and crops actually use with the demand of the atmosphere (reference evapotranspiration) for every year, season or month from 2018 to two months ago (FAO WaPOR v3): the share of the demand that is met, the shortfall in mm, the land below a chosen share, and the same per administrative unit, with maps. It can look at all land or at cropland only (ESA WorldCover).
+
+### Input data
+
+| Input | Kind | Dataset | Resolution | Needed |
+|---|---|---|---|---|
+| Land cover (ESA WorldCover 2021) for cropland | Raster | Land cover (ESA WorldCover) | 10 m | optional |
+| Actual evapotranspiration and interception (FAO WaPOR v3 L1) | read directly | Actual evapotranspiration and interception (FAO WaPOR v3 L1) | 300 m | used by the analysis |
+| Reference evapotranspiration (FAO WaPOR v3 L1) | read directly | Reference evapotranspiration (FAO WaPOR v3 L1) | about 30 km | used by the analysis |
+
+### Settings
+
+| Setting | Type | Default | Options |
+|---|---|---|---|
+| Look at | choice | all | All land; Cropland only |
+| Time step | choice | A | Every year; A season each year (choose the months); Every month |
+| Season from | choice | 6 | January; February; March; April; May; June; July; August; September; October; November; December |
+| Season to | choice | 9 | January; February; March; April; May; June; July; August; September; October; November; December |
+| From | period | first | from 2018 to two months ago |
+| To | period | latest | from 2018 to two months ago |
+| Short of water below (% of the demand) | number | 40 | 5–100 |
+| Summarise by | choice | 2 | Province / region (level 1); District (level 2); Sub-district (level 3) |
+
+### Workflow
+
+1. **read**: WaPOR actual (300 m) and reference (about 30 km) evapotranspiration for each time step; for cropland, WorldCover's class at the centre of each 300 m pixel
+2. **share met**: actual ÷ reference evapotranspiration, from the sums of the period, per pixel and per administrative unit
+3. **deficit**: reference − actual evapotranspiration, in mm per time step
+4. **short of water**: the land where the share met is below the chosen limit
+
+### Method
+
+1. Actual evapotranspiration (the water really used, 300 m) and reference evapotranspiration (the demand of the
+   atmosphere, about 30 km) are read for every year, season or month in the chosen period.
+2. **Demand met** = actual ÷ reference, from the sums over the period. **Shortfall** = reference − actual, in mm.
+3. **Short of water** is the land that meets less than the share you set (40% by default).
+4. With **Cropland only**, just the 300 m pixels whose centre ESA WorldCover maps as cropland count.
+
+### Outputs
+
+Demand met, shortfall, land short of water and the driest period; charts of demand met and of demand against use;
+tables per time step, class and administrative unit; maps of demand met and shortfall; all values as CSV.
+
+### Data sources and licences
+
+FAO WaPOR v3 level 1 (AETI, RET); ESA WorldCover 2021 for cropland.
+
+WaPOR data is offered from 2018 to **two months ago**, because FAO publishes the newest months late and sometimes
+revises them. A year counts only when all of its months are there.
+
+### Limitations
+
+- The demand is that of well-watered short grass. A crop needs less when young and more at its peak, and bare or
+  fallow land uses little, so a low share isn't always stress. Choose the growing season to judge crops.
+- Reference evapotranspiration is about 30 km: local wind and hills are not in it.
+- Irrigated fields smaller than 300 m are mixed with dry land around them.
+
+### Citations
+
+- FAO WaPOR v3, actual and reference evapotranspiration, level 1, FAO 2024, CC BY 4.0
+- Allen et al. (1998), FAO Irrigation and Drainage Paper 56
+- ESA WorldCover 10 m 2021 v200 (Zanaga et al. 2022), CC BY 4.0
+
+Source: `backend/analyses/water/et_deficit/`
+
+---
+
+## Water productivity and gap
+
+**Question:** How much biomass is produced per m³ of water, and what could be gained?
+
+Measures the biomass produced per cubic metre of water each year from 2018 (FAO WaPOR v3, 300 m), per m³ of all water used (gross) or of water used by plants (net), on cropland or on all land. The best-performing land in the area sets a target; the analysis shows how far the rest is below it, how much more biomass the same water could give, and how much water could be saved, with maps and figures per administrative unit.
+
+### Input data
+
+| Input | Kind | Dataset | Resolution | Needed |
+|---|---|---|---|---|
+| Land cover (ESA WorldCover 2021) for cropland | Raster | Land cover (ESA WorldCover) | 10 m | optional |
+| Gross and net biomass water productivity (FAO WaPOR v3 L1) | read directly | Gross and net biomass water productivity (FAO WaPOR v3 L1) | 300 m | used by the analysis |
+| Evapotranspiration and transpiration (FAO WaPOR v3 L1) | read directly | Evapotranspiration and transpiration (FAO WaPOR v3 L1) | 300 m | used by the analysis |
+
+### Settings
+
+| Setting | Type | Default | Options |
+|---|---|---|---|
+| Data product | choice | GBWP | Gross: per m³ of all water used (evapotranspiration); Net: per m³ of water used by plants (transpiration) |
+| Look at | choice | crop | Cropland only; All land |
+| From year | period | first | from 2018 to two months ago |
+| To year | period | latest | from 2018 to two months ago |
+| Target: better than this share of the land (%) | number | 95 | 55–99 |
+| Summarise by | choice | 2 | Province / region (level 1); District (level 2); Sub-district (level 3) |
+
+### Workflow
+
+1. **read**: WaPOR annual water productivity (kg/m³) and the water it refers to (evapotranspiration for gross, transpiration for net); for cropland, WorldCover's class at the centre of each 300 m pixel
+2. **productivity**: biomass divided by water, both summed over the years, per pixel, administrative unit and for the area
+3. **target**: the productivity that the chosen share of the land stays below (area-weighted percentile)
+4. **gap**: target − productivity where it is below the target; extra biomass with the same water, and water saved for the same biomass, per year
+
+### Method
+
+1. Yearly water productivity and the water it refers to are read for each chosen year: **gross** counts all water
+   used (evapotranspiration), **net** only the water used by plants (transpiration).
+2. Productivity = biomass ÷ water, both added up over the years, for each pixel, administrative unit and the area.
+3. **Target:** the productivity that 95% of the land stays below (you can change the share). It is reached by land
+   in the same area, so it is realistic for the local climate.
+4. **Gap:** how far the area's average is below the target. For the land below it, the analysis gives the extra
+   biomass with the same water, **or** the water saved for the same biomass, per year.
+5. **Cropland only** uses the 300 m pixels whose centre ESA WorldCover maps as cropland.
+
+### Outputs
+
+Productivity, target, gap, extra biomass and water saving; a chart and table per year; a table per administrative
+unit; maps of productivity and gap; CSV.
+
+### Data sources and licences
+
+FAO WaPOR v3 level 1 (GBWP or NBWP, with AETI or T), 300 m, complete years from 2018; ESA WorldCover 2021.
+
+### Limitations
+
+- Biomass is all dry plant matter, not yield. Crop yield needs a harvest index and moisture content per crop.
+- The gain is an upper limit: part of the gap comes from soils, slopes, crop types and rainfall, not management.
+- Different crops have different productivity, so compare areas with similar crops.
+
+### Citations
+
+- FAO WaPOR v3, gross and net biomass water productivity, evapotranspiration, transpiration, level 1, FAO 2024, CC BY 4.0
+- ESA WorldCover 10 m 2021 v200 (Zanaga et al. 2022), CC BY 4.0
+
+Source: `backend/analyses/water/water_productivity/`
+
+---
+
+## WaPOR time series
+
+**Question:** How do rainfall, water use and biomass change over time at a point or in each zone?
+
+Reads a FAO WaPOR v3 level 1 layer (global, 300 m; rainfall about 5 km and reference evapotranspiration about 30 km) for every dekad, month or year of the chosen period, from 2018 to two months ago. For a point, it gives the value of the pixel under it over time; for polygons (the area of influence, its administrative units or one of the project's polygon layers, such as fields or sub-basins), the mean of each polygon over time. Reports the series as a chart and a table, the mean map of the period, and the trend per year.
+
+### Input data
+
+| Input | Kind | Dataset | Resolution | Needed |
+|---|---|---|---|---|
+| Precipitation, evapotranspiration, biomass, water productivity and soil moisture (FAO WaPOR v3 L1) | read directly | Precipitation, evapotranspiration, biomass, water productivity and soil moisture (FAO WaPOR v3 L1) | 300 m; rainfall about 5 km | used by the analysis |
+
+### Settings
+
+| Setting | Type | Default | Options |
+|---|---|---|---|
+| Data | choice | AETI | Precipitation (mm); Reference evapotranspiration (mm); Actual evapotranspiration and interception (mm); Transpiration (mm); Evaporation (mm); Interception (mm); Net primary production (gC/m²); Total biomass production (kg/ha); Gross biomass water productivity (kg/m³); Net biomass water productivity (kg/m³); Relative soil moisture (%) |
+| Time step | choice | M | Dekadal (10 days); Monthly; Annual |
+| From | period | 2022-01 | from 2018 to two months ago |
+| To | period | latest | from 2018 to two months ago |
+| Where | choice | area | A point on the map; The area of influence; An area drawn on the map; Administrative units in the area; Polygons from a project layer (fields, sub-basins…) |
+| Point | point | — | picked on the map |
+| Area on the map | polygon | — | drawn on the map |
+| Units | choice | 2 | Province / region (level 1); District (level 2); Sub-district (level 3) |
+| Polygon layer | layer | — |  |
+
+### Workflow
+
+1. **periods**: the WaPOR mapset for the data and time step (e.g. L1-AETI-M), its published periods between the chosen months or years
+2. **read**: for each period, only the window around the point or polygons, from FAO's cloud-optimised GeoTIFFs (scale factor applied, no-data removed); windows are cached
+3. **zonal**: area-weighted mean of the pixels in each polygon (border pixels count for the part inside); a point takes the pixel it falls in
+4. **trend**: Sen's slope per year with the Mann-Kendall test, on yearly means (yearly values for an annual step)
+
+### Method
+
+1. **Periods.** The WaPOR mapset for the data and time step (e.g. `L1-AETI-M`) and the periods FAO has published
+   in the chosen years (WaPOR v3 starts in 2018; up to 220 periods per run, about six years of dekads).
+2. **Place.** A point picked on the map; the area of influence; an area drawn on the map (shapes that
+   overlap are joined); its administrative units (GADM, clipped to the
+   area); or the polygons of one of the project's layers (an analysis or Toolbox result such as fields or
+   sub-basins, up to 200 polygons).
+3. **Reading.** For each period, only the window around the point or polygons is read (scale factor applied,
+   no-data removed), several files at a time. Windows are cached, so a second run on the same place is fast.
+4. **Values.** A point takes the pixel it falls in. A polygon takes the mean of the pixels whose centre lies in
+   it; a polygon smaller than a pixel takes every pixel it touches. Pixels are not weighted by area (at 300 m the
+   difference is negligible).
+5. **Trend.** Sen's slope per year with the Mann-Kendall test (significant when p < 0.05), on yearly means for
+   dekadal and monthly steps (only years with nearly all periods) and on the yearly values for an annual step.
+6. **Mean map.** The mean of all periods per pixel, inside the polygons.
+
+### Outputs
+
+- Mean, highest and lowest value over the period and the trend per year (for several polygons: the mean of the
+  polygon means).
+- A chart of the series (one line per polygon, the first 12) and a table of all values; a CSV of every value.
+- A summary per polygon: mean, lowest, highest, trend and whether it is significant.
+- The mean map of the period, and the point or polygons as a layer with their mean.
+
+### Data sources and licences
+
+FAO WaPOR v3, **level 1** (global), read from FAO's cloud-optimised GeoTIFFs. Values are as FAO publishes them:
+dekadal layers give the mean per day over the dekad (e.g. mm/day), monthly and annual layers the total.
+
+| Data | Dekadal | Monthly | Annual | Resolution |
+|---|---|---|---|---|
+| Precipitation (CHIRPS) | ✓ | ✓ | ✓ | about 5 km |
+| Reference evapotranspiration | ✓ | ✓ | ✓ | about 30 km |
+| Actual evapotranspiration and interception (AETI) | ✓ | ✓ | ✓ | 300 m |
+| Transpiration, evaporation, interception | ✓ | | ✓ | 300 m |
+| Net primary production | ✓ | ✓ | | 300 m |
+| Total biomass production | | | ✓ | 300 m |
+| Gross and net biomass water productivity | | | ✓ | 300 m |
+| Relative soil moisture | ✓ | | | 300 m |
+
+### Citations
+
+- FAO WaPOR v3, level 1 (global), FAO 2024, CC BY 4.0
+
+Source: `backend/analyses/water/wapor_series/`
 
 ---
 
@@ -38,7 +532,7 @@ Traces the catchment upstream of a point picked on the map, from the Copernicus 
 
 1. **outlet**: the picked point moved onto the nearest stream draining 1 km² or more (Jenson 1991), or onto the largest stream, within the snapping distance; a warning names the nearby streams when the point is on none
 2. **read**: Copernicus DEM around the area with a 5 km margin, local UTM zone; enlarged on each side the catchment reaches (up to the largest catchment), at 90 m once the clip passes 45,000 km²
-3. **flow**: depressions breached, D8 flow direction and accumulation (WhiteboxTools, cached)
+3. **flow**: depressions breached, D8 flow direction and accumulation (WhiteboxTools)
 4. **catchment**: WhiteboxTools Watershed from the outlet
 5. **profile**: area, elevation and slope, longest flow path (WhiteboxTools), Kirpich time of concentration, streams by Strahler order
 
@@ -120,89 +614,6 @@ Source: `backend/analyses/water/catchment/`
 
 ---
 
-## Stream network and order
-
-**Question:** Where do streams run, how long are they by order, and how dense is the drainage?
-
-Derives the stream network from the Copernicus 30 m elevation model with WhiteboxTools: the DEM is conditioned (depressions breached), then flow direction and accumulation, streams where the upstream area exceeds a threshold, and their Strahler order. Reports stream length per order, drainage density (km per km²) for the area and per administrative unit, the length of rivers and streams mapped in OpenStreetMap for comparison, and maps the streams by order.
-
-### Input data
-
-| Input | Kind | Dataset | Resolution | Needed |
-|---|---|---|---|---|
-| Elevation (Copernicus DEM GLO-30) | Raster | Elevation (Copernicus DEM GLO-30) | 30 m | required |
-| Rivers and streams (OpenStreetMap) | Lines | Rivers, streams and canals (OpenStreetMap) | lines | optional |
-
-### Settings
-
-| Setting | Type | Default | Options |
-|---|---|---|---|
-| Stream starts at upstream area (km²) | number | 1 | 0.1–100 |
-| Summarise by | choice | 2 | Province / region (level 1); District (level 2); Sub-district (level 3) |
-
-### Workflow
-
-1. **read**: Copernicus DEM with a 5 km margin (catchments reach beyond the area), local UTM zone, 30 m
-2. **flow**: least-cost breaching of depressions then filling, D8 flow direction and accumulation (WhiteboxTools, cached)
-3. **streams**: cells where upstream area >= threshold, vectorised one line per link
-4. **order**: Strahler order (WhiteboxTools StrahlerStreamOrder)
-5. **summary**: km per order and drainage density inside the area and per admin unit; OSM waterways length for comparison
-
-### Method
-
-1. The Copernicus DEM GLO-30 is read for the area of influence plus 5 km (water reaching the area
-   comes from beyond it) in the area's UTM zone at 30 m.
-2. WhiteboxTools conditions the DEM: depressions are breached along least-cost channels (Lindsay
-   2016) and any remaining pits filled, so every cell drains to the edge. D8 flow direction and
-   flow accumulation (number of upstream cells) follow. This step is cached and shared with the
-   other hydrology analyses.
-3. Streams are the cells whose upstream area is at least the threshold (default 1 km²). Their
-   Strahler order is computed (headwaters are 1; two streams of order n join into n + 1), and the
-   streams are vectorised, one line per link.
-4. Inside the area: km per order, drainage density (km of stream per km²), the same per admin
-   unit, and the length of rivers and streams mapped in OpenStreetMap for comparison.
-
-### Outputs
-
-| Output | Kind |
-|---|---|
-| `stream_km` | Figure |
-| `drainage_density` | Figure |
-| `max_order` | Figure |
-| `osm_km` | Figure |
-| `by_order` | Table |
-| `per_zone` | Table |
-| `streams` | Map layer (GeoJSON) |
-
-### Data sources and licences
-
-| Input | Dataset | Resolution | Period | Licence |
-|---|---|---|---|---|
-| Elevation | Copernicus DEM GLO-30 (ESA), via Earth Search STAC / AWS Open Data | 30 m | Static | Copernicus DEM licence |
-| Waterways (comparison) | OpenStreetMap | lines | snapshot | ODbL |
-
-Engine: WhiteboxTools 2.4 (University of Guelph, MIT licence).
-
-### Limitations
-
-- Streams are modelled where water would concentrate; whether they carry water, and for how long,
-  depends on climate and soils. The threshold sets how far upstream channels begin: lower it in
-  humid areas, raise it in drylands.
-- The DEM is a surface model: in flat areas, cities and dense forest, channels can be displaced, and
-  in very flat floodplains D8 can draw short parallel channels.
-- Areas draining from far upstream (big rivers entering the area) have their full order only if the
-  5 km margin includes enough of the basin; order of large rivers may be underestimated.
-
-### Citations
-
-- Copernicus DEM GLO-30 (ESA)
-- WhiteboxTools (Lindsay 2016), University of Guelph, MIT licence
-- © OpenStreetMap contributors (ODbL)
-
-Source: `backend/analyses/water/stream_network/`
-
----
-
 ## Sub-catchments in the area
 
 **Question:** Which drainage units does the area split into, how large and steep are they, and where does water leave the area?
@@ -223,7 +634,7 @@ Splits the area into sub-catchments from the Copernicus 30 m elevation model wit
 
 ### Workflow
 
-1. **read**: Copernicus DEM with a 5 km margin, local UTM zone, 30 m; conditioned DEM and D8 flow shared with the other hydrology analyses (cached)
+1. **read**: Copernicus DEM with a 5 km margin, local UTM zone, 30 m; conditioned DEM and D8 flow shared with the other hydrology analyses
 2. **streams**: cells draining at least the chosen area
 3. **units**: WhiteboxTools Subbasins (one unit per stream link, split at confluences); units under a fifth of the chosen area merged into the unit downstream
 4. **summary**: per unit inside the area, area, mean slope, elevation range, drained area at the outlet; exit points where streams leave the area
@@ -280,76 +691,85 @@ Source: `backend/analyses/water/sub_basins/`
 
 ---
 
-## WaPOR time series
+## Stream network and order
 
-**Question:** How do rainfall, water use and biomass change over time at a point or in each zone?
+**Question:** Where do streams run, how long are they by order, and how dense is the drainage?
 
-Reads a FAO WaPOR v3 level 1 layer (global, 300 m; rainfall about 5 km and reference evapotranspiration about 30 km) for every dekad, month or year in the chosen years. For a point, it gives the value of the pixel under it over time; for polygons (the area of influence, its administrative units or one of the project's polygon layers, such as fields or sub-basins), the mean of each polygon over time. Reports the series as a chart and a table, the mean map of the period, and the trend per year.
+Derives the stream network from the Copernicus 30 m elevation model with WhiteboxTools: the DEM is conditioned (depressions breached), then flow direction and accumulation, streams where the upstream area exceeds a threshold, and their Strahler order. Reports stream length per order, drainage density (km per km²) for the area and per administrative unit, the length of rivers and streams mapped in OpenStreetMap for comparison, and maps the streams by order.
+
+### Input data
+
+| Input | Kind | Dataset | Resolution | Needed |
+|---|---|---|---|---|
+| Elevation (Copernicus DEM GLO-30) | Raster | Elevation (Copernicus DEM GLO-30) | 30 m | required |
+| Rivers and streams (OpenStreetMap) | Lines | Rivers, streams and canals (OpenStreetMap) | lines | optional |
 
 ### Settings
 
 | Setting | Type | Default | Options |
 |---|---|---|---|
-| Data | choice | AETI | Precipitation (mm); Reference evapotranspiration (mm); Actual evapotranspiration and interception (mm); Transpiration (mm); Evaporation (mm); Interception (mm); Net primary production (gC/m²); Total biomass production (kg/ha); Gross biomass water productivity (kg/m³); Net biomass water productivity (kg/m³); Relative soil moisture (%) |
-| Time step | choice | M | Dekadal (10 days); Monthly; Annual |
-| From year | number | 2020 | 2018–2026 |
-| To year | number | 2024 | 2018–2026 |
-| Where | choice | area | A point on the map; The area of influence; Administrative units in the area; Polygons from a project layer (fields, sub-basins…) |
-| Point | point | — | picked on the map |
-| Units | choice | 2 | Province / region (level 1); District (level 2); Sub-district (level 3) |
-| Polygon layer | layer | — |  |
+| Stream starts at upstream area (km²) | number | 1 | 0.1–100 |
+| Summarise by | choice | 2 | Province / region (level 1); District (level 2); Sub-district (level 3) |
 
 ### Workflow
 
-1. **periods**: the WaPOR mapset for the data and time step (e.g. L1-AETI-M), its published periods in the chosen years
-2. **read**: for each period, only the window around the point or polygons, from FAO's cloud-optimised GeoTIFFs (scale factor applied, no-data removed); windows are cached
-3. **zonal**: mean of the pixels whose centre falls in each polygon (all touched pixels for polygons smaller than a pixel); a point takes the pixel it falls in
-4. **trend**: Sen's slope per year with the Mann-Kendall test, on yearly means (yearly values for an annual step)
+1. **read**: Copernicus DEM with a 5 km margin (catchments reach beyond the area), local UTM zone, 30 m
+2. **flow**: least-cost breaching of depressions then filling, D8 flow direction and accumulation (WhiteboxTools)
+3. **streams**: cells where upstream area >= threshold, vectorised one line per link
+4. **order**: Strahler order (WhiteboxTools StrahlerStreamOrder)
+5. **summary**: km per order and drainage density inside the area and per admin unit; OSM waterways length for comparison
 
 ### Method
 
-1. **Periods.** The WaPOR mapset for the data and time step (e.g. `L1-AETI-M`) and the periods FAO has published
-   in the chosen years (WaPOR v3 starts in 2018; up to 220 periods per run, about six years of dekads).
-2. **Place.** A point picked on the map; the area of influence; its administrative units (GADM, clipped to the
-   area); or the polygons of one of the project's layers (an analysis or Toolbox result such as fields or
-   sub-basins, up to 200 polygons).
-3. **Reading.** For each period, only the window around the point or polygons is read (scale factor applied,
-   no-data removed), several files at a time. Windows are cached, so a second run on the same place is fast.
-4. **Values.** A point takes the pixel it falls in. A polygon takes the mean of the pixels whose centre lies in
-   it; a polygon smaller than a pixel takes every pixel it touches. Pixels are not weighted by area (at 300 m the
-   difference is negligible).
-5. **Trend.** Sen's slope per year with the Mann-Kendall test (significant when p < 0.05), on yearly means for
-   dekadal and monthly steps (only years with nearly all periods) and on the yearly values for an annual step.
-6. **Mean map.** The mean of all periods per pixel, inside the polygons.
+1. The Copernicus DEM GLO-30 is read for the area of influence plus 5 km (water reaching the area
+   comes from beyond it) in the area's UTM zone at 30 m.
+2. WhiteboxTools conditions the DEM: depressions are breached along least-cost channels (Lindsay
+   2016) and any remaining pits filled, so every cell drains to the edge. D8 flow direction and
+   flow accumulation (number of upstream cells) follow. This step is cached and shared with the
+   other hydrology analyses.
+3. Streams are the cells whose upstream area is at least the threshold (default 1 km²). Their
+   Strahler order is computed (headwaters are 1; two streams of order n join into n + 1), and the
+   streams are vectorised, one line per link.
+4. Inside the area: km per order, drainage density (km of stream per km²), the same per admin
+   unit, and the length of rivers and streams mapped in OpenStreetMap for comparison.
 
 ### Outputs
 
-- Mean, highest and lowest value over the period and the trend per year (for several polygons: the mean of the
-  polygon means).
-- A chart of the series (one line per polygon, the first 12) and a table of all values; a CSV of every value.
-- A summary per polygon: mean, lowest, highest, trend and whether it is significant.
-- The mean map of the period, and the point or polygons as a layer with their mean.
+| Output | Kind |
+|---|---|
+| `stream_km` | Figure |
+| `drainage_density` | Figure |
+| `max_order` | Figure |
+| `osm_km` | Figure |
+| `by_order` | Table |
+| `per_zone` | Table |
+| `streams` | Map layer (GeoJSON) |
 
 ### Data sources and licences
 
-FAO WaPOR v3, **level 1** (global), read from FAO's cloud-optimised GeoTIFFs. Values are as FAO publishes them:
-dekadal layers give the mean per day over the dekad (e.g. mm/day), monthly and annual layers the total.
-
-| Data | Dekadal | Monthly | Annual | Resolution |
+| Input | Dataset | Resolution | Period | Licence |
 |---|---|---|---|---|
-| Precipitation (CHIRPS) | ✓ | ✓ | ✓ | about 5 km |
-| Reference evapotranspiration | ✓ | ✓ | ✓ | about 30 km |
-| Actual evapotranspiration and interception (AETI) | ✓ | ✓ | ✓ | 300 m |
-| Transpiration, evaporation, interception | ✓ | | ✓ | 300 m |
-| Net primary production | ✓ | ✓ | | 300 m |
-| Total biomass production | | | ✓ | 300 m |
-| Gross and net biomass water productivity | | | ✓ | 300 m |
-| Relative soil moisture | ✓ | | | 300 m |
+| Elevation | Copernicus DEM GLO-30 (ESA), via Earth Search STAC / AWS Open Data | 30 m | Static | Copernicus DEM licence |
+| Waterways (comparison) | OpenStreetMap | lines | snapshot | ODbL |
+
+Engine: WhiteboxTools 2.4 (University of Guelph, MIT licence).
+
+### Limitations
+
+- Streams are modelled where water would concentrate; whether they carry water, and for how long,
+  depends on climate and soils. The threshold sets how far upstream channels begin: lower it in
+  humid areas, raise it in drylands.
+- The DEM is a surface model: in flat areas, cities and dense forest, channels can be displaced, and
+  in very flat floodplains D8 can draw short parallel channels.
+- Areas draining from far upstream (big rivers entering the area) have their full order only if the
+  5 km margin includes enough of the basin; order of large rivers may be underestimated.
 
 ### Citations
 
-- FAO WaPOR v3, level 1 (global), FAO 2024, CC BY 4.0
+- Copernicus DEM GLO-30 (ESA)
+- WhiteboxTools (Lindsay 2016), University of Guelph, MIT licence
+- © OpenStreetMap contributors (ODbL)
 
-Source: `backend/analyses/water/wapor_series/`
+Source: `backend/analyses/water/stream_network/`
 
 ---

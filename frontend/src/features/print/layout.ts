@@ -25,7 +25,13 @@ export type PrintContext = {
 };
 
 export const DISCLAIMER = "The boundaries, names and designations used on this map do not imply official endorsement or acceptance by the Islamic Development Bank.";
-export const ISDB_LOGO = "/img/isdb-logo.png";
+export type LogoId = "geida" | "isdb";
+/** The logos a picture item offers. "geida" is the pair in the tool's header (IsDB and GEIDA), the default; ratio: width / height of its box. */
+export const LOGOS: Record<LogoId, { label: string; src: string; ratio: number }> = {
+  geida: { label: "GEIDA logo", src: "/img/geida-isdb-logo.png", ratio: 1057 / 251 },
+  isdb: { label: "IsDB logo", src: "/img/isdb-logo.png", ratio: 34 / 13 },
+};
+export const logoOf = (src: string) => (Object.keys(LOGOS) as LogoId[]).find((k) => LOGOS[k].src === src);
 
 /* --------------------------------------------------------------- page */
 
@@ -175,7 +181,9 @@ export type ColorbarItem = Base & {
   ticks: number;
   font: Font;
 };
-export type PictureItem = Base & { type: "picture"; src: string; fit: "contain" | "cover" };
+export type PictureItem = Base & { type: "picture"; src: string; fit: "contain" | "cover";
+  /** Set on logos placed since there are two to choose from; an older IsDB logo without it was the only default. */
+  logo?: LogoId };
 export type ShapeItem = Base & { type: "shape"; shape: "rect" | "ellipse" | "line"; fill: string; fillOpacity: number; stroke: string; strokeWidth: number };
 
 export type Item = MapItem | OverviewItem | TextItem | LegendItem | ScaleBarItem | NorthItem | ColorbarItem | PictureItem | ShapeItem;
@@ -220,7 +228,7 @@ export function newItem(type: ItemType, x: number, y: number, ctx: { mapId?: str
     case "colorbar":
       return { ...base, type, name: "Colour bar", w: 50, h: 12, orientation: "horizontal", label: ctx.ramp?.label ?? "Value", ticks: 3, font: font(6.5) };
     case "picture":
-      return { ...base, type, name: "Picture", w: 30, h: 15, src: ISDB_LOGO, fit: "contain" };
+      return { ...base, type, name: LOGOS.geida.label, w: 13 * LOGOS.geida.ratio, h: 13, src: LOGOS.geida.src, logo: "geida", fit: "contain" };
     case "shape":
       return { ...base, type, name: "Rectangle", w: 40, h: 20, shape: "rect", fill: "#ffffff", fillOpacity: 0, stroke: "#1f2937", strokeWidth: 0.3 };
   }
@@ -244,6 +252,35 @@ export const DEFAULT_PAGE: Page = {
 const SOURCES_TEXT = "{sources}";
 const FOOTER_TEXT = "Map: GEIDA, IsDB Geoinformatics Data Platform · {date} · Project {code}";
 
+/** Space between the title and the logo beside it, mm. */
+const LOGO_GAP = 6;
+const logoWidth = (logo: LogoId, h: number, padding = 0) => Math.max(1, h - 2 * padding) * LOGOS[logo].ratio + 2 * padding;
+
+/**
+ * Put one of the two logos in a picture item: the height stays and the width follows the logo. On the right half of
+ * the page the right edge stays in place, and texts that end beside the logo (title, subtitle) give or take the room.
+ */
+export function withLogo(l: Layout, id: string, logo: LogoId): Layout {
+  const it = l.items.find((i) => i.id === id);
+  if (it?.type !== "picture") return l;
+  const { w: W } = pageSize(l.page);
+  const right = it.x + it.w / 2 > W / 2;
+  const w = Math.min(W, logoWidth(logo, it.h, it.frame.padding));
+  const x = right ? Math.max(0, it.x + it.w - w) : it.x;
+  const own = it.name === "Picture" || Object.values(LOGOS).some((o) => o.label === it.name);   // not renamed by the user
+  const beside = (i: Item) => right && i.type === "text" && i.y < it.y + it.h && i.y + i.h > it.y && Math.abs(i.x + i.w + LOGO_GAP - it.x) < 1;
+  return { ...l, items: l.items.map((i) => {
+    if (i.id === id) return { ...it, x, w, src: LOGOS[logo].src, logo, name: own ? LOGOS[logo].label : it.name };
+    return beside(i) ? { ...i, w: Math.max(20, x - LOGO_GAP - i.x) } : i;
+  }) };
+}
+
+/** Layouts saved when IsDB's was the only logo get the default pair; a logo chosen since then is kept. */
+function withDefaultLogo(l: Layout): Layout {
+  return l.items.filter((i) => i.type === "picture" && !i.logo && i.src === LOGOS.isdb.src && i.name === LOGOS.isdb.label)
+    .reduce((all, i) => withLogo(all, i.id, "geida"), l);
+}
+
 /** Build a template's items for a page. Text uses {variables}, so templates work for any project. */
 export function buildTemplate(id: TemplateId, page: Page, ramp: Ramp | null): Layout {
   const { w: W, h: H } = pageSize(page);
@@ -260,7 +297,8 @@ export function buildTemplate(id: TemplateId, page: Page, ramp: Ramp | null): La
     add({ ...(newItem("shape", m + 5, m + 5) as ShapeItem), name: "Title plate", w: tw, h: 20 * s, fill: "#ffffff", fillOpacity: 0.9, stroke: "#9ca3af", strokeWidth: 0.2 });
     text("Title", m + 5 + 3 * s, m + 5 + 3 * s, tw - 6 * s, 8 * s, "{title}", font(15 * s, 700, { color: "#0b3b47" }));
     text("Subtitle", m + 5 + 3 * s, m + 5 + 12 * s, tw - 6 * s, 6 * s, "{subtitle}", font(9 * s, 400, { color: "#4b5563" }));
-    add({ ...(newItem("picture", W - m - 5 - 36 * s, m + 5) as PictureItem), name: "IsDB logo", w: 36 * s, h: 14 * s, frame: { ...PLATE, stroke: "" } });
+    const lw = logoWidth("geida", 14 * s, PLATE.padding);
+    add({ ...(newItem("picture", W - m - 5 - lw, m + 5) as PictureItem), w: lw, h: 14 * s, frame: { ...PLATE, stroke: "" } });
     add({ ...(newItem("north", W - m - 5 - 9 * s, m + 24 * s) as NorthItem), w: 9 * s, h: 13 * s, frame: { ...PLATE, padding: 1 } });
     add({ ...(newItem("legend", W - m - 5 - 52 * s, H - m - 60 * s) as LegendItem), w: 52 * s, h: 40 * s });
     if (ramp) add({ ...(newItem("colorbar", m + 5, H - m - 46 * s, { ramp }) as ColorbarItem), w: 56 * s, h: 14 * s, frame: { ...PLATE } });
@@ -272,11 +310,11 @@ export function buildTemplate(id: TemplateId, page: Page, ramp: Ramp | null): La
 
   const portrait = id === "report";
   const titleSize = (id === "poster" ? 24 : 17) * s;
-  const logoW = 34 * s, logoH = 13 * s;
+  const logoH = 13 * s, logoW = logoWidth("geida", logoH);
   // Title band
-  text("Title", m, m, W - 2 * m - logoW - 6, titleSize * 0.55, "{title}", font(titleSize, 700, { color: "#0b3b47" }));
-  text("Subtitle", m, m + titleSize * 0.55, W - 2 * m - logoW - 6, 7 * s, "{subtitle}", font(10 * s, 400, { color: "#4b5563" }));
-  add({ ...(newItem("picture", W - m - logoW, m) as PictureItem), name: "IsDB logo", w: logoW, h: logoH });
+  text("Title", m, m, W - 2 * m - logoW - LOGO_GAP, titleSize * 0.55, "{title}", font(titleSize, 700, { color: "#0b3b47" }));
+  text("Subtitle", m, m + titleSize * 0.55, W - 2 * m - logoW - LOGO_GAP, 7 * s, "{subtitle}", font(10 * s, 400, { color: "#4b5563" }));
+  add({ ...(newItem("picture", W - m - logoW, m) as PictureItem), w: logoW, h: logoH });
   const bandBottom = m + Math.max(logoH, titleSize * 0.55 + 7 * s) + 3;
   add({ ...(newItem("shape", m, bandBottom) as ShapeItem), name: "Title rule", shape: "line", w: W - 2 * m, h: 0, stroke: "#0b3b47", strokeWidth: 0.6 });
   const top = bandBottom + 3;
@@ -379,7 +417,7 @@ function forget(key: string) {
 
 /** The layout to open: the saved one, or the default page. */
 export function layoutOr(saved: Layout | null, ramp: Ramp | null): Layout {
-  return saved ? withOverviewStyle(saved) : defaultLayout(ramp);
+  return saved ? withDefaultLogo(withOverviewStyle(saved)) : defaultLayout(ramp);
 }
 
 /**
@@ -455,7 +493,7 @@ export const isGlobe = (it: OverviewItem) => (it.style ?? (it.extent === "globe"
 
 /** A saved template with fresh item ids (so two copies never share ids). */
 export function instantiate(t: Layout): Layout {
-  t = withOverviewStyle(t);
+  t = withDefaultLogo(withOverviewStyle(t));
   const ids = new Map(t.items.map((it) => [it.id, uid(it.type)]));
   return {
     ...t,

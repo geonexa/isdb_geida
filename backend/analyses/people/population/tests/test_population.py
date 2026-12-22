@@ -40,7 +40,7 @@ class TestPopulation(AnalysisTestCase):
 
     def test_ghsl_epoch_and_no_age_tables(self, api):
         self.synthetic_dataset("ghsl_pop", lambda lon, lat: np.full_like(lon, 1.0), year=2010)
-        run = self.run_analysis({"population_dataset": "ghsl_pop", "year": 2012})
+        run = self.run_analysis({"population_dataset": "ghsl_pop", "year": 2010})
         self.assertIn("2010", self.output(run, "total_population")["title"])
         names = [o["name"] for o in run.outputs]
         self.assertNotIn("age_groups", names)
@@ -51,8 +51,9 @@ class TestPopulation(AnalysisTestCase):
         run = self.run_analysis({"year": 2021})
         self.assertIn("unavailable", self.output(run, "total_population")["note"])
         self.assertIn("using GHSL 2020", run.log)
-        # Before 2015 GHSL is used directly.
-        self.synthetic_dataset("ghsl_pop", lambda lon, lat: np.full_like(lon, 1.0), year=2000)
-        run = self.run_analysis({"year": 2000})
-        self.assertIn("GHSL is used for 2000", run.log)
-        self.assertIn("2000", self.output(run, "total_population")["title"])
+
+    def test_years_follow_the_source(self, api):
+        run = self.run_analysis({"year": 2000}, expect="failed")
+        self.assertIn("between 2015 and 2030", run.error)
+        run = self.run_analysis({"population_dataset": "ghsl_pop", "year": 2012}, expect="failed")
+        self.assertIn("every 5 years", run.error)

@@ -18,7 +18,7 @@ parameters:
   - {name: landcover_dataset, type: choice, default: landcover, label: Land cover map,
      choices: [{value: landcover, label: "ESA WorldCover (2020, 2021; 11 classes)"},
                {value: lulc_annual, label: "Esri / Impact Observatory (yearly 2017–2023; 9 classes)"}]}
-  - {name: year, type: number, default: 2021, min: 2017, max: 2023, label: Year}
+  - {name: year, type: period, source: worldcover, source_when: {lulc: {landcover_dataset: [lulc_annual]}}, yearly: true, default: latest, label: Year}
   - {name: zone_level, type: choice, default: 2, label: Summarise by,
      choices: [{value: 1, label: Province / region (level 1)}, {value: 2, label: District (level 2)}, {value: 3, label: Sub-district (level 3)}]}
 outputs:

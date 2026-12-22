@@ -19,7 +19,7 @@ def label(y):
 
 
 def run(ctx):
-    y0, y1 = int(ctx.params["year_from"]), int(ctx.params["year_to"])
+    y0, y1 = int(ctx.period("year_from")), int(ctx.period("year_to"))
     if y0 >= y1:
         raise AnalysisError("The 'to' year must be later than the 'from' year.")
     ds = P.population_source(ctx, [y0, y1])

@@ -10,8 +10,8 @@
    (default 315°, north-west, the cartographic convention) and height (default 45°), with
    Horn's 3×3 slope and aspect (as `gdaldem hillshade`). An optional vertical exaggeration
    brings out gentle relief.
-3. The local relief (highest minus lowest elevation) is reported for the area and per
-   administrative unit.
+3. The height difference (highest minus lowest elevation) is reported for the area and per
+   administrative unit. Sea (exactly 0 m in the elevation model) is left out.
 
 ## Data
 

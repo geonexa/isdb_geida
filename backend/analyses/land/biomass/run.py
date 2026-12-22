@@ -9,11 +9,20 @@ YLGN = ["#FFFFE5", "#EDF8B2", "#BBE395", "#78C679", "#379E54", "#0C713B", "#0045
 CHANGE = ["#8C510A", "#D8B365", "#F6E8C3", "#F5F5F5", "#C7EAE5", "#5AB4AC", "#01665E"]
 
 
+def colours(values):
+    """A legend over the values of the area (2nd to 98th percentile, whole 500 kg/ha), so its differences show."""
+    lo, hi = np.percentile(values, [2, 98])
+    lo, hi = int(lo // 500 * 500), int(-(-hi // 500) * 500)
+    hi = max(hi, lo + 500)
+    return {"type": "ramp", "palette": YLGN, "min": lo, "max": hi, "unit": "kg/ha",
+            "open_min": bool(values.min() < lo), "open_max": bool(values.max() > hi)}
+
+
 def run(ctx):
-    year = int(ctx.params["year"])
-    other = int(ctx.params.get("compare_year") or 0)
+    year = int(ctx.period("year"))
+    other = int(ctx.period("compare_year") or 0)
     if other and other == year:
-        raise AnalysisError("Choose a comparison year different from the year analysed (or 0 for none).")
+        raise AnalysisError("Choose a comparison year different from the year analysed, or None.")
     bio = ctx.raster("biomass", year=year)
     ctx.progress(30)
     inside = ctx.area_mask(bio)
@@ -90,7 +99,7 @@ def run(ctx):
             {"key": "total_t", "label": "Total", "unit": "t"}, {"key": "area_km2", "label": "Area", "unit": "km²"}], lc_rows,
             note="Land cover from ESA WorldCover 2021, resampled to WaPOR's 300 m pixels (class at the pixel centre).")
     ctx.add_raster("biomass", f"Biomass production {year}", bio,
-                   legend={"type": "ramp", "palette": YLGN, "min": 0, "max": 25000, "unit": "kg/ha", "open_max": True})
+                   legend=colours(kg_ha[ok]))
     if prev is not None:
         with np.errstate(divide="ignore", invalid="ignore"):
             pct = np.where(prev.data > 100, 100 * (kg_ha - prev.data) / prev.data, np.nan)

@@ -2,150 +2,17 @@
 
 # Terrain and site conditions
 
-What is the physical setting of the site? Elevation, slope, aspect, contours, landforms and soils.
+What is the physical setting of the site? Elevation, slope, aspect, contours and soils.
 
 | Analysis | Question |
 |---|---|
-| [Aspect](#aspect) | Which way do the slopes face? |
-| [Contours](#contours) | Contour lines at a chosen interval, ready to download. |
 | [Elevation profile](#elevation-profile) | What are the lowest, highest and mean elevations, and how is the land distributed by height? |
 | [Hillshade and relief](#hillshade-and-relief) | What does the relief look like, for maps and reports? |
 | [Slope and slope classes](#slope-and-slope-classes) | How steep is the land, and how much of it falls in each slope class? |
-
----
-
-## Aspect
-
-**Question:** Which way do the slopes face?
-
-Computes the direction each slope faces (north, north-east, …) from the Copernicus 30 m elevation model, reports the area facing each direction and the flat area, the main direction overall and per administrative unit, and maps the aspect. Useful for solar siting, crop choice and erosion risk.
-
-### Input data
-
-| Input | Kind | Dataset | Resolution | Needed |
-|---|---|---|---|---|
-| Elevation (Copernicus DEM GLO-30) | Raster | Elevation (Copernicus DEM GLO-30) | 30 m | required |
-
-### Settings
-
-| Setting | Type | Default | Options |
-|---|---|---|---|
-| Flat below (degrees of slope) | number | 2 | 0.5–10 |
-| Summarise by | choice | 2 | Province / region (level 1); District (level 2); Sub-district (level 3) |
-
-### Workflow
-
-1. **read**: dem with a 250 m margin, local UTM zone
-2. **aspect**: Horn's 3×3 method, degrees clockwise from north
-3. **classes**: 8 directions; flat where slope is below the threshold
-
-### Method
-
-1. The Copernicus DEM GLO-30 is clipped to the area of influence plus a 250 m margin and
-   reprojected to the area's UTM zone.
-2. Aspect, the compass direction a slope faces (down-slope), is computed with Horn's 3×3
-   method (as `gdaldem aspect`), in degrees clockwise from north.
-3. Land flatter than the threshold (default 2° of slope) is classed *flat*: its direction has
-   no meaning. The rest is grouped into eight directions of 45° each (north = 337.5°–22.5°).
-4. The area facing each direction is counted for the area of influence and per
-   administrative unit. In the northern hemisphere, south-facing slopes get the most sun.
-
-### Outputs
-
-| Output | Meaning |
-|---|---|
-| `main_direction` | Direction faced by the largest area of sloping land |
-| `flat_share` | Share of the area flatter than the threshold |
-| `south_facing_share` | Share facing south, south-east or south-west |
-| `directions` | Area and share facing each direction, and flat |
-| `per_zone` | Main direction and flat share per administrative unit |
-| `aspect` | Aspect map in nine classes |
-
-### Data sources and licences
-
-| Input | Dataset | Resolution | Period | Licence |
-|---|---|---|---|---|
-| Elevation | Copernicus DEM GLO-30 (ESA) | 30 m | Static | Copernicus DEM licence, free with attribution |
-
-### Limitations
-
-On gentle slopes aspect is sensitive to small errors in the elevation model; the flat
-threshold hides the least reliable pixels. South-facing means more sun only north of the
-equator (south of it, north-facing slopes get more sun).
-
-### Citations
-
-- Copernicus DEM GLO-30 (ESA)
-
-Source: `backend/analyses/terrain/aspect/`
-
----
-
-## Contours
-
-**Question:** Contour lines at a chosen interval, ready to download.
-
-Draws contour lines from the Copernicus 30 m elevation model inside the area of influence, at a chosen interval (or a round interval picked from the elevation range), with every fifth line marked as an index contour. Shown on the map and downloadable as a GeoPackage.
-
-### Input data
-
-| Input | Kind | Dataset | Resolution | Needed |
-|---|---|---|---|---|
-| Elevation (Copernicus DEM GLO-30) | Raster | Elevation (Copernicus DEM GLO-30) | 30 m | required |
-
-### Settings
-
-| Setting | Type | Default | Options |
-|---|---|---|---|
-| Interval (m; 0 = automatic) | number | 0 | 0–1000 |
-| Smoothing | choice | light | None; Light (3 × 3 pixels); Strong (5 × 5 pixels) |
-
-### Workflow
-
-1. **read**: dem with a 250 m margin, local UTM zone; outside the area set to no data
-2. **smooth**: mean filter (optional)
-3. **contour**: gdal ContourGenerate at the interval; every fifth line an index contour
-4. **write**: GeoPackage (UTM) and simplified GeoJSON (map)
-
-### Method
-
-1. The Copernicus DEM GLO-30 is clipped to the area of influence plus a 250 m margin and
-   reprojected to the area's UTM zone; pixels outside the area are set to no data so lines
-   stop at its border.
-2. Optional smoothing (mean of 3 × 3 or 5 × 5 pixels) removes pixel noise that would make
-   lines jagged.
-3. Contours are traced with GDAL (`ContourGenerate`) at the chosen interval, or at a round
-   interval giving about 15 levels between the lowest and highest point. Every fifth level is
-   an index contour.
-4. Lines are saved in a GeoPackage in the UTM zone (full detail, for CAD and GIS) and as a
-   simplified GeoJSON (tolerance one pixel) for the map.
-
-### Outputs
-
-| Output | Meaning |
-|---|---|
-| `interval` | Contour interval used (m) |
-| `lines`, `length_km` | Number of lines and their total length |
-| `contours` | Contour lines on the map (`elev`, `index` per line) |
-| `gpkg` | GeoPackage download (UTM, full detail) |
-
-### Data sources and licences
-
-| Input | Dataset | Resolution | Period | Licence |
-|---|---|---|---|---|
-| Elevation | Copernicus DEM GLO-30 (ESA) | 30 m | Static | Copernicus DEM licence, free with attribution |
-
-### Limitations
-
-Contours from a 30 m surface model are fit for planning and orientation, not for detailed
-design: their vertical accuracy is a few metres and intervals below 5 m show DEM noise more
-than terrain. Use survey data for engineering design.
-
-### Citations
-
-- Copernicus DEM GLO-30 (ESA)
-
-Source: `backend/analyses/terrain/contours/`
+| [Aspect](#aspect) | Which way do the slopes face? |
+| [Contours](#contours) | Where are the lines of equal height, on the map and to download? |
+| [Terrain profile](#terrain-profile) | How does the ground rise and fall along a line, and where is it too steep? |
+| [Soil properties](#soil-properties) | What are the soil texture, pH, organic carbon and fertility? |
 
 ---
 
@@ -153,7 +20,7 @@ Source: `backend/analyses/terrain/contours/`
 
 **Question:** What are the lowest, highest and mean elevations, and how is the land distributed by height?
 
-Reads the Copernicus 30 m elevation model over the area of influence, reports the lowest, highest and mean elevation, the area in each elevation band (hypsometry) and the elevation range per administrative unit, and maps the elevation.
+Reads the Copernicus 30 m elevation model over the area of influence, reports the lowest, highest and mean elevation, the area in each elevation range and the elevation range per administrative unit, and maps the elevation.
 
 ### Input data
 
@@ -165,25 +32,26 @@ Reads the Copernicus 30 m elevation model over the area of influence, reports th
 
 | Setting | Type | Default | Options |
 |---|---|---|---|
-| Number of elevation bands | number | 8 | 3–20 |
+| Group elevation by | choice | auto | Automatic ranges; Every 10 m; Every 25 m; Every 50 m; Every 100 m; Every 250 m; Every 500 m |
 | Summarise by | choice | 2 | Province / region (level 1); District (level 2); Sub-district (level 3) |
 
 ### Workflow
 
 1. **read**: dem clipped to the area, local UTM zone
-2. **mask**: area of influence
+2. **mask**: area of influence, without the sea
 3. **stats**: min, mean, max
-4. **bands**: equal intervals between min and max, area per band
+4. **ranges**: elevation ranges of equal size, area per range
 5. **per zone**: min, mean, max per admin unit
 
 ### Method
 
 1. The Copernicus DEM GLO-30 is clipped to the area of influence and reprojected to the area's
    UTM zone (30 m pixels; larger areas are read at a coarser resolution, reported in the log).
-2. Pixels whose centre lies inside the area are kept.
+2. Pixels whose centre lies inside the area are kept. Sea (exactly 0 m in the elevation model) is left out.
 3. Lowest, mean and highest elevation are computed over those pixels.
-4. Hypsometry: the elevation range is split into equal bands (rounded to a readable step,
-   about the number of bands chosen) and the area of each band is counted.
+4. The land is grouped into elevation ranges of equal size, chosen in the settings or picked
+   automatically (a readable size giving about eight ranges), and the area of each is counted.
+   A size giving more than 25 ranges is replaced by a larger one, stated under the table.
 5. The same statistics are computed per administrative unit.
 
 ### Outputs
@@ -191,7 +59,7 @@ Reads the Copernicus 30 m elevation model over the area of influence, reports th
 | Output | Meaning |
 |---|---|
 | `min_elevation`, `mean_elevation`, `max_elevation` | Over the area of influence, metres above sea level |
-| `bands` | Area (km²) and share (%) per elevation band |
+| `ranges` | Area (km²) and share (%) per elevation range; the map legend shows the same ranges |
 | `per_zone` | Lowest, mean and highest elevation and area per administrative unit |
 | `elevation` | Elevation map (GeoTIFF values and map preview) |
 
@@ -218,7 +86,7 @@ Source: `backend/analyses/terrain/elevation_profile/`
 
 **Question:** What does the relief look like, for maps and reports?
 
-Shades the terrain from the Copernicus 30 m elevation model as if lit by the sun from a chosen direction and height, giving a relief map for reports and as a backdrop for other results. Also reports the local relief (elevation range) of the area and per unit.
+Shades the terrain from the Copernicus 30 m elevation model as if lit by the sun from a chosen direction and height, giving a relief map for reports and as a backdrop for other results. Also reports the height difference in the area and per unit.
 
 ### Input data
 
@@ -248,8 +116,8 @@ Shades the terrain from the Copernicus 30 m elevation model as if lit by the sun
    (default 315°, north-west, the cartographic convention) and height (default 45°), with
    Horn's 3×3 slope and aspect (as `gdaldem hillshade`). An optional vertical exaggeration
    brings out gentle relief.
-3. The local relief (highest minus lowest elevation) is reported for the area and per
-   administrative unit.
+3. The height difference (highest minus lowest elevation) is reported for the area and per
+   administrative unit. Sea (exactly 0 m in the elevation model) is left out.
 
 ### Outputs
 
@@ -294,15 +162,16 @@ Computes the slope of the terrain from the Copernicus 30 m elevation model over 
 
 | Setting | Type | Default | Options |
 |---|---|---|---|
-| Units | choice | degrees | Degrees; Percent rise |
-| Steep from (degrees) | number | 15 | 1–60 |
+| Units | choice | degrees | Degrees; Percent |
+| Count as steep from (degrees) | number | 15 | 1–60 |
+| Count as steep from (%) | number | 30 | 1–200 |
 | Summarise by | choice | 2 | Province / region (level 1); District (level 2); Sub-district (level 3) |
 
 ### Workflow
 
 1. **read**: dem with a 250 m margin, local UTM zone
 2. **slope**: Horn's 3×3 method (as gdaldem)
-3. **classes**: flat, gentle, moderate, strong, steep, very steep
+3. **classes**: flat to very steep, in degrees or percent; the map uses the same classes
 4. **per zone**: mean slope and steep share per admin unit
 
 ### Method
@@ -310,19 +179,21 @@ Computes the slope of the terrain from the Copernicus 30 m elevation model over 
 1. The Copernicus DEM GLO-30 is clipped to the area of influence plus a 250 m margin (so pixels
    at the border have neighbours) and reprojected to the area's UTM zone.
 2. Slope is computed with Horn's 3×3 method (the method of `gdaldem slope`), in degrees or
-   percent rise.
+   percent (metres of rise per 100 m). The chosen unit is used in every figure, table and map.
 3. Pixels whose centre lies inside the area are classed: flat (0–2°), gentle (2–5°), moderate
    (5–10°), strong (10–15°), steep (15–30°) and very steep (30° and more), and the area of each
-   class is counted.
-4. The mean slope and the share of land steeper than the chosen threshold (default 15°) are
-   reported for the area and per administrative unit.
+   class is counted. In percent the classes are 0–2, 2–5, 5–10, 10–15, 15–30, 30–60 and 60 % and
+   more (after FAO's slope gradient classes). The map is coloured by the same classes. Sea
+   (exactly 0 m in the elevation model) is left out.
+4. The mean slope and the share of land at or above the chosen threshold (default 15°, or 30 %)
+   are reported for the area and per administrative unit.
 
 ### Outputs
 
 | Output | Meaning |
 |---|---|
 | `mean_slope` | Mean slope over the area (degrees or percent) |
-| `steep_share` | Share of the area steeper than the threshold |
+| `steep_share` | Share of the area at or above the threshold |
 | `classes` | Area and share per slope class |
 | `per_zone` | Mean and highest slope, steep share and area per administrative unit |
 | `slope` | Slope map (GeoTIFF values and map preview) |
@@ -344,5 +215,294 @@ can appear as steep slopes.
 - Copernicus DEM GLO-30 (ESA)
 
 Source: `backend/analyses/terrain/slope/`
+
+---
+
+## Aspect
+
+**Question:** Which way do the slopes face?
+
+Computes the direction each slope faces (north, north-east, …) from the Copernicus 30 m elevation model, reports the area facing each direction and the flat area, the main direction overall and per administrative unit, and maps the aspect. Useful for solar siting, crop choice and erosion risk.
+
+### Input data
+
+| Input | Kind | Dataset | Resolution | Needed |
+|---|---|---|---|---|
+| Elevation (Copernicus DEM GLO-30) | Raster | Elevation (Copernicus DEM GLO-30) | 30 m | required |
+
+### Settings
+
+| Setting | Type | Default | Options |
+|---|---|---|---|
+| Count as flat below (degrees) | number | 2 | 0.5–10 |
+| Summarise by | choice | 2 | Province / region (level 1); District (level 2); Sub-district (level 3) |
+
+### Workflow
+
+1. **read**: dem with a 250 m margin, local UTM zone
+2. **aspect**: Horn's 3×3 method, degrees clockwise from north
+3. **classes**: 8 directions; flat where slope is below the threshold
+
+### Method
+
+1. The Copernicus DEM GLO-30 is clipped to the area of influence plus a 250 m margin and
+   reprojected to the area's UTM zone.
+2. Aspect, the compass direction a slope faces (down-slope), is computed with Horn's 3×3
+   method (as `gdaldem aspect`), in degrees clockwise from north.
+3. Land flatter than the threshold (default 2° of slope) is classed *flat*: its direction has
+   no meaning. The rest is grouped into eight directions of 45° each (north = 337.5°–22.5°).
+4. The area facing each direction is counted for the area of influence and per
+   administrative unit. The main direction is the one faced by most of the *sloping* land.
+5. The side facing the equator, which gets the most sun, is reported: south, south-east and
+   south-west in the northern hemisphere; north, north-east and north-west in the southern.
+   Sea (exactly 0 m in the elevation model) is left out.
+
+### Outputs
+
+| Output | Meaning |
+|---|---|
+| `main_direction` | Direction faced by the largest area of sloping land |
+| `flat_share` | Share of the area flatter than the threshold |
+| `equator_facing_share` | Share of the area facing the equator (south sides in the northern hemisphere, north sides in the southern) |
+| `directions` | Area facing each direction, and flat, as a share of the area and of the sloping land |
+| `per_zone` | Main direction and flat share per administrative unit |
+| `aspect` | Aspect map in nine classes |
+
+### Data sources and licences
+
+| Input | Dataset | Resolution | Period | Licence |
+|---|---|---|---|---|
+| Elevation | Copernicus DEM GLO-30 (ESA) | 30 m | Static | Copernicus DEM licence, free with attribution |
+
+### Limitations
+
+On gentle slopes aspect is sensitive to small errors in the elevation model; the flat
+threshold hides the least reliable pixels. Between the tropics the sun passes overhead, so the
+sunnier side changes with the season.
+
+### Citations
+
+- Copernicus DEM GLO-30 (ESA)
+
+Source: `backend/analyses/terrain/aspect/`
+
+---
+
+## Contours
+
+**Question:** Where are the lines of equal height, on the map and to download?
+
+Draws contour lines from the Copernicus 30 m elevation model inside the area of influence, at a chosen interval (or a round interval picked from the elevation range), with every fifth line marked as an index contour. Shown on the map and downloadable as a GeoPackage.
+
+### Input data
+
+| Input | Kind | Dataset | Resolution | Needed |
+|---|---|---|---|---|
+| Elevation (Copernicus DEM GLO-30) | Raster | Elevation (Copernicus DEM GLO-30) | 30 m | required |
+
+### Settings
+
+| Setting | Type | Default | Options |
+|---|---|---|---|
+| Contour every (m; 0 = automatic) | number | 0 | 0–1000 |
+| Smoothing | choice | light | None; Light (3 × 3 pixels); Strong (5 × 5 pixels) |
+
+### Workflow
+
+1. **read**: dem with a 250 m margin, local UTM zone; outside the area set to no data
+2. **smooth**: mean filter (optional)
+3. **contour**: gdal ContourGenerate at the interval; every fifth line an index contour
+4. **write**: GeoPackage (UTM) and simplified GeoJSON (map)
+
+### Method
+
+1. The Copernicus DEM GLO-30 is clipped to the area of influence plus a 250 m margin and
+   reprojected to the area's UTM zone; pixels outside the area are set to no data so lines
+   stop at its border.
+2. Optional smoothing (mean of 3 × 3 or 5 × 5 pixels) removes pixel noise that would make
+   lines jagged.
+3. Contours are traced with GDAL (`ContourGenerate`) at the chosen interval, or at a round
+   interval giving up to 15 levels between the lowest and highest point (at least 5 m unless the
+   land is flatter than 10 m). Every fifth level is an index contour. Sea is left out.
+4. Lines are saved in a GeoPackage in the UTM zone (full detail, for CAD and GIS) and as a
+   simplified GeoJSON (tolerance one pixel) for the map.
+
+### Outputs
+
+| Output | Meaning |
+|---|---|
+| `interval` | Contour interval used (m) |
+| `lines`, `length_km` | Number of lines and their total length |
+| `contours` | Contour lines on the map (`elev`, `index` per line) |
+| `gpkg` | GeoPackage download (UTM, full detail) |
+
+### Data sources and licences
+
+| Input | Dataset | Resolution | Period | Licence |
+|---|---|---|---|---|
+| Elevation | Copernicus DEM GLO-30 (ESA) | 30 m | Static | Copernicus DEM licence, free with attribution |
+
+### Limitations
+
+Contours from a 30 m surface model are fit for planning and orientation, not for detailed
+design: their vertical accuracy is a few metres and intervals below 5 m show DEM noise more
+than terrain. Use survey data for engineering design.
+
+### Citations
+
+- Copernicus DEM GLO-30 (ESA)
+
+Source: `backend/analyses/terrain/contours/`
+
+---
+
+## Terrain profile
+
+**Question:** How does the ground rise and fall along a line, and where is it too steep?
+
+Reads the elevation every 30 m along a line drawn on the map, or a line layer of the project such as a road, canal or pipeline, from the Copernicus 30 m elevation model. Reports the length, the lowest and highest points, the total climb and descent and the sections steeper than a chosen gradient, with a chart of elevation against distance.
+
+### Input data
+
+| Input | Kind | Dataset | Resolution | Needed |
+|---|---|---|---|---|
+| Elevation (Copernicus DEM GLO-30) | Raster | Elevation (Copernicus DEM GLO-30) | 30 m | required |
+
+### Settings
+
+| Setting | Type | Default | Options |
+|---|---|---|---|
+| Line | choice | draw | Draw it on the map; A line layer of the project (road, canal…) |
+| Line on the map | line | — | drawn on the map |
+| Line layer | layer | — |  |
+| Steepest acceptable gradient (%) | number | 8 | 0.5–100 |
+
+### Workflow
+
+1. **line**: drawn, or the longest continuous line of the chosen layer; local UTM zone
+2. **sample**: elevation every 30 m (bilinear), averaged over 150 m along the line
+3. **gradient**: change of elevation over 60 m, in percent
+4. **climb**: rises and falls of 5 m or more only, so noise in the elevation model doesn't add up
+
+### Method
+
+1. The line is drawn on the map or taken from a line layer of the project. Lines of a layer that touch end to end
+   are joined; if several separate lines remain, the longest is used and the summary says so.
+2. The elevation (Copernicus DEM GLO-30) is read about every 30 m along the line, between the four nearest pixels
+   (bilinear).
+3. It is averaged over 150 m along the line, so that the noise of single pixels doesn't look like steep ground.
+4. The gradient of each 30 m interval is the rise per 100 m of distance, averaged with the intervals next to it.
+   Intervals are gentle (up to half the chosen limit), moderate (up to the limit) or over the limit, uphill or
+   downhill. Neighbouring intervals over the limit form one section.
+5. Total climb and descent count only rises and falls of 5 m or more; smaller ones are noise in the elevation
+   model and would add up to a false climb on flat ground.
+
+### Outputs
+
+| Output | Meaning |
+|---|---|
+| `length`, `lowest`, `highest` | Length of the line on the map, and its lowest and highest points |
+| `climb`, `descent` | Total climb and descent from start to end |
+| `steepest`, `over_limit` | Steepest gradient, and the length steeper than the limit |
+| `profile` | Chart: elevation against distance from the start |
+| `gradients`, `steep_sections` | Length per gradient class, and where each steep section starts and ends |
+| `line`, `ends` | The line coloured by gradient, and its start and end |
+| `csv`, `gpkg` | Elevation and gradient at every station, and the line as a GeoPackage |
+
+### Data sources and licences
+
+| Input | Dataset | Resolution | Period | Licence |
+|---|---|---|---|---|
+| Elevation | Copernicus DEM GLO-30 (ESA), via Earth Search STAC / AWS Open Data | 30 m | Static | Copernicus DEM licence, free with attribution |
+
+### Limitations
+
+Lines can be 100 m to 300 km long. The elevation model shows the natural surface at 30 m, including treetops and
+buildings: it has no cuttings, embankments, bridges or tunnels, and averaging hides steep ground shorter than
+about 150 m. An existing road is usually less steep than the land it crosses. Use a survey for design.
+
+### Citations
+
+- Copernicus DEM GLO-30 (ESA)
+
+Source: `backend/analyses/terrain/terrain_profile/`
+
+---
+
+## Soil properties
+
+**Question:** What are the soil texture, pH, organic carbon and fertility?
+
+Reads the SoilGrids 2.0 soil maps (ISRIC, global, 250 m) over the area of influence for a chosen depth: sand, silt and clay with the soil texture class, pH, organic carbon, nitrogen, nutrient-holding capacity, stones and bulk density, and the carbon stock of the top 30 cm. Reports the area by texture and pH class, how the soil changes with depth, and the same per administrative unit.
+
+### Input data
+
+| Input | Kind | Dataset | Resolution | Needed |
+|---|---|---|---|---|
+| SoilGrids 2.0 (ISRIC) | Raster | SoilGrids 2.0 (ISRIC) | 250 m | required |
+
+### Settings
+
+| Setting | Type | Default | Options |
+|---|---|---|---|
+| Depth | choice | topsoil | Topsoil (0–30 cm); Subsoil (30–100 cm); Whole root zone (0–100 cm) |
+| Another property to map | choice | none | None; Clay; Sand; Silt; Total nitrogen; Nutrient-holding capacity (CEC); Stones; Bulk density; Carbon stock (0–30 cm) |
+| Summarise by | choice | 2 | Province / region (level 1); District (level 2); Sub-district (level 3) |
+
+### Workflow
+
+1. **read**: each property at six depths (0–5 to 100–200 cm), 250 m, converted to common units
+2. **depth**: mean of the depth layers, weighted by their thickness
+3. **texture**: USDA class from sand, silt and clay
+4. **summary**: means and areas weighted by the share of each pixel inside the area or administrative unit
+
+### Method
+
+1. Each SoilGrids 2.0 map (sand, silt, clay, pH, organic carbon, nitrogen, nutrient-holding capacity,
+   stones, bulk density) is read at its six depths, 0–5 to 100–200 cm, for the area of influence and
+   converted to the units shown. Only the parts covering the area are read, at 250 m in the area's UTM zone.
+2. For the chosen depth (0–30, 30–100 or 0–100 cm), the depth layers are averaged, weighted by their
+   thickness.
+3. The soil texture is the USDA class (12 classes, sand to clay) of the averaged sand, silt and clay.
+4. pH is grouped into six classes, from very acidic (below 4.5) to very alkaline (8.5 and more). The first four
+   limits of the organic carbon map are FAO's classes (2, 6, 12 and 20 g/kg).
+5. Means and areas count each pixel by the share of it inside the area (or administrative unit), so small sites
+   are measured too. Places with no soil data are left out and reported when they cover 1 % or more.
+6. For pH, organic carbon and clay, the mean of SoilGrids' low (5 %) and high (95 %) estimates is given: the true
+   value at a place is expected to lie between them nine times out of ten. Over a depth range the layers' limits
+   are averaged, which is approximate.
+
+### Outputs
+
+| Output | Meaning |
+|---|---|
+| `texture` | Soil texture class covering most land |
+| `ph`, `organic_carbon` | Mean pH and organic carbon (g/kg) at the chosen depth |
+| `carbon_stock` | Mean organic carbon held in the top 30 cm (t/ha), whatever depth is chosen |
+| `texture_depth`, `carbon_depth` | Charts: sand, silt and clay, and organic carbon, by depth |
+| `texture_classes`, `ph_classes` | Area and share per texture and pH class |
+| `by_depth` | Every property at the six depths |
+| `certainty` | Mean, spread over the area, and low and high estimates |
+| `per_zone` | Main texture and mean properties per administrative unit |
+| `texture_map`, `ph_map`, `carbon_map`, `extra` | Maps, with the values as GeoTIFF |
+
+### Data sources and licences
+
+| Input | Dataset | Resolution | Period | Licence |
+|---|---|---|---|---|
+| Soil | SoilGrids 2.0, ISRIC – World Soil Information (Poggio et al. 2021, SOIL 7, 217–240), files.isric.org | 250 m | 2020 release, from soil profiles of many years | CC BY 4.0 |
+
+### Limitations
+
+SoilGrids is a global model trained on soil profiles, which are sparse in many countries: it shows
+the general pattern, not the soil of a field or a building plot. Use it for early planning and to
+decide where to sample. It has no data for water, ice, bare rock and dense cities, and it doesn't
+give soil depth to rock, salinity, or available phosphorus and potassium.
+
+### Citations
+
+- SoilGrids 2.0, ISRIC – World Soil Information (Poggio et al. 2021, SOIL 7, 217–240), CC BY 4.0
+
+Source: `backend/analyses/terrain/soil_properties/`
 
 ---

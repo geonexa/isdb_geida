@@ -1,0 +1,50 @@
+id: heat
+version: 0.1.0
+title: Heat (land surface temperature)
+question: Where and when is the land hottest, and is it hotter than normal?
+description: >
+  Maps the temperature of the land surface by day or by night for a chosen year and period (MODIS, 1 km, 2003 to
+  2024): the mean, the hottest month, how far above or below normal, and the hottest and coolest places. The land
+  surface gets much hotter than the air in the sun.
+status: experimental
+category: hazards
+themes: [climate, environment, agriculture, urban, health]
+phases: [preparation, implementation, completion]
+cri: []
+inputs: {required: [], optional: []}
+data:
+  - {title: "Land surface temperature every 8 days (MODIS Aqua MYD11A2)", resolution: "1 km", citation: "NASA LP DAAC, MYD11A2 v061 (Wan et al. 2021), via Microsoft Planetary Computer"}
+parameters:
+  - {name: time, type: choice, default: day, label: Time of day,
+     choices: [{value: day, label: "Day (early afternoon)"}, {value: night, label: "Night (after midnight)"}]}
+  - {name: year, type: period, source: modis_aqua, yearly: true, default: latest, label: Year}
+  - {name: season, type: choice, default: year, label: Period,
+     choices: [{value: year, label: Whole year}, {value: jan_mar, label: January–March}, {value: apr_jun, label: April–June},
+               {value: jul_sep, label: July–September}, {value: oct_dec, label: October–December},
+               {value: jan_jun, label: January–June}, {value: jul_dec, label: July–December}]}
+  - {name: base_start, type: period, source: modis_aqua, yearly: true, default: "2003", label: Normal years from}
+  - {name: base_end, type: period, source: modis_aqua, yearly: true, default: "2020", label: Normal years to}
+  - {name: zone_level, type: choice, default: 2, label: Summarise by,
+     choices: [{value: 1, label: Province / region (level 1)}, {value: 2, label: District (level 2)}, {value: 3, label: Sub-district (level 3)}]}
+outputs:
+  - {type: metric, name: mean}
+  - {type: metric, name: anomaly}
+  - {type: metric, name: hottest}
+  - {type: metric, name: rank}
+  - {type: chart, name: months}
+  - {type: chart, name: years}
+  - {type: table, name: values}
+  - {type: table, name: per_zone}
+  - {type: raster, name: temperature}
+  - {type: raster, name: anomaly_map}
+  - {type: file, name: csv}
+requires: [gdal]
+limits: {max_area_km2: 200000}
+queue: raster
+runtime: under a minute
+citations: ["Wan, Z., Hook, S., Hulley, G. (2021). MODIS/Aqua Land Surface Temperature 8-Day L3 Global 1 km V061. NASA LP DAAC"]
+steps:
+  - read: the surface temperature for every 8-day date of the chosen year and the normal years, only the window around the area; cloudy pixels have no value
+  - normal: the mean of each pixel on each date over the normal years
+  - compare: the mean difference from normal over the dates of the period that could be seen
+  - months: the mean of the dates of each month, for the area

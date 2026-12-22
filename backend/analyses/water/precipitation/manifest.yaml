@@ -1,0 +1,47 @@
+id: precipitation
+version: 0.2.0
+title: Precipitation
+question: How much rain falls in the area, by month, by year and in an average year?
+description: >
+  Shows the rain that falls on the area (FAO WaPOR v3, based on CHIRPS, about 5 km): the depth and volume, the
+  same per administrative unit, and a map. Monthly gives each month of a year with its map, annual the total of one
+  year, annual average the mean of several years. Data from 2018 to two months ago.
+status: experimental
+category: water
+themes: [water, agriculture, environment, climate]
+phases: [preparation, implementation, completion]
+cri: []
+inputs: {required: [], optional: []}
+data:
+  - {title: "Precipitation (FAO WaPOR v3 L1, from CHIRPS)", resolution: "about 5 km", citation: "FAO WaPOR v3, level 1, FAO 2024, CC BY 4.0"}
+parameters:
+  - name: step
+    type: choice
+    default: A
+    label: Time step
+    choices: [{value: M, label: "Monthly"}, {value: A, label: "Annual"}, {value: AVG, label: "Annual average"}]
+  - {name: year, type: period, source: wapor, yearly: true, running_when: {step: [M]}, default: latest, label: Year, when: {step: [M, A]}}
+  - {name: start, type: period, source: wapor, yearly: true, default: first, label: From year, when: {step: [AVG]}}
+  - {name: end, type: period, source: wapor, yearly: true, default: latest, label: To year, when: {step: [AVG]}}
+  - {name: zone_level, type: choice, default: 2, label: Summarise by,
+     choices: [{value: 1, label: Province / region (level 1)}, {value: 2, label: District (level 2)}, {value: 3, label: Sub-district (level 3)}]}
+outputs:
+  - {type: metric, name: total}
+  - {type: metric, name: volume}
+  - {type: metric, name: highest, optional: true}
+  - {type: metric, name: lowest, optional: true}
+  - {type: chart, name: series, optional: true}
+  - {type: table, name: values, optional: true}
+  - {type: table, name: per_zone}
+  - {type: raster, name: total_map}
+  - {type: raster, name: map_*, optional: true}
+  - {type: file, name: csv}
+requires: [gdal]
+limits: {max_area_km2: 200000}
+queue: raster
+runtime: under a minute
+citations: ["FAO WaPOR v3, precipitation, level 1, FAO 2024, CC BY 4.0", "CHIRPS (Funk et al. 2015), Climate Hazards Center, UC Santa Barbara"]
+steps:
+  - read: WaPOR precipitation (L1-PCP) for the year, each of its months, or each year of the average, only the window around the area
+  - totals: mm as the area-weighted mean of the pixels (border pixels count for the part inside); volume = depth × area
+  - maps: the total or annual average and, for monthly, one per month on a common scale

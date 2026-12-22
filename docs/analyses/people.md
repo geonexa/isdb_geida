@@ -2,94 +2,15 @@
 
 # People and socio-economics
 
-Who lives here and how well served are they? Population, settlements, access, electrification and wealth.
+Who lives here and how well served are they? Population, settlements and access to services.
 
 | Analysis | Question |
 |---|---|
-| [Access to services](#access-to-services) | How many people live within reach of schools, clinics, markets, water points and roads? |
 | [Population and density](#population-and-density) | How many people live in the area, where, and per admin unit? |
 | [Population change](#population-change) | How fast has the population grown since 2000? |
 | [Settlements and urbanisation](#settlements-and-urbanisation) | Which villages and towns are there, how large, how urban? |
+| [Access to services](#access-to-services) | How many people live within reach of schools, clinics, markets, water points and roads? |
 | [Travel time to cities and health care](#travel-time-to-cities-and-health-care) | How remote is the area from towns, cities and health care? |
-
----
-
-## Access to services
-
-**Question:** How many people live within reach of schools, clinics, markets, water points and roads?
-
-Measures the straight-line distance from every 100 m cell to the nearest school, health facility, market, water point or road (OpenStreetMap) and counts the people (WorldPop, everyone or an age / sex group) at each distance: the share of people within a chosen distance, people beyond it, the population-weighted mean distance, people per distance band, the same per administrative unit, and a distance map.
-
-### Input data
-
-| Input | Kind | Dataset | Resolution | Needed |
-|---|---|---|---|---|
-| Population (WorldPop R2025A, 100 m) | Raster | Population (WorldPop) (WorldPop Global2 R2025A) | 100 m | required |
-| Service locations (OpenStreetMap) | Points | Schools and education (OpenStreetMap) | points | required |
-
-### Settings
-
-| Setting | Type | Default | Options |
-|---|---|---|---|
-| Service | choice | osm_schools | Schools; Health facilities; Markets; Water points; Roads |
-| Within (km) | number | 2 | 0.5–30 |
-| People counted | choice | worldpop | Everyone (WorldPop); School-age children 5–14 (WorldPop); Children under 5 (WorldPop); Women 15–49 (WorldPop); People 65 and over (WorldPop); Everyone (GHSL) |
-| Year | number | 2025 | 2015–2030 |
-| Summarise by | choice | 2 | Province / region (level 1); District (level 2); Sub-district (level 3) |
-
-### Workflow
-
-1. **read**: WorldPop (100 m, everyone or an age / sex group; GHSL as fallback) over the area plus 10 km, and the service locations over the same box (OSM)
-2. **distance**: straight-line distance from each cell centre to the nearest location (Euclidean distance transform)
-3. **bands**: people within 1, 2, 5, 10 km and beyond; share within the chosen distance; population-weighted mean distance
-4. **per zone**: the same per admin unit
-
-### Method
-
-1. People per 100 m cell (WorldPop, everyone or an age / sex group such as school-age children 5–14;
-   GHSL as fallback for everyone) are read over the area plus 10 km, and the chosen OpenStreetMap layer
-   (schools, health facilities, markets, water points or roads) over the same box, so services just
-   outside the area count.
-2. The locations are burnt into the 100 m grid and the straight-line (Euclidean) distance from every
-   cell centre to the nearest one is computed.
-3. People are counted per distance band (under 1, 1–2, 2–5, 5–10, 10 km and more), within and beyond
-   the chosen distance, with the population-weighted mean distance; the same per admin unit.
-
-### Outputs
-
-| Output | Kind |
-|---|---|
-| `within_share` | Figure |
-| `people_beyond` | Figure |
-| `mean_distance` | Figure |
-| `facilities` | Figure |
-| `bands` | Table |
-| `per_zone` | Table |
-| `distance` | Raster map (GeoTIFF + map) |
-
-### Data sources and licences
-
-| Input | Dataset | Resolution | Period | Licence |
-|---|---|---|---|---|
-| Population, age and sex | WorldPop Global2 R2025A v1 (University of Southampton), WorldPop API v3; DOI 10.5258/SOTON/WP00839, WP00841 | 100 m | 2015–2030, yearly | CC BY 4.0 |
-| Population | GHS-POP R2023A (European Commission JRC) | 100 m | 2015–2025 | CC BY 4.0 |
-| Services | OpenStreetMap layers of the GEIDA taxonomy | points / lines | snapshot | ODbL |
-
-### Limitations
-
-- Straight-line distance ignores terrain, rivers and the road network; real travel is longer
-  (see Travel time). Common SDG-style thresholds (e.g. 2 km to a school, 5 km to a clinic) assume
-  walking distance.
-- OSM completeness varies by country: missing facilities make people look farther than they are;
-  an official facility list can replace OSM as a local override.
-
-### Citations
-
-- WorldPop Global2 R2025A v1 (University of Southampton), DOI 10.5258/SOTON/WP00839, WP00841, CC BY 4.0
-- GHS-POP R2023A, GHSL Data Package 2023, European Commission JRC, CC BY 4.0
-- © OpenStreetMap contributors (ODbL)
-
-Source: `backend/analyses/people/service_access/`
 
 ---
 
@@ -110,7 +31,7 @@ Counts the residents of the area of influence for a chosen year: WorldPop (100 m
 | Setting | Type | Default | Options |
 |---|---|---|---|
 | Population data | choice | worldpop | WorldPop (yearly 2015–2030, with age and sex); GHSL (every 5 years, 1975–2030) |
-| Year | number | 2025 | 1975–2030 |
+| Year | period | 2025 | from 2018 to two months ago |
 | Summarise by | choice | 2 | Province / region (level 1); District (level 2); Sub-district (level 3) |
 
 ### Workflow
@@ -192,8 +113,8 @@ Compares the population of two years: WorldPop (100 m, any two years 2015–2030
 | Setting | Type | Default | Options |
 |---|---|---|---|
 | Population data | choice | worldpop | WorldPop (yearly 2015–2030); GHSL (every 5 years, 1975–2030) |
-| From year | number | 2015 | 1975–2030 |
-| To year | number | 2025 | 1975–2030 |
+| From year | period | 2015 | from 2018 to two months ago |
+| To year | period | 2025 | from 2018 to two months ago |
 | Summarise by | choice | 2 | Province / region (level 1); District (level 2); Sub-district (level 3) |
 
 ### Workflow
@@ -322,6 +243,85 @@ Source: `backend/analyses/people/settlements/`
 
 ---
 
+## Access to services
+
+**Question:** How many people live within reach of schools, clinics, markets, water points and roads?
+
+Measures the straight-line distance from every 100 m cell to the nearest school, health facility, market, water point or road (OpenStreetMap) and counts the people (WorldPop, everyone or an age / sex group) at each distance: the share of people within a chosen distance, people beyond it, the population-weighted mean distance, people per distance band, the same per administrative unit, and a distance map.
+
+### Input data
+
+| Input | Kind | Dataset | Resolution | Needed |
+|---|---|---|---|---|
+| Population (WorldPop R2025A, 100 m) | Raster | Population (WorldPop) (WorldPop Global2 R2025A) | 100 m | required |
+| Service locations (OpenStreetMap) | Points | Schools and education (OpenStreetMap) | points | required |
+
+### Settings
+
+| Setting | Type | Default | Options |
+|---|---|---|---|
+| Service | choice | osm_schools | Schools; Health facilities; Markets; Water points; Roads |
+| Within (km) | number | 2 | 0.5–30 |
+| People counted | choice | worldpop | Everyone (WorldPop); School-age children 5–14 (WorldPop); Children under 5 (WorldPop); Women 15–49 (WorldPop); People 65 and over (WorldPop); Everyone (GHSL) |
+| Year | period | 2025 | from 2018 to two months ago |
+| Summarise by | choice | 2 | Province / region (level 1); District (level 2); Sub-district (level 3) |
+
+### Workflow
+
+1. **read**: WorldPop (100 m, everyone or an age / sex group; GHSL as fallback) over the area plus 10 km, and the service locations over the same box (OSM)
+2. **distance**: straight-line distance from each cell centre to the nearest location (Euclidean distance transform)
+3. **bands**: people within 1, 2, 5, 10 km and beyond; share within the chosen distance; population-weighted mean distance
+4. **per zone**: the same per admin unit
+
+### Method
+
+1. People per 100 m cell (WorldPop, everyone or an age / sex group such as school-age children 5–14;
+   GHSL as fallback for everyone) are read over the area plus 10 km, and the chosen OpenStreetMap layer
+   (schools, health facilities, markets, water points or roads) over the same box, so services just
+   outside the area count.
+2. The locations are burnt into the 100 m grid and the straight-line (Euclidean) distance from every
+   cell centre to the nearest one is computed.
+3. People are counted per distance band (under 1, 1–2, 2–5, 5–10, 10 km and more), within and beyond
+   the chosen distance, with the population-weighted mean distance; the same per admin unit.
+
+### Outputs
+
+| Output | Kind |
+|---|---|
+| `within_share` | Figure |
+| `people_beyond` | Figure |
+| `mean_distance` | Figure |
+| `facilities` | Figure |
+| `bands` | Table |
+| `per_zone` | Table |
+| `distance` | Raster map (GeoTIFF + map) |
+
+### Data sources and licences
+
+| Input | Dataset | Resolution | Period | Licence |
+|---|---|---|---|---|
+| Population, age and sex | WorldPop Global2 R2025A v1 (University of Southampton), WorldPop API v3; DOI 10.5258/SOTON/WP00839, WP00841 | 100 m | 2015–2030, yearly | CC BY 4.0 |
+| Population | GHS-POP R2023A (European Commission JRC) | 100 m | 2015–2025 | CC BY 4.0 |
+| Services | OpenStreetMap layers of the GEIDA taxonomy | points / lines | snapshot | ODbL |
+
+### Limitations
+
+- Straight-line distance ignores terrain, rivers and the road network; real travel is longer
+  (see Travel time). Common SDG-style thresholds (e.g. 2 km to a school, 5 km to a clinic) assume
+  walking distance.
+- OSM completeness varies by country: missing facilities make people look farther than they are;
+  an official facility list can replace OSM as a local override.
+
+### Citations
+
+- WorldPop Global2 R2025A v1 (University of Southampton), DOI 10.5258/SOTON/WP00839, WP00841, CC BY 4.0
+- GHS-POP R2023A, GHSL Data Package 2023, European Commission JRC, CC BY 4.0
+- © OpenStreetMap contributors (ODbL)
+
+Source: `backend/analyses/people/service_access/`
+
+---
+
 ## Travel time to cities and health care
 
 **Question:** How remote is the area from towns, cities and health care?
@@ -342,7 +342,7 @@ Combines the Malaria Atlas Project's global travel-time maps (~1 km) with the GH
 | Travel time to | choice | map_tt_cities | Cities of 50,000+ people (2015); Health care by motorised transport (2019); Health care on foot (2019) |
 | Within (minutes) | number | 60 | 10–600 |
 | People counted | choice | worldpop | Everyone (WorldPop); School-age children 5–14 (WorldPop); Children under 5 (WorldPop); Women 15–49 (WorldPop); People 65 and over (WorldPop); Everyone (GHSL) |
-| Year | number | 2025 | 2015–2030 |
+| Year | period | 2025 | from 2018 to two months ago |
 | Summarise by | choice | 2 | Province / region (level 1); District (level 2); Sub-district (level 3) |
 
 ### Workflow

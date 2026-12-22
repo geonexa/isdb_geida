@@ -1,0 +1,52 @@
+id: earthquake
+version: 0.1.0
+title: Earthquake hazard
+question: How strong could shaking be, who lives there, and which earthquakes happened nearby?
+description: >
+  Maps the ground shaking to expect (GEM, about 5 km) and the people living in each class, and lists and maps the past
+  earthquakes in the area and up to a chosen distance around it (USGS).
+status: experimental
+category: hazards
+themes: [infrastructure, urban, transport, energy]
+phases: [preparation]
+cri: []
+inputs:
+  required:
+    - {name: population, type: raster, default: worldpop, label: "Population (WorldPop R2025A, 100 m)"}
+  optional: []
+data:
+  - {title: "Global Seismic Hazard Map 2023.1 (GEM)", resolution: "about 5 km", citation: "GEM Foundation, DOI 10.5281/zenodo.8409647, CC BY-NC-SA 4.0"}
+  - {title: "Earthquake catalogue (USGS ComCat)", resolution: points, citation: "U.S. Geological Survey, public domain"}
+parameters:
+  - {name: around_km, type: number, default: 200, min: 0, max: 300, label: Past earthquakes also around the area (km)}
+  - {name: min_magnitude, type: choice, default: 5, label: Smallest earthquake,
+     choices: [{value: 4.5, label: Magnitude 4.5}, {value: 5, label: Magnitude 5}, {value: 6, label: Magnitude 6}]}
+  - {name: since, type: choice, default: 1970, label: Since,
+     choices: [{value: 1900, label: "1900 (early years are incomplete)"}, {value: 1950, label: "1950"}, {value: 1970, label: "1970"}, {value: 2000, label: "2000"}]}
+  - {name: population_dataset, type: choice, default: worldpop, label: Population data,
+     choices: [{value: worldpop, label: WorldPop}, {value: ghsl_pop, label: GHSL}]}
+  - {name: year, type: period, source: worldpop, source_when: {ghsl: {population_dataset: [ghsl_pop]}}, yearly: true, default: "2025", label: Year of the population}
+  - {name: zone_level, type: choice, default: 2, label: Summarise by,
+     choices: [{value: 1, label: Province / region (level 1)}, {value: 2, label: District (level 2)}, {value: 3, label: Sub-district (level 3)}]}
+outputs:
+  - {type: metric, name: hazard, optional: true}
+  - {type: metric, name: people_high, optional: true}
+  - {type: metric, name: count, optional: true}
+  - {type: metric, name: largest, optional: true}
+  - {type: table, name: classes, optional: true}
+  - {type: table, name: per_zone, optional: true}
+  - {type: table, name: events, optional: true}
+  - {type: chart, name: per_year, optional: true}
+  - {type: vector, name: epicentres, optional: true}
+  - {type: raster, name: shaking, optional: true}
+  - {type: file, name: csv, optional: true}
+requires: [gdal]
+limits: {max_area_km2: 50000}
+queue: raster
+runtime: under a minute
+citations: ["Johnson, K. et al. (2023). GEM Global Seismic Hazard Map v2023.1. DOI 10.5281/zenodo.8409647 (CC BY-NC-SA 4.0)",
+            "U.S. Geological Survey, ANSS Comprehensive Earthquake Catalog (public domain)",
+            "WorldPop Global2 R2025A v1 (University of Southampton), CC BY 4.0", "GHS-POP R2023A, European Commission JRC, CC BY 4.0"]
+steps:
+  - shaking: peak ground acceleration with a 10% chance of being exceeded in 50 years, in four classes, with the people in each
+  - events: earthquakes of the USGS catalogue in the area and around it, by size, year and distance

@@ -1,7 +1,6 @@
 """
 Project onboarding API (JSON). Routes in urls.py; see docs/specs/project-onboarding.md.
 """
-import json
 
 from django.contrib.gis.db.models import Union
 from django.db import transaction
@@ -14,7 +13,7 @@ from apps.core.api import BadRequest, error, json_body
 
 from . import choices as C
 from .access import can_edit, can_view, is_reviewer, visible
-from .geometry import (GeometryError, buffer_point, clean, merge_features, read_upload, summary)
+from .geometry import (GeometryError, buffer_point, clean, drawn_area, merge_features, read_upload, summary)
 from .models import CRI, Indicator, Project, ProjectArea, ProjectDocument, ProjectLog
 from .serializers import (clean_documents, clean_identity, clean_indicators, cri_dict,
                           missing_to_submit, project_detail, project_list_item)
@@ -223,16 +222,7 @@ def _area_from_request(request):
     method = data.get("method")
     iso3 = (data.get("country_iso3") or "").upper()
     if method == "draw":
-        from django.contrib.gis.geos import GEOSException, GEOSGeometry
-
-        raw = data.get("geometry")
-        if not isinstance(raw, dict) or raw.get("type") not in ("Polygon", "MultiPolygon"):
-            raise GeometryError("Draw a polygon on the map first.")
-        try:
-            g = GEOSGeometry(json.dumps(raw), srid=4326)
-        except (GEOSException, ValueError) as exc:
-            raise GeometryError("The drawn shape isn't valid.") from exc
-        mp, notes = clean(g)
+        mp, notes = drawn_area(data.get("geometry"))
         return mp, notes, {"method": "draw", "iso3": iso3}
     if method == "buffer":
         try:

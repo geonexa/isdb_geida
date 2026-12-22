@@ -8,6 +8,7 @@ import yaml
 from django.conf import settings
 from django.core.management import call_command
 from django.core.management.base import CommandError
+from django.test import SimpleTestCase
 
 from apps.analysis.core.manifest import validate_manifest
 from apps.analysis.core.registry import availability, read_manifests
@@ -71,6 +72,20 @@ class ManifestSchemaTests(AnalysisTestCase):
         self.assertIn("Pick a point on the map", _clean_params(m, {}, area)[1]["outlet"])
         self.assertIn("type longitude, latitude", _clean_params(m, {"outlet": "north"}, area)[1]["outlet"])
         self.assertIn("more than 10 km", _clean_params(m, {"outlet": "35, 2.3"}, area)[1]["outlet"])
+
+    def test_polygon_parameter(self):
+        import json
+        from django.contrib.gis.geos import MultiPolygon, Polygon
+        from apps.analysis.core.manifest import settings_text
+        from apps.analysis.views import _clean_params
+        m = {"parameters": [{"name": "drawn", "type": "polygon", "label": "Area on the map"}]}
+        area = MultiPolygon(Polygon.from_bbox((34, 2, 34.5, 2.5)), srid=4326)
+        box = lambda x: json.dumps({"type": "Polygon", "coordinates": [[[x, 2], [x + .1, 2], [x + .1, 2.1], [x, 2.1], [x, 2]]]})  # noqa: E731
+        out, errs = _clean_params(m, {"drawn": box(34.1)}, area)
+        self.assertEqual((out["drawn"]["type"], errs), ("MultiPolygon", {}))
+        self.assertIn("123.0 km² drawn on the map", settings_text(m, out)[0][1])
+        self.assertIn("more than 10 km", _clean_params(m, {"drawn": box(36)}, area)[1]["drawn"])
+        self.assertIn("draw a polygon", _clean_params(m, {"drawn": "null"}, area)[1]["drawn"])
 
     def test_when_rules_and_choice_availability(self):
         """A parameter whose `when` rule fails is skipped (even a required point); a choice offered only with other
@@ -311,3 +326,24 @@ class CountResamplingTests(AnalysisTestCase):
         self.assertGreater(path.stat().st_size, 0)
         self.assertEqual(float(np.nanmax(again.data)), 500.0)
         self.assertFalse(list(path.parent.glob("*.part.tif")))
+
+
+class SettingsTextTests(SimpleTestCase):
+    def test_settings_use_the_form_labels(self):
+        from .core.manifest import settings_text
+        manifest = {"parameters": [{"name": "zone_level", "label": "Summarise by",
+                                    "choices": [{"value": 2, "label": "District (level 2)"}]}]}
+        self.assertEqual(settings_text(manifest, {"zone_level": 2, "old_name": 8}),
+                         [("Summarise by", "District (level 2)"), ("Old name", 8)])
+
+    def test_ranges_legend(self):
+        import numpy as np
+
+        from .render import legend as L
+        spec = L.load({"type": "ranges", "breaks": [2, 5], "items": [
+            {"color": "#000000", "label": "a"}, {"color": "#808080", "label": "b"}, {"color": "#FFFFFF", "label": "c"}]})
+        rgba = L.colorize(np.array([[1, 2, 9, np.nan]], dtype="float32"), spec)
+        self.assertEqual(rgba[0, :, 0].tolist(), [0, 128, 255, 0])
+        self.assertEqual(rgba[0, :, 3].tolist(), [220, 220, 220, 0])
+        with self.assertRaises(ValueError):
+            L.load({"type": "ranges", "breaks": [2, 5], "items": []})

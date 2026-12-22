@@ -424,7 +424,7 @@ export function initGeoportal(cfg) {
     });
   });
   $("[data-gp-close-catalog]").addEventListener("click", function () { setCatalog(false); openers[0].focus(); });
-  win.addEventListener("keydown", function (e) { if (e.key === "Escape" && !drawInt) { setCatalog(false); openers[0].focus(); } });
+  win.addEventListener("keydown", function (e) { if (e.key === "Escape" && !drawing) { setCatalog(false); openers[0].focus(); } });
 
   // Drag with mouse, pen or touch
   var drag = null;
@@ -570,14 +570,6 @@ export function initGeoportal(cfg) {
     ]
   });
   map.addLayer(aoiLayer);
-  var drawInt = null;
-
-  function boxGeometry(coords, geom) {
-    var a = coords[0], b = coords[coords.length - 1];
-    var ring = [[a[0], a[1]], [b[0], a[1]], [b[0], b[1]], [a[0], b[1]], [a[0], a[1]]];
-    if (!geom) geom = new ol.geom.Polygon([ring]); else geom.setCoordinates([ring]);
-    return geom;
-  }
   function fmtArea(m2) { return m2 >= 1e6 ? (m2 / 1e6).toLocaleString(undefined, { maximumFractionDigits: 1 }) + " km\u00b2" : (m2 / 1e4).toLocaleString(undefined, { maximumFractionDigits: 1 }) + " ha"; }
   function fmtLen(m) { return m >= 1000 ? (m / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 }) + " km" : Math.round(m) + " m"; }
 
@@ -599,30 +591,34 @@ export function initGeoportal(cfg) {
     $("[data-gp-perim]").textContent = fmtLen(perim);
   }
 
-  function stopDraw() {
-    if (drawInt) map.removeInteraction(drawInt);
-    drawInt = null; drawing = false;
-    $$("[data-gp-draw]").forEach(function (b) { b.classList.remove("is-on"); b.setAttribute("aria-pressed", "false"); });
-    $("[data-gp-draw-hint]").hidden = true;
-  }
+  // Drawing uses GEIDA's drawing toolbox (shared/map/draw), run by the page: it gets this map as a surface
+  // and the area through getArea/setArea. The area layer is hidden meanwhile: the toolbox draws the shapes.
   $$("[data-gp-draw]").forEach(function (b) {
-    b.setAttribute("aria-pressed", "false");
-    b.addEventListener("click", function () {
-      var mode = b.getAttribute("data-gp-draw"), wasOn = b.classList.contains("is-on");
-      stopDraw();
-      if (wasOn) return;
-      drawInt = new ol.interaction.Draw(mode === "Box" ? { source: aoiSource, type: "Circle", geometryFunction: boxGeometry } : { source: aoiSource, type: "Polygon" });
-      drawInt.on("drawstart", function () { aoiSource.clear(); areaChanged(); });
-      drawInt.on("drawend", function () { setTimeout(function () { stopDraw(); showAoi(); }, 0); });
-      map.addInteraction(drawInt);
-      drawing = true;
-      b.classList.add("is-on"); b.setAttribute("aria-pressed", "true");
-      $("[data-gp-draw-hint]").hidden = false;
-      $("[data-gp-draw-hint]").textContent = mode === "Box" ? "Click and drag on the map to draw a rectangle. Press Esc to cancel." : "Click on the map to add points. Double-click to finish. Press Esc to cancel.";
-      popup.setPosition(undefined); popupEl.hidden = true;
-    });
+    b.addEventListener("click", function () { cfg.onDraw(b.getAttribute("data-gp-draw")); });
   });
-  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && drawInt) stopDraw(); }, { signal: signal });
+  function setToolbox(open) {
+    aoiLayer.setVisible(!open);
+    popup.setPosition(undefined); popupEl.hidden = true;
+  }
+  function drawnArea(geometry) {
+    aoiSource.clear();
+    if (geometry) aoiSource.addFeatures(new ol.format.GeoJSON().readFeatures({ type: "Feature", geometry: geometry, properties: {} }, { dataProjection: "EPSG:4326", featureProjection: "EPSG:3857" }));
+    areaChanged();
+    showAoi();
+  }
+  var dblZoom = map.getInteractions().getArray().find(function (i) { return i instanceof ol.interaction.DoubleClickZoom; });
+  var surface = {
+    container: map.getTargetElement(),
+    project: function (at) { return map.getPixelFromCoordinate(ol.proj.fromLonLat(at)); },
+    unproject: function (x, y) { var c = map.getCoordinateFromPixel([x, y]); return c && ol.proj.toLonLat(c); },
+    onView: function (cb) { map.on("postrender", cb); return function () { map.un("postrender", cb); }; },
+    onClick: function (cb) {
+      var on = function (e) { cb(ol.proj.toLonLat(e.coordinate)); };
+      map.on("click", on);
+      return function () { map.un("click", on); };
+    },
+    setDrawing: function (on) { drawing = on; map.getTargetElement().style.cursor = on ? "crosshair" : ""; if (dblZoom) dblZoom.setActive(!on); }
+  };
 
   $("[data-gp-upload]").addEventListener("change", function (e) {
     var file = e.target.files[0];
@@ -633,6 +629,7 @@ export function initGeoportal(cfg) {
         var feats = new ol.format.GeoJSON().readFeatures(reader.result, { dataProjection: "EPSG:4326", featureProjection: "EPSG:3857" })
           .filter(function (f) { var t = f.getGeometry() && f.getGeometry().getType(); return t === "Polygon" || t === "MultiPolygon"; });
         if (!feats.length) throw new Error("no polygons");
+        cfg.onReplaced();
         aoiSource.clear(); aoiSource.addFeatures(feats);
         view.fit(aoiSource.getExtent(), { padding: [60, 60, 60, 60], duration: 600, maxZoom: 15 });
         areaChanged();
@@ -646,7 +643,7 @@ export function initGeoportal(cfg) {
     };
     reader.readAsText(file);
   });
-  $("[data-gp-clear]").addEventListener("click", function () { aoiSource.clear(); areaChanged(); showAoi(); });
+  $("[data-gp-clear]").addEventListener("click", function () { cfg.onReplaced(); aoiSource.clear(); areaChanged(); showAoi(); });
   $("[data-gp-download]").addEventListener("click", function () {
     var json = new ol.format.GeoJSON().writeFeatures(aoiSource.getFeatures(), { dataProjection: "EPSG:4326", featureProjection: "EPSG:3857", decimals: 6 });
     var a = document.createElement("a");
@@ -747,6 +744,7 @@ export function initGeoportal(cfg) {
   }
   function current() { return saved.find(function (x) { return x.id === activeAreaId; }) || null; }
   function openArea(a) {
+    cfg.onReplaced();
     aoiSource.clear();
     aoiSource.addFeatures(new ol.format.GeoJSON().readFeatures(
       { type: "Feature", geometry: a.geometry, properties: { name: a.name } },
@@ -773,7 +771,7 @@ export function initGeoportal(cfg) {
     savedSel.addEventListener("change", function () {
       var a = saved.find(function (x) { return String(x.id) === savedSel.value; });
       if (a) openArea(a);
-      else { aoiSource.clear(); activeAreaId = null; showAoi(); renderSaved(); saveMsg(""); }  // deselected: remove it from the map
+      else { cfg.onReplaced(); aoiSource.clear(); activeAreaId = null; showAoi(); renderSaved(); saveMsg(""); }  // deselected: remove it from the map
     });
 
     // Save: button -> dialog asking for the name -> POST
@@ -910,6 +908,7 @@ export function initGeoportal(cfg) {
 
   icons();
   return {
+    surface: surface, getArea: aoiGeometry, setArea: drawnArea, setToolbox: setToolbox,
     destroy: function () {
       ac.abort();
       observers.forEach(function (o) { o.disconnect(); });

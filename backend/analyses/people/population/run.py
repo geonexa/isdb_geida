@@ -40,7 +40,7 @@ def age_sex(ctx, year, zones):
 
 
 def run(ctx):
-    year = int(ctx.params.get("year") or 2025)
+    year = int(ctx.period("year"))
     ds = P.population_source(ctx, [year])
     pop, src = P.read_population(ctx, year, ds)
     year = src["year"]

@@ -19,7 +19,8 @@ data; Redis queues the runs.
 |---|---|
 | `apache/geida.conf` | Virtual host: TLS, SPA fallback, cache headers, proxy to Gunicorn |
 | `systemd/geida-api.service` | Gunicorn for the Django API |
-| `systemd/geida-worker.service` | Celery worker for analysis runs |
+| `systemd/geida-worker.service` | Celery worker for analyses and Toolbox tools |
+| `systemd/geida-worker-heavy.service` | Celery worker for zonal statistics of large rasters (one at a time, limited memory) |
 | `scripts/deploy.sh` | Pull, migrate, seed, build, restart — run for every release |
 
 The unit files assume user `ecduser`, the repo at
@@ -60,7 +61,7 @@ cd ../frontend && npm ci && npm run build # -> frontend/dist
 
 # 6. Services
 sudo cp deploy/systemd/*.service /etc/systemd/system/
-sudo systemctl daemon-reload && sudo systemctl enable --now geida-api geida-worker
+sudo systemctl daemon-reload && sudo systemctl enable --now geida-api geida-worker geida-worker-heavy
 sudo cp deploy/apache/geida.conf /etc/apache2/sites-available/
 sudo a2ensite geida && sudo certbot certonly --apache -d geida.terrawatch.net
 sudo systemctl reload apache2
@@ -91,7 +92,7 @@ The restructure moved folders that the server's copy still has in the old place:
 ## Checks after a deploy
 
 ```bash
-systemctl status geida-api geida-worker
+systemctl status geida-api geida-worker geida-worker-heavy
 curl -sI https://geida.terrawatch.net/api/site/ | head -1      # HTTP/2 200
 journalctl -u geida-worker -n 50                               # analysis runs
 ```

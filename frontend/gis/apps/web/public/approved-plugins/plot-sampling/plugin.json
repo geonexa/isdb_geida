@@ -1,0 +1,12 @@
+{
+  "id": "plot-sampling",
+  "name": "Plot Sampling",
+  "version": "0.3.2",
+  "entry": "0.3.2/index.js",
+  "style": "0.3.2/style.css",
+  "description": "Create an indexed sample plot grid from an AOI polygon: coded plots in UTM metres with paths between plots, nested sub-plots, sample-size options and fill or hatch styling.",
+  "author": "Defani Arman Alfitriansyah",
+  "engines": [
+    "maplibre"
+  ]
+}

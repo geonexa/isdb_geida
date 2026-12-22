@@ -19,7 +19,7 @@ The wizard collects:
 
 1. **Identity**: project code, title, country, sector, cycle stage, dates, regional hub.
 2. **Area of influence**, by one of four methods: upload a file (GeoJSON, KML/KMZ,
-   GeoPackage, GML or a zipped Shapefile), draw a polygon, pick administrative units, or place a
+   GeoPackage, GML or a zipped Shapefile), draw it (polygons, rectangles or circles), pick administrative units, or place a
    point with a buffer. Geometries are validated, repaired where possible, reprojected to
    WGS 84 and their area computed. Problems are reported, never silently fixed.
 3. **Themes and components**.
@@ -58,7 +58,7 @@ of the side panel always shows the project's code, status and title, with a ⋮ 
 |---|---|
 | **Overview** | Key facts, area of influence, project details |
 | **Results** | The Results Framework and the evidence attached to each indicator |
-| **Analyses** | First the project phase (preparation, implementation, completion), then the catalogue for that phase in collapsible category sections (recommended modules open first; a search opens every section with matches), with past runs and their outputs. Planned analyses whose data is already in the Data Catalog show that data in their row, marked **Data only**, to view on the map now (cut to the area of influence, with its period and a GeoTIFF download): for example Precipitation (WaPOR rainfall), Evapotranspiration (WaPOR ETa, transpiration, evaporation, interception), ET deficit (WaPOR RET), Water productivity, Surface water occurrence, Cropland and irrigated area (WorldCereal), Seasonal profile and anomaly (MODIS NDVI), Heat (land surface temperature) and Before and after imagery (Wayback). Layers that built analyses use (terrain, land cover, WaPOR biomass, field boundaries, population) reach the project through those analyses. Layers with several dates (Wayback imagery, monthly NDVI, yearly WaPOR) have a **Time series** player: choose the first and last date, drag the slider or press Play (0.5 to 3 s per frame, loop on or off); each frame stays until its tiles have loaded, the next two frames load in the background, and the map shows the current date. A layer can belong to several phases |
+| **Analyses** | First the project phase (preparation, implementation, completion), then the catalogue for that phase in collapsible category sections (recommended modules open first; a search opens every section with matches), with past runs and their outputs. Analyses with data for several dates ask for the time step (for example monthly, annual or annual average) and the period; WaPOR data is offered from 2018 to two months ago. Every item is an analysis: no data layer is listed on its own, its values are used by the analyses (for example MODIS in Seasonal profile and anomaly and in Heat, ESA CCI land cover in Cropland and irrigated area). **Satellite image animation** (Monitoring and impact, every phase) plays Esri Wayback images of the area through time: choose the first and last date, drag the slider or press Play (0.5 to 3 s per frame, loop on or off); each frame stays until its tiles have loaded, the next two frames load in the background, and the map shows the current date |
 | **Toolbox** | 186 vector and raster processing tools (buffer, clip, intersect, dissolve, zonal statistics, reclassify, raster to polygons, distances, interpolation…; GeoLibre engine plus GEIDA's own) run on the server on the project's layers: area and admin units, Data Catalog rasters, OpenStreetMap layers, analysis results, earlier Toolbox results and uploaded files. Every run is saved; results can be shown on the map, downloaded (GeoPackage, GeoJSON, GeoTIFF, CSV), used as inputs, renamed and deleted. See [Toolbox](toolbox.md) |
 | **Evidence** | Values proposed by analyses, to accept or reject |
 | **Reports** | Reports built from the project's analyses, generated as a PDF and a web report, shared by link. See [Project reports](#project-reports) |
@@ -143,10 +143,10 @@ phase's analyses. Analyses not built yet are listed as **Planned** (`backend/ana
 |---|---|---|
 | Terrain and site conditions | What is the physical setting of the site? | `elevation_profile`, `slope`, `aspect`, `hillshade`, `contours` |
 | Water resources | Catchments, rivers, rainfall, ET, water accounting | `stream_network`, `sub_basins`, `catchment` |
-| Land, vegetation and agriculture | Land cover, vegetation, fields, crops, forests | `land_cover`, `land_cover_change`, `vegetation_indices`, `biomass`, `forest_loss`, `field_boundaries` |
+| Land, vegetation and agriculture | Land cover, vegetation, crops, forests | `land_cover`, `land_cover_change`, `vegetation_indices`, `biomass`, `forest_loss` |
 | Climate and natural hazards | Climate, drought, floods, landslides, exposure | planned |
 | People and socio-economics | Population, settlements, access, wealth | `population`, `population_change`, `settlements`, `service_access`, `travel_time` |
-| Infrastructure and services | Buildings, transport, schools, health, power | `area_profile`, `buildings`, `road_network`, `schools_inventory`, `health_inventory` |
+| Infrastructure and services | Buildings, schools, health, public facilities, transport, power, utilities | `area_profile`, `buildings`, `schools_inventory`, `health_inventory`, `public_facilities`, `road_network`, `transport_hubs`, `power_grid`, `utility_networks` |
 | Site selection and planning | Suitability, candidate sites, service gaps | `suitability` |
 | Monitoring and impact | Change since baseline, progress, before / after | planned |
 
@@ -192,6 +192,10 @@ Each layer is added once: it then shows **Added**, and clicking it again removes
 Signing in is required, and only projects you can open are listed. The chosen project is remembered in the
 browser; `/analytics?project=<code>` opens a project directly. Results made in Analytics are not saved back to
 the project.
+
+**Processing > Raster > Zonal statistics** is the exception: it runs on the GEIDA server on a project's rasters and polygons, or on layers
+of the map, adds the result to the map and saves it with the project. **Settings > Manage Plugins** installs extra tools from a
+short list approved for GEIDA (NetCDF, KML / KMZ, Overpass Turbo, plot sampling).
 
 ## Accounts
 

@@ -25,5 +25,25 @@ class TestAspect(AnalysisTestCase):
         run = self.run_analysis()
         self.assertEqual(self.metric(run, "main_direction"), "South")
         self.assertAlmostEqual(self.metric(run, "flat_share"), 50, delta=3)
-        self.assertAlmostEqual(self.metric(run, "south_facing_share"), 50, delta=3)
+        self.assertAlmostEqual(self.metric(run, "equator_facing_share"), 50, delta=3)
         self.assertEqual(self.output(run, "aspect")["legend"][0]["label"], "Flat")
+
+    def test_flat_area_has_no_direction(self):
+        self.synthetic_dataset("elevation", lambda lon, lat: np.full(lon.shape, 900.0))
+        run = self.run_analysis()
+        self.assertEqual(self.metric(run, "main_direction"), "No slopes")
+        self.assertIn("whole area is flat", run.summary)
+
+
+class TestAspectSouthernSmallSite(AnalysisTestCase):
+    analysis_id = "aspect"
+    area_bbox = (34.2, -30.002, 34.202, -30.0)
+
+    def test_north_is_the_sunny_side_and_small_areas_count(self):
+        # Land rising southwards faces north
+        self.synthetic_dataset("elevation", lambda lon, lat: 900 - (lat + 30) * 110_600 * 0.2, bbox=(34.15, -30.05, 34.25, -29.95))
+        run = self.run_analysis()
+        self.assertEqual(self.metric(run, "main_direction"), "North")
+        self.assertGreater(self.metric(run, "equator_facing_share"), 99)
+        self.assertIn("facing north get the most sun", run.summary)
+        self.assertGreater(sum(r["area_km2"] for r in self.table(run, "directions")), 0.03)

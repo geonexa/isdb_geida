@@ -18,7 +18,7 @@ inputs:
     - {name: lossyear, type: raster, default: hansen_lossyear, label: Year of forest loss (Hansen GFC v1.12)}
 parameters:
   - {name: threshold, type: number, default: 30, min: 10, max: 90, label: Forest from canopy cover (%)}
-  - {name: from_year, type: number, default: 2001, min: 2001, max: 2024, label: Count loss from year}
+  - {name: from_year, type: period, source: hansen, yearly: true, default: first, label: Count loss from year}
   - {name: zone_level, type: choice, default: 2, label: Summarise by,
      choices: [{value: 1, label: Province / region (level 1)}, {value: 2, label: District (level 2)}, {value: 3, label: Sub-district (level 3)}]}
 outputs:

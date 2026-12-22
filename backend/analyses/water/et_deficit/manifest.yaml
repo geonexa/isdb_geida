@@ -1,0 +1,65 @@
+id: et_deficit
+version: 0.1.0
+title: ET deficit and water stress
+question: Where and when are land and crops short of water?
+description: >
+  Compares the water land and crops actually use with the demand of the atmosphere (reference evapotranspiration)
+  for every year, season or month from 2018 to two months ago (FAO WaPOR v3): the share of the demand that is met,
+  the shortfall in mm, the land below a chosen share, and the same per administrative unit, with maps. It can look
+  at all land or at cropland only (ESA WorldCover).
+status: experimental
+category: water
+themes: [water, agriculture, environment, climate]
+phases: [preparation, implementation]
+cri: []
+inputs:
+  required: []
+  optional:
+    - {name: landcover, type: raster, default: landcover, label: Land cover (ESA WorldCover 2021) for cropland}
+data:
+  - {title: "Actual evapotranspiration and interception (FAO WaPOR v3 L1)", resolution: "300 m", citation: "FAO WaPOR v3, level 1, FAO 2024, CC BY 4.0"}
+  - {title: "Reference evapotranspiration (FAO WaPOR v3 L1)", resolution: "about 30 km", citation: "FAO WaPOR v3, level 1, FAO 2024, CC BY 4.0"}
+parameters:
+  - name: land
+    type: choice
+    default: all
+    label: Look at
+    choices: [{value: all, label: All land}, {value: crop, label: Cropland only}]
+  - name: step
+    type: choice
+    default: A
+    label: Time step
+    choices: [{value: A, label: "Every year"}, {value: S, label: "A season each year (choose the months)"}, {value: M, label: "Every month"}]
+  - {name: season_from, type: choice, default: 6, label: Season from, when: {step: [S]},
+     choices: [{value: 1, label: January}, {value: 2, label: February}, {value: 3, label: March}, {value: 4, label: April}, {value: 5, label: May}, {value: 6, label: June}, {value: 7, label: July}, {value: 8, label: August}, {value: 9, label: September}, {value: 10, label: October}, {value: 11, label: November}, {value: 12, label: December}]}
+  - {name: season_to, type: choice, default: 9, label: Season to, when: {step: [S]},
+     choices: [{value: 1, label: January}, {value: 2, label: February}, {value: 3, label: March}, {value: 4, label: April}, {value: 5, label: May}, {value: 6, label: June}, {value: 7, label: July}, {value: 8, label: August}, {value: 9, label: September}, {value: 10, label: October}, {value: 11, label: November}, {value: 12, label: December}]}
+  - {name: start, type: period, source: wapor, yearly_when: {step: [A, S]}, running_when: {step: [S]}, default: first, label: From}
+  - {name: end, type: period, source: wapor, yearly_when: {step: [A, S]}, running_when: {step: [S]}, default: latest, label: To}
+  - {name: limit, type: number, default: 40, min: 5, max: 100, label: Short of water below (% of the demand)}
+  - {name: zone_level, type: choice, default: 2, label: Summarise by,
+     choices: [{value: 1, label: Province / region (level 1)}, {value: 2, label: District (level 2)}, {value: 3, label: Sub-district (level 3)}]}
+outputs:
+  - {type: metric, name: met}
+  - {type: metric, name: deficit}
+  - {type: metric, name: short_share}
+  - {type: metric, name: worst, optional: true}
+  - {type: chart, name: met_series, optional: true}
+  - {type: chart, name: demand_use}
+  - {type: table, name: values}
+  - {type: table, name: classes}
+  - {type: table, name: per_zone}
+  - {type: raster, name: met_map}
+  - {type: raster, name: deficit_map}
+  - {type: file, name: csv}
+requires: [gdal]
+limits: {max_area_km2: 200000}
+queue: raster
+runtime: under a minute for yearly data; one to three minutes for many months or dekads
+citations: ["FAO WaPOR v3, actual and reference evapotranspiration, level 1, FAO 2024, CC BY 4.0", "Allen et al. (1998), FAO Irrigation and Drainage Paper 56",
+            "ESA WorldCover 10 m 2021 v200 (Zanaga et al. 2022), CC BY 4.0"]
+steps:
+  - read: WaPOR actual (300 m) and reference (about 30 km) evapotranspiration for each time step; for cropland, WorldCover's class at the centre of each 300 m pixel
+  - share met: actual ÷ reference evapotranspiration, from the sums of the period, per pixel and per administrative unit
+  - deficit: reference − actual evapotranspiration, in mm per time step
+  - short of water: the land where the share met is below the chosen limit

@@ -28,4 +28,4 @@ class TestLandCover(AnalysisTestCase):
 
     def test_worldcover_year_outside_range(self):
         run = self.run_analysis({"year": 2018}, expect="failed")
-        self.assertIn("2020 and 2021", run.error)
+        self.assertIn("between 2020 and 2021", run.error)

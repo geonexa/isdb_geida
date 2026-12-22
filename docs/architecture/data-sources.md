@@ -72,6 +72,9 @@ Read the same way (in place, by area, native resolution, cached in `DATA_DIR/<id
 | `hansen_treecover2000`, `hansen_lossyear` | Tree canopy cover 2000, year of forest loss | Hansen / UMD Global Forest Change v1.12, Google Cloud Storage (10° tiles) | 30 m | 2000–2024 | CC BY 4.0 |
 | `ftw_fields_2023` … `2025` | Field boundary polygons with model score and area | Fields of The World 2nd edition, Source Cooperative (GeoParquet per UTM zone, read by bounding box with GDAL's Parquet driver) | from 10 m imagery | 2023–2025 | CC BY 4.0 |
 | Sentinel-2 L2A | Cloud-masked median composites of vegetation indices, built per run | Earth Search STAC (collection `sentinel-2-c1-l2a`), AWS Open Data COGs | 10 m (coarser for large areas) | 2017 onwards | Copernicus open data |
+| `modis_mod13q1` | NDVI and EVI every 16 days, with pixel reliability (`data/modis.py`) | MODIS Terra MOD13Q1 v061, cloud-optimised files on Microsoft Planetary Computer, window reads | 250 m | 2001 to now | Free and open (NASA) |
+| `modis_myd11a2` | Land surface temperature by day and night, every 8 days (`data/modis.py`) | MODIS Aqua MYD11A2 v061, same service | 1 km | 2003–2024 (later years are biased by the satellite's drift) | Free and open (NASA) |
+| `esa_cci_lc` | Yearly land cover with rainfed and irrigated cropland (`data/cci.py`) | ESA CCI v2.0.7 and Copernicus C3S v2.1.1 on Microsoft Planetary Computer, window reads | 300 m | 1992–2020 | Free with attribution |
 
 | `worldpop`, `worldpop_under_5`, `worldpop_age_5_14`, `worldpop_women_15_49`, `worldpop_age_65_plus` | People per cell, everyone or an age / sex group | WorldPop API v3 (`POST /raster`, cut to the area; groups and pyramids from `/groups`, `/agesex`, `/batch`, `/trend`); without a key 1,000 requests a day and areas up to 100,000 km² (`WORLDPOP_API_KEY` raises them) | 100 m | 2015–2030, yearly | CC BY 4.0 |
 | `ghsl_pop`, `ghsl_smod`, `ghsl_built` | Residents per cell, degree of urbanisation (8 classes), built-up surface | GHSL R2023A (JRC): zipped Mollweide tiles downloaded once per area into `DATA_DIR/ghsl/` (no partial reads on JRC's server), read inside the zip; population resampled with sum | 100 m, 1 km, 100 m | 1975–2030, every 5 years | CC BY 4.0 |
@@ -88,6 +91,18 @@ of influence are redirected to TiTiler, tiles on the boundary are masked by GEID
 tiles outside are returned empty. Downloads are cut by TiTiler in the local UTM zone at
 native resolution, with GEIDA setting the nodata value and the area mask.
 
+## Planned: data kept in our own cloud storage
+
+Some open data can't be read by area where it is published: it comes as whole-world files, or its server is slow or limited.
+GEIDA will keep a prepared copy (cloud-optimised GeoTIFF) in its own cloud storage and read it over HTTPS like the other
+sources. Not in use yet. The first three:
+
+| Data | Source | Resolution | For |
+|---|---|---|---|
+| Climate projections | World Bank Climate Knowledge Portal (CMIP6) | 25 km | Climate profile and outlook |
+| Total water storage | GRACE and GRACE-FO, University of Texas CSR | About 120 km | Water storage trend of the region |
+| Drought indices (SPI, SPEI) | Copernicus Global Drought Observatory, ERA5-Drought | 5 km, 25 km | Drought |
+
 ## OpenStreetMap
 
 OpenStreetMap (OSM) is the source of every analysis module today.
@@ -96,13 +111,25 @@ OpenStreetMap (OSM) is the source of every analysis module today.
 |---|---|
 | Source | Geofabrik country extracts (`.osm.pbf`), downloaded once into `DATA_DIR/osm/` |
 | Region choice | The smallest Geofabrik region that contains the area; never a continent. An area crossing a border uses the country containing its centre and is flagged *partial* |
-| Reading | GDAL's OSM driver, cut per area into a GeoPackage under `data/cache/osm/<region>/<snapshot>/` |
-| Themes | 16 layers (schools, health, buildings, roads, water points, power, …) defined in `geida_static_data/OSM_Taxonomy/osm_taxonomy.yaml` |
+| Reading | GDAL's OSM driver, cut per area into a GeoPackage under `data/cache/osm/<region>/<snapshot>/`. Lakes, and power, rail, telecom and pipeline networks looked for far around an area, are read once for the whole country (one to three minutes) |
+| Themes | 22 layers (schools, health, buildings, roads, water points, power, rail, telecoms, pipelines, …) defined in `geida_static_data/OSM_Taxonomy/osm_taxonomy.yaml` |
 | Reproducibility | The extract's snapshot date is read from its header and stored with every run |
 | Fallback | The live Overpass API, if no extract can be used (`OSM_SOURCE=overpass` forces it) |
 | Licence | ODbL: credit "© OpenStreetMap contributors" on every map and table |
 
 To refresh a country, delete its `.osm.pbf`; the next run downloads the current extract.
+
+## Lists of airports, seaports and power plants
+
+Three worldwide lists add what one country's OpenStreetMap extract can't give: sites across the border, scheduled flights and
+plant capacity (`apps/analysis/data/sites.py`). Each is one file, kept in `DATA_DIR/sites/` and read again every 90 days; if that
+fails, the copy at hand is used.
+
+| List | Content | Licence |
+|---|---|---|
+| OurAirports | About 48,000 airports in use, with size, scheduled flights and IATA code | Public domain |
+| World Bank, Global International Ports | 856 international seaports | CC BY 4.0 |
+| WRI Global Power Plant Database v1.3 | 35,000 power plants of 1 MW or more, up to 2021 | CC BY 4.0 |
 
 ## Administrative boundaries
 
@@ -117,7 +144,7 @@ non-commercial use; its use at IsDB is an open licensing question.
 |---|---|
 | `IsDB_CRI_Library/isdb_cri_2025_seed.csv` | The 77 IsDB Core Result Indicators (2025 list) |
 | `IsDB_Member_Countries/isdb_member_countries.geojson` | Outlines of the 57 IsDB member countries |
-| `OSM_Taxonomy/osm_taxonomy.yaml` | OSM tag rules for the 16 themed layers |
+| `OSM_Taxonomy/osm_taxonomy.yaml` | OSM tag rules for the 22 themed layers |
 | `backend/analyses/categories.yaml` | Analysis categories |
 
 ## Local overrides

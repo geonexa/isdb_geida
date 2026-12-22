@@ -75,7 +75,7 @@ used now.
 | Special tool "Power plants" | Count and capacity by fuel | Planned `power_plants`: GPPD CSV plus OSM `power=plant`, cut to the area plus a buffer | S |
 | Special tool "World Bank" | Country indicators over time | Overview tab: "Country context" card (indicators chosen per theme, e.g. electricity access for energy projects); cached daily | S |
 | `CompareOverlay.tsx` | Swipe between two dates or layers | Project map: compare two analysis layers or two years (MapLibre compare) | S |
-| `Builder.tsx` + `computeCustomMap` | Suitability / risk map: score layers 1–3, weights to 100 % | Planned planning analyses (`suitability`, `candidate_sites`) on the run grid with source values, not tile colours | L |
+| `Builder.tsx` + `computeCustomMap` | Suitability / risk map: score layers 1–3, weights to 100 % | Site suitability (`suitability`, built) on the run grid with source values, not tile colours | L |
 | `src/lib/ai.ts` | "Explain with AI" from statistics (user's own key), template fallback | Run summary helper on the server with an IsDB-held key, clearly labelled, never written into the Results Framework | M |
 | `src/i18n.ts` | Five languages, Arabic right-to-left | Frontend i18n starting with **Arabic and French** (most IsDB member countries) | L |
 | `src/state.ts` URL state | The whole view in the URL | Encode project map layers, styles and years in the URL for reviewers | S–M |

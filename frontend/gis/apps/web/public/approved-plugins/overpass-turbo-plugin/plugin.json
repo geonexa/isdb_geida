@@ -1,0 +1,8 @@
+{
+  "id": "overpass-turbo-plugin",
+  "name": "Overpass Turbo Plugin",
+  "version": "0.1.6",
+  "entry": "0.1.6/index.js",
+  "description": "Download OpenStreetMap data from the Overpass API for the current map view and add it as a layer.",
+  "style": "0.1.6/style.css"
+}

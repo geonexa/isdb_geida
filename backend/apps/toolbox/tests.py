@@ -125,6 +125,82 @@ class ToolboxTests(AnalysisTestCase):
         self.assertEqual(self.client.delete(f"/api/toolbox/uploads/{up.pk}/").status_code, 200)
         self.assertTrue(ToolRun.objects.filter(pk=z.pk).exists())
 
+    def zones_upload(self, *boxes, **props):
+        import shapely
+        fc = {"type": "FeatureCollection", "features": [
+            {"type": "Feature", "properties": {"name": f"Z{i}", **props}, "geometry": shapely.geometry.mapping(shapely.box(*b))}
+            for i, b in enumerate(boxes, 1)]}
+        r = self.client.post("/api/toolbox/TEST01/uploads/", {"file": SimpleUploadedFile("z.geojson", json.dumps(fc).encode())})
+        self.assertEqual(r.status_code, 201, r.content)
+        return {"kind": "upload", "id": r.json()["upload"]["id"]}
+
+    def test_zonal_catalogue_classes_and_values(self):
+        # Trees west of 34.25° E, cropland east; elevation = 1000 m. The zones reach beyond the project area.
+        self.synthetic_dataset("landcover", lambda lon, lat: np.where(lon < 34.25, 10, 40), bbox=(33.5, 1.5, 35, 3), size=750)
+        zones = self.zones_upload((33.6, 2.0, 33.8, 2.2), (34.2, 2.0, 34.4, 2.2), (34.9, 2.0, 35.1, 2.2), (50, 2, 50.1, 2.1), mean="own")
+        z = self.start("geida_zonal_statistics", {}, {"input": {"kind": "catalog", "id": "landcover", "year": 2021}, "zones": zones})
+        out, table = z.outputs
+        rows = [dict(zip(table["columns"], r)) for r in table["rows"]]
+        self.assertEqual([r["main_class"] for r in rows], ["Tree cover", "Cropland", "Cropland", ""])
+        self.assertAlmostEqual(float(rows[1]["tree_cover_pct"]), 25, delta=0.5)
+        self.assertAlmostEqual(float(rows[0]["tree_cover_km2"]), 22.24 * 22.11, delta=2)       # 0.2° x 0.2° at 2.1° N
+        self.assertEqual({c["value"]: c["color"] for c in out["style"]["classes"]}["Tree cover"], "#006400")
+        self.assertEqual((z.report["Polygons outside the raster"], z.report["Polygons partly outside the raster"],
+                          z.report["Polygons without data"]), (1, 1, 1))
+        self.assertEqual(z.progress, 100)
+        self.synthetic_dataset("elevation", lambda lon, lat: lon * 0 + 1000)
+        z = self.start("geida_zonal_statistics", {"stats": ["mean", "count"], "percentiles": "10, 90"},
+                       {"input": {"kind": "catalog", "id": "elevation"}, "zones": zones}, )
+        table = z.outputs[1]
+        self.assertEqual(table["columns"], ["zone", "name", "mean", "z_mean", "count", "p_10", "p_90"])   # own field kept
+        self.assertEqual(table["rows"][1][2:4], ["own", "1000"])
+        self.assertEqual(z.outputs[0]["style"]["property"], "z_mean")
+
+    def test_zonal_messages(self):
+        up = self.client.post("/api/toolbox/TEST01/uploads/", {"file": SimpleUploadedFile("v.tif", tiff_bytes())}).json()["upload"]["id"]
+        ref = {"kind": "upload", "id": up}
+        far = self.zones_upload((50, 2, 50.1, 2.1))
+        for params, zones, text in ((({}), far, "don't overlap"), ({"bands": "2"}, {"kind": "area"}, "band 2"),
+                                    ({"bands": "x"}, {"kind": "area"}, "Bands:"), ({"percentiles": "0"}, {"kind": "area"}, "1 to 99")):
+            t = self.start("geida_zonal_statistics", params, {"input": ref, "zones": zones}, expect="failed")
+            self.assertIn(text, t.error)
+            self.assertFalse(t.workdir.exists())
+        r = self.client.post("/api/toolbox/TEST01/uploads/", {"file": SimpleUploadedFile("x.vrt", b"<VRTDataset/>")})
+        self.assertEqual(r.status_code, 400)
+
+    def test_stop_a_run(self):
+        from unittest import mock
+        t = ToolRun.objects.create(project=self.project, created_by=self.user, tool="geida_zonal_statistics", tool_title="Z",
+                                   engine="geida", name="Z", inputs={"input": {"kind": "area"}, "zones": {"kind": "area"}})
+        other = get_user_model().objects.create_user("o3", "o3@example.org", "pw-123456!")
+        self.project.status = "published"
+        self.project.save()
+        self.client.force_login(other)
+        self.assertEqual(self.client.post(f"/api/toolbox/runs/{t.pk}/cancel/").status_code, 403)
+        self.client.force_login(self.user)
+        ToolRun.objects.filter(pk=t.pk).update(status="running")
+        self.assertTrue(self.client.post(f"/api/toolbox/runs/{t.pk}/cancel/").json()["run"]["stopping"])
+        runner.execute(ToolRun.objects.get(pk=t.pk))
+        t.refresh_from_db()
+        self.assertEqual((t.status, t.error), ("failed", "Stopped before it finished."))
+        ToolRun.objects.filter(pk=t.pk).update(status="queued", cancel=False)
+        self.assertEqual(self.client.post(f"/api/toolbox/runs/{t.pk}/cancel/").json()["run"]["status"], "failed")
+        # A run whose worker process was killed doesn't stay "running".
+        ToolRun.objects.filter(pk=t.pk).update(status="running", cancel=False)
+        from celery.signals import task_failure
+        from .tasks import run_tool
+        task_failure.send(sender=run_tool, task_id="x", args=[t.pk], exception=None)
+        t.refresh_from_db()
+        self.assertEqual(t.status, "failed")
+        self.assertIn("too much memory", t.error)
+        # Long tools have their own queue.
+        from . import tasks
+        with mock.patch.object(tasks.run_tool, "apply_async") as send:
+            tasks.enqueue(t)
+            t.tool = "clip"
+            tasks.enqueue(t)
+        self.assertEqual([c.kwargs["queue"] for c in send.call_args_list], ["heavy", None])
+
     def test_dissolve_and_errors(self):
         d = self.start("geida_dissolve", {}, {"input": {"kind": "area"}})
         self.assertEqual(d.outputs[0]["features"], 1)

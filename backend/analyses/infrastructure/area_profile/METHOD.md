@@ -35,3 +35,5 @@
 
 OpenStreetMap is complete in some places and sparse in others; a low count can mean little is
 mapped rather than little exists. Compare with official lists and imagery.
+Every mapped feature counts here: a school mapped as a point and as a building counts twice, while
+**Schools in the area** and **Health facilities in the area** count it once.

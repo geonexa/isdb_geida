@@ -1,0 +1,60 @@
+id: evapotranspiration
+version: 0.2.0
+title: Evapotranspiration
+question: How much water do land and crops use, and how much of it goes through plants?
+description: >
+  Shows the water that land and crops return to the air, for the chosen product (actual
+  evapotranspiration and interception, or its parts: transpiration, evaporation, interception), from FAO WaPOR v3
+  at 300 m: the depth and volume, the same per administrative unit, and a map. Monthly gives each month of a year
+  with its map, annual the total of one year, annual average the mean of several years. Data from 2018 to two months ago.
+status: experimental
+category: water
+themes: [water, agriculture, environment, climate]
+phases: [preparation, implementation, completion]
+cri: []
+inputs: {required: [], optional: []}
+data:
+  - {title: "Actual evapotranspiration and interception (FAO WaPOR v3 L1)", resolution: "300 m", citation: "FAO WaPOR v3, level 1, FAO 2024, CC BY 4.0"}
+  - {title: "Transpiration, evaporation and interception (FAO WaPOR v3 L1)", resolution: "300 m", citation: "FAO WaPOR v3, level 1, FAO 2024, CC BY 4.0"}
+parameters:
+  - name: product
+    type: choice
+    default: AETI
+    label: Data product
+    choices:
+      - {value: AETI, label: "Actual evapotranspiration and interception (all water used)"}
+      - {value: T, label: "Transpiration (through plants)"}
+      - {value: E, label: "Evaporation (from soil and water)"}
+      - {value: I, label: "Interception (rain evaporated from leaves)"}
+  - name: step
+    type: choice
+    default: A
+    label: Time step
+    choices: [{value: M, label: "Monthly"}, {value: A, label: "Annual"}, {value: AVG, label: "Annual average"}]
+  - {name: year, type: period, source: wapor, yearly: true, running_when: {step: [M]}, default: latest, label: Year, when: {step: [M, A]}}
+  - {name: start, type: period, source: wapor, yearly: true, default: first, label: From year, when: {step: [AVG]}}
+  - {name: end, type: period, source: wapor, yearly: true, default: latest, label: To year, when: {step: [AVG]}}
+  - {name: zone_level, type: choice, default: 2, label: Summarise by,
+     choices: [{value: 1, label: Province / region (level 1)}, {value: 2, label: District (level 2)}, {value: 3, label: Sub-district (level 3)}]}
+outputs:
+  - {type: metric, name: total}
+  - {type: metric, name: volume}
+  - {type: metric, name: highest, optional: true}
+  - {type: metric, name: lowest, optional: true}
+  - {type: metric, name: plant_share, optional: true}
+  - {type: table, name: parts, optional: true}
+  - {type: chart, name: series, optional: true}
+  - {type: table, name: values, optional: true}
+  - {type: table, name: per_zone}
+  - {type: raster, name: total_map}
+  - {type: raster, name: map_*, optional: true}
+  - {type: file, name: csv}
+requires: [gdal]
+limits: {max_area_km2: 200000}
+queue: raster
+runtime: under a minute
+citations: ["FAO WaPOR v3, actual evapotranspiration and interception, transpiration, evaporation, interception, level 1, FAO 2024, CC BY 4.0"]
+steps:
+  - read: the chosen WaPOR product for the year, each of its months, or each year of the average (transpiration, evaporation and interception per month are added up from their dekads), only the window around the area
+  - totals: mm as the area-weighted mean of the pixels; volume = depth × area
+  - parts: for all water used per year, the shares of transpiration, evaporation and interception

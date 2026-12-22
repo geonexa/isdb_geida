@@ -1,7 +1,7 @@
 """
 Two outputs: the web report is an interactive project dashboard (dashboard.py: map with every analysis layer,
 key figures, charts and tables), and the PDF is the full document: the report template (report.html +
-report.css) printed by WeasyPrint (A4, running header and footer, page numbers, contents with page
+report.css) printed by WeasyPrint (A4, running footer, page numbers, contents with page
 numbers). Fonts and logos are embedded, so the HTML file stands alone.
 """
 import base64
@@ -62,6 +62,7 @@ def render_html(context, mode="web", pdf_url="", status=""):
         **context, **extra, "mode": mode, "pdf_url": pdf_url, "status": status, "css": _css(),
         "isdb_logo": _data_uri("img/isdb-logo.png", "image/png"),
         "geida_logo": _data_uri("img/geida-logo.png", "image/png"),
+        "cover_photo": _data_uri("img/cover.jpg", "image/jpeg"),
     })
 
 

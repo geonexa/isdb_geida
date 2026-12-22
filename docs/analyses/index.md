@@ -8,42 +8,59 @@ Each page below explains every analysis in its category: the question it answers
 
 | Category | Analyses | What it covers |
 |---|---|---|
-| [Terrain and site conditions](terrain.md) | 5 | What is the physical setting of the site? Elevation, slope, aspect, contours, landforms and soils. |
-| [Water resources](water.md) | 4 | Where does water come from and go? Catchments, rivers, surface water, rainfall, evapotranspiration and water accounting. |
-| [Land, vegetation and agriculture](land.md) | 6 | What covers the land and how productive is it? Land cover and change, vegetation indices, fields, crops and forests. |
-| [People and socio-economics](people.md) | 5 | Who lives here and how well served are they? Population, settlements, access, electrification and wealth. |
-| [Infrastructure and services](infrastructure.md) | 5 | What is built and what services exist? Buildings, transport, schools, health, public facilities, power and utilities. |
-| [Site selection and planning](planning.md) | 1 | Where should the intervention go? Suitability, candidate sites, service gaps and alternatives. |
+| [Terrain and site conditions](terrain.md) | 7 | What is the physical setting of the site? Elevation, slope, aspect, contours and soils. |
+| [Water resources](water.md) | 10 | Where does water come from and go? Catchments, rivers, surface water, rainfall, evapotranspiration and water productivity. |
+| [Land, vegetation and agriculture](land.md) | 7 | What covers the land and how productive is it? Land cover and change, vegetation indices, crops and forests. |
+| [Climate and natural hazards](hazards.md) | 3 | What climate and hazards does the area face, and what is exposed? Floods, earthquakes and heat. |
+| [People and socio-economics](people.md) | 5 | Who lives here and how well served are they? Population, settlements and access to services. |
+| [Infrastructure and services](infrastructure.md) | 9 | What is built and what services exist? Buildings, transport, schools, health, public facilities, power and utilities. |
+| [Site selection and planning](planning.md) | 1 | Where should the intervention go? Land that meets your own conditions, and the sites it forms. |
 
 ## All analyses
 
 | Analysis | Category | Question |
 |---|---|---|
-| [Aspect](terrain.md#aspect) | Terrain and site conditions | Which way do the slopes face? |
-| [Contours](terrain.md#contours) | Terrain and site conditions | Contour lines at a chosen interval, ready to download. |
 | [Elevation profile](terrain.md#elevation-profile) | Terrain and site conditions | What are the lowest, highest and mean elevations, and how is the land distributed by height? |
 | [Hillshade and relief](terrain.md#hillshade-and-relief) | Terrain and site conditions | What does the relief look like, for maps and reports? |
 | [Slope and slope classes](terrain.md#slope-and-slope-classes) | Terrain and site conditions | How steep is the land, and how much of it falls in each slope class? |
-| [Catchment from a point](water.md#catchment-from-a-point) | Water resources | Which land drains to a chosen point (a dam, intake, bridge or road crossing), and how large and steep is it? |
-| [Stream network and order](water.md#stream-network-and-order) | Water resources | Where do streams run, how long are they by order, and how dense is the drainage? |
-| [Sub-catchments in the area](water.md#sub-catchments-in-the-area) | Water resources | Which drainage units does the area split into, how large and steep are they, and where does water leave the area? |
+| [Aspect](terrain.md#aspect) | Terrain and site conditions | Which way do the slopes face? |
+| [Contours](terrain.md#contours) | Terrain and site conditions | Where are the lines of equal height, on the map and to download? |
+| [Terrain profile](terrain.md#terrain-profile) | Terrain and site conditions | How does the ground rise and fall along a line, and where is it too steep? |
+| [Soil properties](terrain.md#soil-properties) | Terrain and site conditions | What are the soil texture, pH, organic carbon and fertility? |
+| [Rivers and water bodies](water.md#rivers-and-water-bodies) | Water resources | Which rivers, lakes, reservoirs and ponds are in or near the area, and where are they? |
+| [Surface water occurrence and change](water.md#surface-water-occurrence-and-change) | Water resources | Where is water permanent or seasonal, and is it changing? |
+| [Precipitation](water.md#precipitation) | Water resources | How much rain falls in the area, by month, by year and in an average year? |
+| [Evapotranspiration](water.md#evapotranspiration) | Water resources | How much water do land and crops use, and how much of it goes through plants? |
+| [ET deficit and water stress](water.md#et-deficit-and-water-stress) | Water resources | Where and when are land and crops short of water? |
+| [Water productivity and gap](water.md#water-productivity-and-gap) | Water resources | How much biomass is produced per m³ of water, and what could be gained? |
 | [WaPOR time series](water.md#wapor-time-series) | Water resources | How do rainfall, water use and biomass change over time at a point or in each zone? |
-| [Biomass production](land.md#biomass-production) | Land, vegetation and agriculture | How much biomass does the land produce each year? |
-| [Field boundaries](land.md#field-boundaries) | Land, vegetation and agriculture | How many fields are there, how large, and how much land do they cover? |
-| [Forest cover and loss](land.md#forest-cover-and-loss) | Land, vegetation and agriculture | How much forest is there, and how much was lost each year? |
-| [Land cover change](land.md#land-cover-change) | Land, vegetation and agriculture | What land cover changed into what between two years? |
+| [Catchment from a point](water.md#catchment-from-a-point) | Water resources | Which land drains to a chosen point (a dam, intake, bridge or road crossing), and how large and steep is it? |
+| [Sub-catchments in the area](water.md#sub-catchments-in-the-area) | Water resources | Which drainage units does the area split into, how large and steep are they, and where does water leave the area? |
+| [Stream network and order](water.md#stream-network-and-order) | Water resources | Where do streams run, how long are they by order, and how dense is the drainage? |
 | [Land cover composition](land.md#land-cover-composition) | Land, vegetation and agriculture | How much of the area is cropland, forest, built-up, water and other classes? |
+| [Land cover change](land.md#land-cover-change) | Land, vegetation and agriculture | What land cover changed into what between two years? |
+| [Forest cover and loss](land.md#forest-cover-and-loss) | Land, vegetation and agriculture | How much forest is there, and how much was lost each year? |
 | [Vegetation indices (NDVI, EVI, SAVI, NDMI)](land.md#vegetation-indices-ndvi-evi-savi-ndmi) | Land, vegetation and agriculture | How green and healthy is the vegetation in a chosen period? |
-| [Access to services](people.md#access-to-services) | People and socio-economics | How many people live within reach of schools, clinics, markets, water points and roads? |
+| [Seasonal profile and anomaly](land.md#seasonal-profile-and-anomaly) | Land, vegetation and agriculture | Is this season's vegetation better or worse than normal? |
+| [Biomass production](land.md#biomass-production) | Land, vegetation and agriculture | How much biomass does the land produce each year? |
+| [Cropland and irrigated area](land.md#cropland-and-irrigated-area) | Land, vegetation and agriculture | Where are crops grown, which land is irrigated, and how has it changed? |
+| [Flood hazard](hazards.md#flood-hazard) | Climate and natural hazards | Which land floods, how deep and how often, and who lives there? |
+| [Earthquake hazard](hazards.md#earthquake-hazard) | Climate and natural hazards | How strong could shaking be, who lives there, and which earthquakes happened nearby? |
+| [Heat (land surface temperature)](hazards.md#heat-land-surface-temperature) | Climate and natural hazards | Where and when is the land hottest, and is it hotter than normal? |
 | [Population and density](people.md#population-and-density) | People and socio-economics | How many people live in the area, where, and per admin unit? |
 | [Population change](people.md#population-change) | People and socio-economics | How fast has the population grown since 2000? |
 | [Settlements and urbanisation](people.md#settlements-and-urbanisation) | People and socio-economics | Which villages and towns are there, how large, how urban? |
+| [Access to services](people.md#access-to-services) | People and socio-economics | How many people live within reach of schools, clinics, markets, water points and roads? |
 | [Travel time to cities and health care](people.md#travel-time-to-cities-and-health-care) | People and socio-economics | How remote is the area from towns, cities and health care? |
 | [Area profile](infrastructure.md#area-profile) | Infrastructure and services | What is mapped in the project area? |
 | [Buildings and settlement density](infrastructure.md#buildings-and-settlement-density) | Infrastructure and services | How many buildings are in the project area, what kind, and where are settlements concentrated? |
-| [Health facilities in the area](infrastructure.md#health-facilities-in-the-area) | Infrastructure and services | Which hospitals, clinics and health posts are mapped in the project area? |
-| [Road network](infrastructure.md#road-network) | Infrastructure and services | How many kilometres of road are mapped in the project area, of what class and surface? |
 | [Schools in the area](infrastructure.md#schools-in-the-area) | Infrastructure and services | Which schools are mapped inside the project area, and where? |
+| [Health facilities in the area](infrastructure.md#health-facilities-in-the-area) | Infrastructure and services | Which hospitals, clinics and health posts are mapped in the project area? |
+| [Public facilities](infrastructure.md#public-facilities) | Infrastructure and services | Which markets, banks, offices, police, post offices and places of worship exist? |
+| [Road network](infrastructure.md#road-network) | Infrastructure and services | How many kilometres of road are mapped in the project area, of what class and surface? |
+| [Railways, airports and seaports](infrastructure.md#railways-airports-and-seaports) | Infrastructure and services | Which railways, airports and seaports serve the area, and how far are they? |
+| [Power grid and power plants](infrastructure.md#power-grid-and-power-plants) | Infrastructure and services | Where are the power lines, substations and power plants, and how far is the grid? |
+| [Telecoms, water and pipelines](infrastructure.md#telecoms-water-and-pipelines) | Infrastructure and services | Which telecom towers, water works and pipelines are in or near the area? |
 | [Site suitability](planning.md#site-suitability) | Site selection and planning | Where does an intervention fit best, given your own conditions on terrain, land, water, people and access? |
 
 To add an analysis, see [Adding an analysis module](../development/adding-a-module.md). These pages are generated from each analysis' `manifest.yaml` and `METHOD.md` with `python manage.py document_analyses`.

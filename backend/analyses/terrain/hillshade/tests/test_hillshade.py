@@ -22,6 +22,7 @@ class TestHillshade(AnalysisTestCase):
         # Flat land lit from 45° above: cos(45°) × 255 = 180
         self.assertAlmostEqual(self.shade_mean(run), 255 * math.cos(math.radians(45)), delta=1)
         self.assertEqual(self.metric(run, "relief"), 0)
+        self.assertEqual(self.output(run, "hillshade")["legend"][0]["label"], "In shadow")  # words, not 0–255
 
     def test_slope_facing_the_sun_is_brighter(self):
         # Land rising east faces west; a sun in the west lights it more than a sun in the east.

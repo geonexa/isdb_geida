@@ -1,0 +1,46 @@
+id: transport_hubs
+version: 0.1.0
+title: Railways, airports and seaports
+question: Which railways, airports and seaports serve the area, and how far are they?
+description: >
+  Maps the railways, stations, airports, harbours and seaports in the area and up to a chosen distance around it,
+  and finds the nearest railway, station, airport with scheduled flights and international seaport, also across the
+  border. Railways and harbours from OpenStreetMap, airports from OurAirports, seaports from the World Bank.
+status: experimental
+category: infrastructure
+themes: [transport, infrastructure]
+phases: [preparation]
+cri:
+  - {code: "2.3", role: verify}
+inputs:
+  required:
+    - {name: railways, type: vector_line, default: osm_railways, label: "Railways (OpenStreetMap)", color: "#343A40"}
+    - {name: stations, type: vector_point, default: osm_rail_stations, label: "Railway stations (OpenStreetMap)", color: "#C2255C"}
+  optional:
+    - {name: rail_unused, type: vector_line, default: osm_rail_unused, label: "Railways not in use, planned or under construction (OpenStreetMap)", color: "#ADB5BD"}
+    - {name: harbours, type: vector_point, default: osm_harbours, label: "Harbours (OpenStreetMap)", color: "#1971C2"}
+data:
+  - {title: "Airports (OurAirports)", resolution: points, citation: "OurAirports, public domain"}
+  - {title: "International seaports (World Bank)", resolution: points, citation: "World Bank, Global International Ports, CC BY 4.0"}
+parameters:
+  - {name: around_km, type: number, default: 100, min: 0, max: 200, label: Also look around the area (km)}
+  - {name: airports, type: choice, default: all, label: Airports,
+     choices: [{value: all, label: "All, also small airports and airstrips"}, {value: larger, label: Large and medium airports}, {value: scheduled, label: Only airports with scheduled flights}]}
+  - {name: zone_level, type: choice, default: 2, label: Summarise by,
+     choices: [{value: 1, label: Province / region (level 1)}, {value: 2, label: District (level 2)}, {value: 3, label: Sub-district (level 3)}]}
+outputs:
+  - {type: metric, name: rail_km}
+  - {type: metric, name: nearest_*, optional: true}
+  - {type: table, name: nearest}
+  - {type: table, name: rail, optional: true}
+  - {type: table, name: hubs_list}
+  - {type: table, name: per_zone}
+  - {type: vector, name: railways_map, optional: true}
+  - {type: vector, name: hubs, optional: true}
+  - {type: file, name: csv}
+limits: {max_area_km2: 50000}
+runtime: under a minute; one to three minutes the first time a country is used
+citations: ["© OpenStreetMap contributors (ODbL)", "OurAirports (public domain)", "World Bank, Global International Ports (CC BY 4.0)"]
+steps:
+  - read: OpenStreetMap railways, stations and harbours, OurAirports airports and World Bank seaports in and around the area
+  - measure: km of railway in the area and per unit, distance and direction to the nearest of each

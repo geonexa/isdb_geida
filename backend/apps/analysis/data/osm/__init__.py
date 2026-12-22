@@ -50,14 +50,24 @@ def fetch_layer(layer_id, bbox, as_points=False, log=print):
 
 
 def _from_extract(layer, bbox, as_points, log):
-    region = geofabrik.find_region(bbox)
+    wide = layer.id in extract.SPARSE and extract.is_wide(bbox)
+    # A box far around the area: the country is the one of its middle (a larger region would mean a far larger download).
+    x, y = (bbox[0] + bbox[2]) / 2, (bbox[1] + bbox[3]) / 2
+    region = geofabrik.find_region((x - 0.01, y - 0.01, x + 0.01, y + 0.01) if wide else bbox)
     if region.get("partial"):
         log(f"OpenStreetMap: the area crosses the {region['name']} border; "
             f"features in neighbouring countries are not included")
     pbf = geofabrik.ensure_extract(region, log=log)
     snap = geofabrik.snapshot(pbf)
-    gpkg, box = extract.area_gpkg(pbf, region["id"], snap, bbox, log=log)
-    path = extract.themed_layer(gpkg, box, layer, as_points=as_points, log=log)
+    if layer.id in extract.WHOLE:
+        gpkg, box = extract.whole_gpkg(pbf, region["id"], snap, layer, log=log), extract.snap_bbox(bbox)
+        path = extract.themed_layer(gpkg, box, layer, as_points=as_points, log=log, whole=True)
+    elif wide:
+        gpkg, box = extract.sparse_gpkg(pbf, region["id"], snap, log=log), extract.snap_bbox(bbox)
+        path = extract.themed_layer(gpkg, box, layer, as_points=as_points, log=log, whole=True)
+    else:
+        gpkg, box = extract.area_gpkg(pbf, region["id"], snap, bbox, log=log)
+        path = extract.themed_layer(gpkg, box, layer, as_points=as_points, log=log)
     return path, {"source": "geofabrik", "region": region["name"], "snapshot": snap,
                   "partial": bool(region.get("partial")), "url": region["url"], "citation": CITATION}
 

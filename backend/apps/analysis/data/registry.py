@@ -161,9 +161,10 @@ def _all_datasets():
     from .cog import catalog_datasets  # catalogue layers (elevation, eta, pcp, landcover, ...)
     from .land import land_datasets    # Esri annual land cover, Hansen forest change, Fields of The World
     from .people import people_datasets  # GHSL population / settlements / built-up, MAP travel time
+    from .soil import soil_datasets      # SoilGrids 2.0
 
     found = [CopernicusDEM(), WorldCover(), *_osm_datasets(), *catalog_datasets(), *land_datasets(),
-             *people_datasets()]
+             *people_datasets(), *soil_datasets()]
     ids = [d.id for d in found]
     if dupes := sorted({i for i in ids if ids.count(i) > 1}):
         raise RuntimeError(f"Dataset ids used twice: {', '.join(dupes)}")

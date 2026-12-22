@@ -11,6 +11,7 @@ Analysis API.
     GET  /api/analysis/evidence/?project=CODE
     POST /api/analysis/evidence/<id>/accept/  |  /reject/
 """
+import json
 import logging
 import mimetypes
 
@@ -25,8 +26,8 @@ from apps.projects.models import Project
 
 from .data import DATASETS
 from .models import PHASE_INSTRUMENT, PHASES, Evidence, Module, ModuleRun
-from .core.manifest import parse_point
-from .core.registry import availability, manifest_public, read_categories, read_planned, sync_modules
+from .core.manifest import parse_line, parse_point, parse_polygon, settings_text
+from .core.registry import UNLISTED, analysis_order, availability, manifest_public, read_categories, read_planned, sync_modules
 from .tasks import enqueue
 
 log = logging.getLogger(__name__)
@@ -51,7 +52,8 @@ def _run_dict(r, detail=False, user=None):
         "can_delete": bool(user and _delete_problem(user, r) is None),
     }
     if detail:
-        d.update({"outputs": r.outputs, "datasets": r.datasets, "log": r.log,
+        d.update({"settings": [{"label": k, "value": v} for k, v in settings_text(r.module.manifest or {}, r.params)],
+                  "outputs": r.outputs, "datasets": r.datasets, "log": r.log,
                   "evidence": [_evidence_dict(e) for e in r.evidence.all()]})
     return d
 
@@ -85,9 +87,13 @@ def modules(request):
     p = _project(request, request.GET.get("project")) if request.GET.get("project") else None
     from apps.projects.models import CRI
     cri_names = {c.code: (c.name, c.unit) for c in CRI.objects.only("code", "name", "unit")}
+    order = analysis_order()
     out = []
     for m in manifests.values():
+        if m.get("hidden"):
+            continue
         item = manifest_public(m)
+        item["order"] = order.get(m["id"], UNLISTED)
         item["cri"] = [{**c, "name": cri_names.get(c["code"], ("", ""))[0], "unit": cri_names.get(c["code"], ("", ""))[1]}
                        for c in item.get("cri") or []]
         if p:
@@ -95,7 +101,7 @@ def modules(request):
             item["cri_in_project"] = sorted(
                 {c["code"] for c in m.get("cri", []) or []} & set(p.indicators.values_list("cri_id", flat=True)))
         out.append(item)
-    out.sort(key=lambda x: (not x.get("cri_in_project"), x["title"]))
+    out.sort(key=lambda x: (not x.get("cri_in_project"), x["order"], x["title"]))
     counts = {}
     for item in out:
         counts[item["category"]] = counts.get(item["category"], 0) + 1
@@ -134,6 +140,8 @@ def runs(request):
     m = manifests.get(data.get("module"))
     if m is None:
         return error("Unknown module.")
+    if m.get("hidden"):
+        return error("This analysis isn't offered at the moment.")
     phase = data.get("phase")
     if phase not in dict(PHASES) or phase not in m.get("phases", []):
         return error("This module doesn't run in that phase.")
@@ -154,12 +162,12 @@ def runs(request):
 POINT_MAX_DISTANCE_KM = 10   # a point parameter may sit just outside the area (a dam or bridge downstream)
 
 
-def _km_from_area(lonlat, area):
-    """Distance in km from a point to the area (0 inside), measured in the point's UTM zone."""
-    from django.contrib.gis.geos import Point
+def _km_from_area(place, area):
+    """Distance in km from a point ([lon, lat]) or a GeoJSON geometry to the area (0 inside), measured in its UTM zone."""
+    from django.contrib.gis.geos import GEOSGeometry, Point
     from apps.core.geo import utm_epsg
-    epsg = utm_epsg(*lonlat)
-    pt, a = Point(*lonlat, srid=4326), area.clone()
+    pt = GEOSGeometry(json.dumps(place), srid=4326) if isinstance(place, dict) else Point(*place, srid=4326)
+    epsg, a = utm_epsg(*pt.centroid.coords), area.clone()
     pt.transform(epsg)
     a.transform(epsg)
     return a.distance(pt) / 1000
@@ -218,6 +226,12 @@ def _clean_params(manifest, raw, area=None, project=None):
             if problem:
                 errs[name] = problem
                 continue
+        elif kind == "period":
+            from .data import periods
+            v, problem = periods.clean(v, spec, given)
+            if problem:
+                errs[name] = problem
+                continue
         elif kind == "point":
             label = spec.get("label", name)
             if v in (None, "", []):
@@ -226,6 +240,24 @@ def _clean_params(manifest, raw, area=None, project=None):
             v = parse_point(v)
             if v is None:
                 errs[name] = f"{label}: type longitude, latitude in degrees, e.g. 34.25, 2.31."
+                continue
+            if area is not None and _km_from_area(v, area) > POINT_MAX_DISTANCE_KM:
+                errs[name] = f"{label} is more than {POINT_MAX_DISTANCE_KM} km from the area of influence."
+                continue
+        elif kind == "line":
+            label = spec.get("label", name)
+            v = parse_line(v) if v not in (None, "", []) else None
+            if v is None:
+                errs[name] = f"{label}: draw a line on the map with at least two points."
+                continue
+            if area is not None and min(_km_from_area(p, area) for p in v) > POINT_MAX_DISTANCE_KM:
+                errs[name] = f"{label} is more than {POINT_MAX_DISTANCE_KM} km from the area of influence."
+                continue
+        elif kind == "polygon":
+            label = spec.get("label", name)
+            v, problem = parse_polygon(v)
+            if problem:
+                errs[name] = f"{label}: {problem[0].lower()}{problem[1:]}"
                 continue
             if area is not None and _km_from_area(v, area) > POINT_MAX_DISTANCE_KM:
                 errs[name] = f"{label} is more than {POINT_MAX_DISTANCE_KM} km from the area of influence."

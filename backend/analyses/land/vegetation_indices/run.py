@@ -38,7 +38,7 @@ def period(year, season):
 def run(ctx):
     index = ctx.params.get("index") or "ndvi"
     meta = S2.INDICES[index]
-    start, end = period(int(ctx.params["year"]), ctx.params.get("season") or "year")
+    start, end = period(int(ctx.period("year")), ctx.params.get("season") or "year")
     grid = S2.area_grid(ctx.area_in(), f"EPSG:{ctx.epsg}")
     ctx.set_grid(grid)
     if grid.res > 10:

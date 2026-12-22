@@ -61,6 +61,17 @@ class OnboardingTests(TestCase):
         self.assertLess(area["area_km2"], 2000)
         self.assertTrue(any("whole world" in n for n in area["notes"]))
 
+    def test_drawn_shapes_that_overlap_are_joined(self):
+        # Two 0.2° squares sharing a quarter, and one apart: the shared part counts once, and isn't cut out.
+        sq = lambda x, y: [[[x, y], [x + .2, y], [x + .2, y + .2], [x, y + .2], [x, y]]]  # noqa: E731
+        one = self.post("/api/projects/area/preview/", {"method": "draw", "geometry": {"type": "Polygon", "coordinates": sq(8, 9)}}).json()
+        r = self.post("/api/projects/area/preview/", {"method": "draw", "geometry": {"type": "MultiPolygon", "coordinates": [sq(8, 9), sq(8.1, 9.1), sq(9, 9)]}})
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()["parts"], 2)
+        self.assertAlmostEqual(r.json()["area_km2"] / one["area_km2"], 2.75, places=2)
+        flat = {"type": "Polygon", "coordinates": [[[8, 9], [8.1, 9], [8.2, 9], [8, 9]]]}
+        self.assertEqual(self.post("/api/projects/area/preview/", {"method": "draw", "geometry": flat}).status_code, 400)
+
     def test_buffer_and_repair(self):
         r = self.post("/api/projects/area/preview/", {"method": "buffer", "lon": 6.39, "lat": 9.64, "km": 5})
         self.assertAlmostEqual(r.json()["area_km2"], 78.4, delta=1)

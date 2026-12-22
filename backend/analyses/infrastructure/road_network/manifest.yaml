@@ -1,5 +1,5 @@
 id: road_network
-version: 0.1.0
+version: 0.2.0
 title: Road network
 question: How many kilometres of road are mapped in the project area, of what class and surface?
 description: >

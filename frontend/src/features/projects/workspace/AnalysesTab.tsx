@@ -7,7 +7,8 @@ import { useMemo, useState, type ReactNode } from "react";
 import { api, ApiError } from "@/shared/api/client";
 import { useConfirm } from "@/shared/components/Confirm";
 import { useToast } from "@/shared/components/Toasts";
-import type { Evidence, Meta, ModuleCategory, ModuleInfo, PlannedAnalysis, PointPicker, Project, Run } from "@/features/projects/types";
+import type { Evidence, Meta, ModuleCategory, ModuleInfo, PlannedAnalysis, Project, Run, SetDrawTask } from "@/features/projects/types";
+import type { ShowPlace } from "@/features/projects/workspace/mapCursor";
 import { ACTIVE, useModules, useRun, useRuns } from "@/features/projects/workspace/data";
 import { RunForm, RunIcon, RunResult, type TableOut } from "@/features/projects/workspace/RunParts";
 import type { SatLayer } from "@/features/projects/workspace/satellite";
@@ -34,14 +35,20 @@ const CATEGORY_ICONS: Record<string, LucideIcon> = {
 type Props = {
   project: Project; meta?: Meta;
   phase: string; setPhase: (p: string) => void;
+  /** The open categories as kept in the URL: ids joined by dots, "none", or null (not chosen yet). */
+  open: string | null; setOpen: (v: string) => void;
   query: string; setQuery: (q: string) => void;
   runId: number | null; openRun: (id: number | null) => void;
   onReview: (e: Evidence, a: "accept" | "reject") => void;
   onOpenTable: (t: TableOut) => void;
+  /** Marks a chart's hovered place on the map. */
+  onPlace?: ShowPlace;
   /** Data Catalog layers no built analysis uses yet (shown in their planned analysis' row), and how to draw a list of them. */
-  layers: SatLayer[]; renderLayers: (layers: SatLayer[]) => ReactNode;
-  /** Point parameters (e.g. a catchment outlet) are picked on the project map. */
-  picker?: PointPicker;
+  layers: SatLayer[];
+  /** The card of a dated layer that plays through time (Satellite image animation). */
+  renderAnimation: (l: SatLayer) => ReactNode;
+  /** Points and lines a run form asks for (e.g. a catchment outlet) are drawn on the project map. */
+  setDraw?: SetDrawTask;
 };
 
 /**
@@ -72,7 +79,7 @@ export function AnalysesTab(props: Props) {
                   onClick={async () => { if (await deleteRuns([run.data!], run.data!.size_bytes)) openRun(null); }}><Trash2 aria-hidden="true" /></button>
               )}
             </div>
-            <RunResult run={run.data} meta={meta} canReview={canReview} onReview={props.onReview} onOpenTable={props.onOpenTable} />
+            <RunResult run={run.data} meta={meta} canReview={canReview} onReview={props.onReview} onOpenTable={props.onOpenTable} onPlace={props.onPlace} />
           </>
         )}
       </div>
@@ -80,7 +87,7 @@ export function AnalysesTab(props: Props) {
   }
 
   const phases = mods.data?.phases ?? [];
-  // Phase first: each phase has its own analyses and layers (a layer may serve several phases).
+  // Phase first: each phase has its own analyses.
   const phasePicker = (
     <div className="pw-seg" role="tablist" aria-label="Project phase">
       {phases.map((p) => (
@@ -101,7 +108,7 @@ export function AnalysesTab(props: Props) {
   );
 }
 
-function Catalogue({ project, phase, query, setQuery, openRun, modules, planned, categories, canRun, picker, layers, renderLayers }: Props & { modules: ModuleInfo[]; planned: PlannedAnalysis[]; categories: ModuleCategory[]; canRun: boolean }) {
+function Catalogue({ project, phase, open, setOpen, query, setQuery, openRun, modules, planned, categories, canRun, setDraw, layers, renderAnimation }: Props & { modules: ModuleInfo[]; planned: PlannedAnalysis[]; categories: ModuleCategory[]; canRun: boolean }) {
   const toast = useToast();
   const qc = useQueryClient();
   const [openForm, setOpenForm] = useState<string | null>(null);
@@ -116,30 +123,25 @@ function Catalogue({ project, phase, query, setQuery, openRun, modules, planned,
     const score = (m: ModuleInfo) => (m.cri_in_project?.length ?? 0) * 10 + (isRec(m) ? 2 : 0) + (m.availability?.status === "ready" ? 1 : 0);
     // "Recommended" is its own section unless searching (then matches stay in their categories).
     const pullOut = !q;
-    const recommended = pullOut ? list.filter((m) => (m.cri_in_project?.length ?? 0) > 0).sort((a, b) => score(b) - score(a)) : [];
-    const rest = list.filter((m) => !recommended.includes(m)).sort((a, b) => score(b) - score(a) || a.title.localeCompare(b.title));
+    const recommended = pullOut ? list.filter((m) => (m.cri_in_project?.length ?? 0) > 0).sort((a, b) => score(b) - score(a) || a.order - b.order) : [];
+    // In the order the server gives: simple analyses first (analyses/categories.yaml).
+    const rest = list.filter((m) => !recommended.includes(m)).sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
     const known = new Set(categories.map((c) => c.id));
-    // Data Catalog layers for this phase that no built analysis uses: shown inside the planned analysis they
-    // belong to (its data can be viewed now), or as their own row when that analysis isn't listed.
-    const phaseLayers = layers.filter((l) => !l.phases || l.phases.includes(phase));
-    const layerText = (ls: SatLayer[]) => ls.map((l) => `${l.name} ${l.source}`).join(" ");
-    const layersOf = (id: string) => phaseLayers.filter((l) => l.analysis === id);
+    // Dated layers with a card of their own that plays them (Satellite image animation).
+    const anims = layers.filter((l) => l.animation && (!l.phases || l.phases.includes(phase)))
+      .filter((l) => !q || [l.animation!.title, l.animation!.question, l.name, l.source, titles.get(l.category ?? "") ?? ""].join(" ").toLowerCase().includes(q));
     // Planned analyses for this phase (not runnable yet), listed after the built ones in each category.
     const plan = planned.filter((a) => a.phases.includes(phase))
-      .map((a) => ({ ...a, layers: layersOf(a.id) }))
-      .filter((a) => !q || [a.title, a.question, titles.get(a.category) ?? "", layerText(a.layers)].join(" ").toLowerCase().includes(q));
-    const shownPlanned = new Set(planned.filter((a) => a.phases.includes(phase)).map((a) => a.id));
-    const loose = phaseLayers.filter((l) => !l.analysis || !shownPlanned.has(l.analysis))
-      .filter((l) => !q || [l.name, l.source, titles.get(l.category ?? "") ?? ""].join(" ").toLowerCase().includes(q));
+      .filter((a) => !q || [a.title, a.question, titles.get(a.category) ?? ""].join(" ").toLowerCase().includes(q));
     const groups = [...categories, { id: "other", title: "Other", description: "", icon: "", order: 999, modules: 0 }]
       .map((c) => ({
         cat: c,
         mods: rest.filter((m) => (known.has(m.category) ? m.category : "other") === c.id),
         plan: plan.filter((a) => (known.has(a.category) ? a.category : "other") === c.id),
-        lays: loose.filter((l) => (known.has(l.category ?? "") ? l.category : "other") === c.id),
+        anims: anims.filter((l) => (known.has(l.category ?? "") ? l.category : "other") === c.id),
       }))
-      .filter((g) => g.mods.length + g.plan.length + g.lays.length > 0);
-    return { recommended, groups, total: list.length + plan.length + loose.length };
+      .filter((g) => g.mods.length + g.anims.length + g.plan.length > 0);
+    return { recommended, groups, total: list.length + anims.length + plan.length };
   }, [modules, planned, categories, layers, phase, query, project.themes]);
 
   async function start(m: ModuleInfo, params: Record<string, string>) {
@@ -154,41 +156,45 @@ function Catalogue({ project, phase, query, setQuery, openRun, modules, planned,
     }
   }
 
+  // A search opens every category with matches, without changing the ones kept in the URL.
+  const searching = !!query.trim();
+  const opened = open == null ? [RECOMMENDED] : open.split(".");
+  const section = (id: string) => searching ? { open: true } : {
+    open: opened.includes(id),
+    onToggle: () => setOpen((opened.includes(id) ? opened.filter((x) => x !== id) : [...opened.filter((x) => x !== NONE), id]).join(".") || NONE),
+  };
+
   const row = (m: ModuleInfo) => (
-    <ModuleRow key={m.id} m={m} project={project.code} canRun={canRun} formOpen={openForm === m.id} picker={picker}
+    <ModuleRow key={m.id} m={m} project={project.code} canRun={canRun} formOpen={openForm === m.id} setDraw={setDraw}
       onRun={() => setOpenForm(m.id)} onCancel={() => setOpenForm(null)} onStart={(p) => start(m, p)} />
   );
 
   return (
     <>
       <div className="pw-filter">
-        <label className="psearch"><Search aria-hidden="true" /><input type="search" placeholder="Search analyses, layers, themes, CRI…" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search analyses and layers" /></label>
+        <label className="psearch"><Search aria-hidden="true" /><input type="search" placeholder="Search analyses, themes, CRI…" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search analyses" /></label>
       </div>
       {total === 0 && <p className="muted small">No analyses match{query ? ` “${query}”` : ""} in this phase.</p>}
       <div className="pw-acc">
         {recommended.length > 0 && (
-          <Accordion icon={Sparkles} title="Recommended for this project" count={recommended.length} open>
+          <Accordion icon={Sparkles} title="Recommended for this project" count={recommended.length} {...section(RECOMMENDED)}>
             <ul className="pw-mods">{recommended.map(row)}</ul>
           </Accordion>
         )}
-        {groups.map(({ cat, mods, plan, lays }) => (
-          // Collapsed by default; a search opens every category with matches.
-          <Accordion key={cat.id} icon={CATEGORY_ICONS[cat.icon] ?? Boxes} title={cat.title} count={mods.length + plan.length + lays.length} open={!!query.trim()}
-            ready={mods.length ? mods.filter((m) => m.availability?.status === "ready").length : undefined}>
+        {groups.map(({ cat, mods, anims, plan }) => (
+          // The key: a category closed by hand during a search is not mistaken for the kept state afterwards.
+          <Accordion key={`${cat.id}${searching ? "-search" : ""}`} icon={CATEGORY_ICONS[cat.icon] ?? Boxes} title={cat.title} count={mods.length + anims.length + plan.length} {...section(cat.id)}
+            ready={mods.length + anims.length ? mods.filter((m) => m.availability?.status === "ready").length + anims.length : undefined}>
             {cat.description && <p className="pw-cat-desc">{cat.description}</p>}
-            {mods.length > 0 && <ul className="pw-mods">{mods.map(row)}</ul>}
-            {lays.length > 0 && <div className="pw-loose-layers">{renderLayers(lays)}</div>}
+            {mods.length + anims.length > 0 && <ul className="pw-mods">{mods.map(row)}{anims.map(renderAnimation)}</ul>}
             {plan.length > 0 && (
               <ul className="pw-mods pw-planned">
                 {plan.map((a) => (
-                  <li key={a.id} className={`pw-mod is-planned${a.layers.length ? " has-layers" : ""}`}>
+                  <li key={a.id} className="pw-mod is-planned">
                     <div className="pw-mod-main">
                       <div className="pw-mod-text"><strong>{a.title}</strong><p>{a.question}</p></div>
-                      {a.layers.length
-                        ? <span className="avail avail-data" title="The analysis is planned; its data can be viewed on the map now, cut to the area">Data only</span>
-                        : <span className="avail avail-planned">Planned</span>}
+                      <span className="avail avail-planned">Planned</span>
                     </div>
-                    {a.layers.length > 0 && renderLayers(a.layers)}
                   </li>
                 ))}
               </ul>
@@ -200,13 +206,15 @@ function Catalogue({ project, phase, query, setQuery, openRun, modules, planned,
   );
 }
 
-/** A collapsible category of analyses and layers. */
-function Accordion({ icon: Icon, title, count, ready, open, children }: {
-  icon: LucideIcon; title: string; count: number; ready?: number; open?: boolean; children: ReactNode;
+const RECOMMENDED = "recommended", NONE = "none";
+
+/** A collapsible category of analyses. With onToggle, whoever uses it keeps whether it is open. */
+function Accordion({ icon: Icon, title, count, ready, open, onToggle, children }: {
+  icon: LucideIcon; title: string; count: number; ready?: number; open?: boolean; onToggle?: () => void; children: ReactNode;
 }) {
   return (
     <details className="gp-group pw-acc-group" open={open || undefined}>
-      <summary>
+      <summary onClick={onToggle && ((e) => { e.preventDefault(); onToggle(); })}>
         <span className="gp-group-type"><Icon aria-hidden="true" /></span>
         <span className="gp-group-name">{title}</span>
         {ready != null && ready < count && <span className="pw-acc-ready" title="Modules ready to run with the data available">{ready} ready</span>}
@@ -218,11 +226,10 @@ function Accordion({ icon: Icon, title, count, ready, open, children }: {
   );
 }
 
-function ModuleRow({ m, project, canRun, formOpen, picker, onRun, onCancel, onStart }: {
-  m: ModuleInfo; project: string; canRun: boolean; formOpen: boolean; picker?: PointPicker; onRun: () => void; onCancel: () => void; onStart: (p: Record<string, string>) => void;
+function ModuleRow({ m, project, canRun, formOpen, setDraw, onRun, onCancel, onStart }: {
+  m: ModuleInfo; project: string; canRun: boolean; formOpen: boolean; setDraw?: SetDrawTask; onRun: () => void; onCancel: () => void; onStart: (p: Record<string, string>) => void;
 }) {
   const av = m.availability ?? { status: "not_available" as const, reasons: [] };
-  const data = m.inputs.filter((i) => i.dataset);
   return (
     <li className={`pw-mod is-${av.status}`}>
       <div className="pw-mod-main">
@@ -241,11 +248,11 @@ function ModuleRow({ m, project, canRun, formOpen, picker, onRun, onCancel, onSt
             `This analysis ${CRI_ROLE[c.role] ?? "relates to"} it.`, hit ? "It is in this project's Results Framework." : ""].filter(Boolean).join("\n");
           return <span key={c.code} className={`cri-tag${hit ? " is-match" : ""}`} title={tip}>CRI {c.code}{c.name ? ` · ${shortCri(c.name)}` : ""}</span>;
         })}
-        {data.slice(0, MAX_TAGS).map((i) => <span key={i.name} className="ds-tag" title={i.dataset!.citation}>{i.dataset!.title}</span>)}
-        {data.length > MAX_TAGS && <span className="ds-tag" title={data.slice(MAX_TAGS).map((i) => i.dataset!.title).join("\n")}>+{data.length - MAX_TAGS} more layers</span>}
+        {m.data.slice(0, MAX_TAGS).map((d) => <span key={d.title} className="ds-tag" title={d.citation}>{d.title}</span>)}
+        {m.data.length > MAX_TAGS && <span className="ds-tag" title={m.data.slice(MAX_TAGS).map((d) => d.title).join("\n")}>+{m.data.length - MAX_TAGS} more</span>}
       </div>
       {av.reasons.length > 0 && <ul className="mod-reasons">{av.reasons.map((r) => <li key={r}>{r}</li>)}</ul>}
-      {formOpen && <RunForm module={m} project={project} picker={picker} onCancel={onCancel} onStart={onStart} />}
+      {formOpen && <RunForm module={m} project={project} setDraw={setDraw} onCancel={onCancel} onStart={onStart} />}
     </li>
   );
 }

@@ -18,8 +18,8 @@ inputs:
   optional:
     - {name: landcover, type: raster, default: landcover, label: Land cover (ESA WorldCover 2021) for cropland}
 parameters:
-  - {name: year, type: number, default: 2024, min: 2018, max: 2025, label: Year}
-  - {name: compare_year, type: number, default: 0, min: 0, max: 2025, label: Compare with year (0 = none)}
+  - {name: year, type: period, source: wapor, yearly: true, default: latest, label: Year}
+  - {name: compare_year, type: period, source: wapor, yearly: true, optional: true, default: none, label: Compare with year}
   - {name: zone_level, type: choice, default: 2, label: Summarise by,
      choices: [{value: 1, label: Province / region (level 1)}, {value: 2, label: District (level 2)}, {value: 3, label: Sub-district (level 3)}]}
 outputs:

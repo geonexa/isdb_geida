@@ -16,8 +16,8 @@ inputs:
   required:
     - {name: landcover, type: raster, default: lulc_annual, label: Land cover (Esri / Impact Observatory yearly 10 m)}
 parameters:
-  - {name: year_from, type: number, default: 2017, min: 2017, max: 2023, label: From year}
-  - {name: year_to, type: number, default: 2023, min: 2017, max: 2023, label: To year}
+  - {name: year_from, type: period, source: lulc, yearly: true, default: first, label: From year}
+  - {name: year_to, type: period, source: lulc, yearly: true, default: latest, label: To year}
   - {name: zone_level, type: choice, default: 2, label: Summarise by,
      choices: [{value: 1, label: Province / region (level 1)}, {value: 2, label: District (level 2)}, {value: 3, label: Sub-district (level 3)}]}
 outputs:

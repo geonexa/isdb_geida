@@ -1,11 +1,11 @@
 id: hillshade
-version: 0.1.0
+version: 0.2.0
 title: Hillshade and relief
 question: What does the relief look like, for maps and reports?
 description: >
   Shades the terrain from the Copernicus 30 m elevation model as if lit by the sun from a
   chosen direction and height, giving a relief map for reports and as a backdrop for other
-  results. Also reports the local relief (elevation range) of the area and per unit.
+  results. Also reports the height difference in the area and per unit.
 status: experimental
 category: terrain
 themes: [infrastructure, water, agriculture]

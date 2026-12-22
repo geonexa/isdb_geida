@@ -19,7 +19,7 @@ def run(ctx):
     ds = ctx.params.get("travel_dataset") or "map_tt_cities"
     target = TARGET.get(ds, "the destination")
     thr = float(ctx.params["threshold_min"])
-    year = int(ctx.params.get("year") or 2025)
+    year = int(ctx.period("year"))
     pop, src = P.read_population(ctx, year, P.population_source(ctx, [year]))
     who = src["people"]
     ctx.progress(35)

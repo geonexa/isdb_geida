@@ -151,6 +151,14 @@ class ReportTests(TestCase):
 
 
 class ChartTests(unittest.TestCase):
+    def test_no_bars_for_changes_below_zero(self):
+        self.assertIsNone(charts.pick({"columns": [{"key": "period"}, {"key": "diff", "unit": "%"}],
+                                       "rows": [{"period": "2018", "diff": -11}, {"period": "2019", "diff": 4}]}))
+
+    def test_years_have_no_thousands_separator(self):
+        from . import snapshot
+        self.assertEqual([snapshot._fmt_value(v) for v in ("2018", "2018-05", 2018, "12000")], ["2018", "2018-05", "2,018", "12,000"])
+
     def test_bars_for_share_tables_only(self):
         t = {"columns": [{"key": "class", "label": "Class"}, {"key": "share", "label": "Share", "unit": "%"}],
              "rows": [{"class": "A", "share": 70}, {"class": "B", "share": 30}]}
