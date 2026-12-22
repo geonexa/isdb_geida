@@ -9,9 +9,9 @@ How to add an entry: [Maintaining the documentation](development/documentation.m
 
 ## Unreleased
 
-## 2026-12-22 (evening)
-
 Changes merged but not yet deployed go here, then move under a dated heading at release.
+
+## 2026-12-22 (evening)
 
 ### Added
 - **Case studies** (Knowledge Hub > Case studies, `/case-studies`): the first one follows a project team in Moroto, Uganda,
