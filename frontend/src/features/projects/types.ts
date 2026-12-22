@@ -108,6 +108,7 @@ export type Project = ProjectItem & {
   permissions: {
     can_edit: boolean;
     can_review: boolean;
+    can_run: boolean;
     can_submit: boolean;
     can_return: boolean;
     can_publish: boolean;

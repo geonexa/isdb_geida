@@ -4,6 +4,20 @@ tools written in Python (engine "geida"). Terrain and hydrology (slope, catchmen
 Toolbox tools. Ids missing from the engine are left out at load (and logged).
 """
 GEIDA_TOOLS = {
+    # Replaces the engine's own buffer, which returns broken, overlapping shapes for long winding lines.
+    "buffer_vector": {
+        "display_name": "Buffer",
+        "summary": "Draws a zone of a chosen width around features, for example 1 km on each side of a road or 5 km around schools.",
+        "params": [
+            {"name": "input", "data_kind": "vector", "io_role": "input", "required": True, "description": "Layer to buffer."},
+            {"name": "distance", "required": True, "form": {"label": "Distance (metres)", "kind": "number", "default": 1000},
+             "description": "Width on each side. A negative distance shrinks polygons."},
+            {"name": "dissolve", "form": {"label": "Join overlapping zones into one", "kind": "bool", "default": False, "shown": True},
+             "description": "Leave off to keep one zone per feature, with its attributes."},
+            {"name": "cap_style", "form": {"label": "Line ends", "kind": "choice", "default": "round", "choices": ["round", "flat", "square"]}},
+            {"name": "output", "data_kind": "vector", "io_role": "output", "required": True, "description": "Zones."},
+        ],
+    },
     "geida_dissolve": {
         "display_name": "Dissolve",
         "summary": "Merges features into one, or one per value of a field (e.g. all buffers into one area, or "

@@ -36,6 +36,8 @@ def _perms(user, p):
     return {
         "can_edit": editable,
         "can_review": reviewer,
+        # Analyses and tools: the owner may run them at any time, also when the project itself is locked for editing.
+        "can_run": user.is_authenticated and (reviewer or p.owner_id == user.id),
         "can_submit": editable and p.status == "draft",
         "can_return": reviewer and p.status in ("review", "published"),
         "can_publish": reviewer and p.status in ("draft", "review"),

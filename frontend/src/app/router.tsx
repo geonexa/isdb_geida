@@ -19,6 +19,8 @@ const GisWorkspacePage = lazy(() => import("@/features/gis/GisWorkspacePage"));
 const ProjectListPage = lazy(() => import("@/features/projects/ProjectListPage"));
 const ProjectDetailPage = lazy(() => import("@/features/projects/ProjectDetailPage"));
 const ProjectWizard = lazy(() => import("@/features/projects/ProjectWizard"));
+const CaseStudiesPage = lazy(() => import("@/features/case-studies/CaseStudiesPage"));
+const GuidePage = lazy(() => import("@/features/guide/GuidePage"));
 const ImportPage = lazy(() => import("@/features/projects/ImportPage"));
 const lazyEl = (el: React.ReactNode) => <Suspense fallback={null}>{el}</Suspense>;
 /** Project pages and Analytics: signed-in users only. */
@@ -42,6 +44,13 @@ export const router = createBrowserRouter([
         children: [
           { path: "/", element: <Home /> },
           { path: "/projects/import", element: signedIn(<ImportPage />) },
+          // Case studies: open to everyone, also without signing in.
+          { path: "/case-studies", element: lazyEl(<CaseStudiesPage />) },
+          { path: "/case-studies/:slug", element: lazyEl(<CaseStudiesPage />) },
+          // User guide: open to everyone, also without signing in.
+          { path: "/guide", element: lazyEl(<GuidePage />) },
+          { path: "/guide/:topic", element: lazyEl(<GuidePage />) },
+          { path: "/user-guide", element: <Navigate to="/guide" replace /> },
           { path: "/:slug", element: <ModulePage /> },
           { path: "*", element: <NotFound /> },
         ],

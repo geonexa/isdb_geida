@@ -9,7 +9,22 @@ How to add an entry: [Maintaining the documentation](development/documentation.m
 
 ## Unreleased
 
+## 2026-12-22 (evening)
+
 Changes merged but not yet deployed go here, then move under a dated heading at release.
+
+### Added
+- **Case studies** (Knowledge Hub > Case studies, `/case-studies`): the first one follows a project team in Moroto, Uganda,
+  from the need to the concept note: schools, health care, an access road, possible sites, maps and reports.
+- **User guide** at `/guide` (Knowledge Hub > User guide), open to everyone: ten topics in plain language with screenshots
+  and a search. The old address `/user-guide` leads to it. Its text is in `frontend/src/features/guide/content.ts`.
+- **Home** in the main menu.
+
+### Fixed
+- The owner of a project under review or published sees **Run** again for analyses and Toolbox tools. The server already
+  allowed it; only the page hid it.
+- **Buffer** in the Toolbox gave broken shapes with missing land for long winding lines such as roads. GEIDA now has its own
+  buffer: distances in metres, attributes kept, and an option to join overlapping zones.
 
 ## 2026-12-22
 

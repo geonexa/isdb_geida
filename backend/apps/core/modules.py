@@ -50,10 +50,10 @@ KNOWLEDGE_HUB = [
         "features": [],
     },
     {
-        "slug": "user-guide",
+        "slug": "guide",  # frontend/src/features/guide
         "name": "User guide",
         "icon": "life-buoy",
-        "summary": "Guidance on using the platform.",
+        "summary": "How to use GEIDA, step by step.",
         "features": [],
     },
 ]

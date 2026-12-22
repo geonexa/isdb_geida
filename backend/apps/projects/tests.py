@@ -47,6 +47,18 @@ class OnboardingTests(TestCase):
         self.assertEqual(r.status_code, 409)
         self.assertEqual(r.json()["exists"]["code"], "AZE1028")
 
+    def test_owner_can_run_when_locked_for_editing(self):
+        self.create()
+        for status in ("draft", "review", "published"):
+            Project.objects.update(status=status)
+            perms = self.client.get("/api/projects/AZE1028/").json()["project"]["permissions"]
+            self.assertTrue(perms["can_run"], status)
+            self.assertEqual(perms["can_edit"], status == "draft")
+        self.client.force_login(self.other)
+        self.assertFalse(self.client.get("/api/projects/AZE1028/").json()["project"]["permissions"]["can_run"])
+        self.client.force_login(self.reviewer)
+        self.assertTrue(self.client.get("/api/projects/AZE1028/").json()["project"]["permissions"]["can_run"])
+
     def test_validation(self):
         r = self.post("/api/projects/", {"code": "12", "title": "", "country_iso3": "FRA"})
         self.assertEqual(r.status_code, 400)

@@ -261,7 +261,7 @@ function Workspace({ p, params, setParam, meta }: {
           {tab === "toolbox" && !p.area && <p className="muted">The toolbox works on the area of influence. {p.permissions.can_edit && <Link className="text-link" to={`/projects/${p.code}/edit`}>Add one</Link>}</p>}
           {toolboxSeen && p.area && (
             <div hidden={tab !== "toolbox"}>
-              <ToolboxView code={p.code} canRun={p.permissions.can_edit || p.permissions.can_review} shown={tools.layers}
+              <ToolboxView code={p.code} canRun={p.permissions.can_run} shown={tools.layers}
                 onShow={tools.add} onHide={tools.remove} onRunDeleted={tools.removeRun}
                 at={{ view: params.get("view"), category: params.get("toolcat"), tool: params.get("tool"), result: idParam("result") }}
                 go={(to, step) => setParam({

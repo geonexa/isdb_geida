@@ -427,4 +427,57 @@ def _dissolve(work, files, params):
     return [("output", "out_output.gpkg", "vector")]
 
 
-GEIDA_RUNNERS = {"geida_dissolve": _dissolve}
+def _buffer(work, files, params):
+    """A zone around each feature (or one zone around all). The layer is in the project's UTM zone: distances are metres."""
+    import shapely
+    from osgeo import gdal, ogr
+    gdal.UseExceptions()
+    try:
+        distance = float(params.get("distance"))
+    except (TypeError, ValueError):
+        distance = 0.0
+    if not np.isfinite(distance) or distance == 0:
+        raise ToolError("Enter a distance in metres other than 0.")
+    cap = params.get("cap_style") if params.get("cap_style") in ("round", "flat", "square") else "round"
+    ds = ogr.Open(str(work / files["input"][0]))
+    lyr = ds.GetLayer(0)
+    defn = lyr.GetLayerDefn()
+    dissolve = str(params.get("dissolve") or "").lower() in ("true", "1", "yes")
+    out = work / "out_output.gpkg"
+    ods = ogr.GetDriverByName("GPKG").CreateDataSource(str(out))
+    olyr = ods.CreateLayer("buffer", lyr.GetSpatialRef(), ogr.wkbUnknown)
+    if dissolve:
+        olyr.CreateField(ogr.FieldDefn("count", ogr.OFTInteger))
+    else:
+        for i in range(defn.GetFieldCount()):
+            olyr.CreateField(defn.GetFieldDefn(i))
+    zones = []
+    olyr.StartTransaction()
+    for f in lyr:
+        g = f.GetGeometryRef()
+        if g is None:
+            continue
+        z = shapely.buffer(shapely.make_valid(shapely.from_wkb(bytes(g.ExportToWkb()))), distance, quad_segs=16, cap_style=cap)
+        if z.is_empty:
+            continue
+        zones.append(z)
+        if not dissolve:
+            o = ogr.Feature(olyr.GetLayerDefn())
+            for i in range(defn.GetFieldCount()):
+                if f.IsFieldSetAndNotNull(i):
+                    o.SetField(i, f.GetField(i))
+            o.SetGeometry(ogr.CreateGeometryFromWkb(shapely.to_wkb(z)))
+            olyr.CreateFeature(o)
+    if not zones:
+        raise ToolError("Nothing is left: the layer has no features, or the negative distance removes them all.")
+    if dissolve:
+        o = ogr.Feature(olyr.GetLayerDefn())
+        o.SetField("count", len(zones))
+        o.SetGeometry(ogr.CreateGeometryFromWkb(shapely.to_wkb(shapely.union_all(np.array(zones, dtype=object)))))
+        olyr.CreateFeature(o)
+    olyr.CommitTransaction()
+    ods = ds = None
+    return [("output", "out_output.gpkg", "vector")]
+
+
+GEIDA_RUNNERS = {"geida_dissolve": _dissolve, "buffer_vector": _buffer}

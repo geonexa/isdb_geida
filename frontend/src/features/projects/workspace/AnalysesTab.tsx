@@ -61,8 +61,8 @@ export function AnalysesTab(props: Props) {
   const mods = useModules(project.code);
   const runs = useRuns(project.code);
   const run = useRun(runId);
-  const canRun = project.permissions.can_edit || project.permissions.can_review;
-  const canReview = canRun;
+  const canRun = project.permissions.can_run;
+  const canReview = project.permissions.can_edit || project.permissions.can_review;
   const deleteRuns = useDeleteRuns(project.code);
 
   if (runId != null) {

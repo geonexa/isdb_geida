@@ -57,6 +57,10 @@ export function Navbar() {
       <Logos />
       <nav className={`primary-nav${navOpen ? " is-open" : ""}`} id="primary-nav" aria-label="Main">
         <ul className="nav-list">
+          <li>
+            <Link to="/" className={`nav-link${pathname === "/" ? " is-active" : ""}`} aria-current={pathname === "/" ? "page" : undefined}
+              onClick={() => setNavOpen(false)}>Home</Link>
+          </li>
           {site.data?.primary.map((m) => (
             <li key={m.slug}>
               <Link to={`/${m.slug}`} className={`nav-link${active === m.slug ? " is-active" : ""}`} aria-current={active === m.slug ? "page" : undefined}>

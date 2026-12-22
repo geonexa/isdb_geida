@@ -201,6 +201,28 @@ class ToolboxTests(AnalysisTestCase):
             tasks.enqueue(t)
         self.assertEqual([c.kwargs["queue"] for c in send.call_args_list], ["heavy", None])
 
+    def test_buffer_of_a_long_winding_line(self):
+        """The engine's buffer returned overlapping rings with holes here (27 km² instead of 57 for a 27 km road)."""
+        import math
+        import shapely
+        from shapely.geometry import LineString, mapping, shape
+        c = self.project.area.geom.centroid
+        line = LineString([(c.x + 0.012 * math.sin(i / 4), c.y - 0.1 + i * 0.001) for i in range(200)])
+        gj = {"type": "FeatureCollection", "features": [{"type": "Feature", "properties": {"name": "Road"}, "geometry": mapping(line)}]}
+        self.client.post("/api/toolbox/TEST01/uploads/", {"file": SimpleUploadedFile("road.geojson", json.dumps(gj).encode())})
+        ref = {"kind": "upload", "id": ToolUpload.objects.get().pk}
+        k = 111_320 * math.cos(math.radians(c.y))
+        flat = lambda g: shapely.transform(g, lambda a: a * [k, 110_574])  # noqa: E731
+        want = flat(line).buffer(1000).area
+        for dissolve in (False, True):
+            t = self.start("buffer_vector", {"distance": 1000, "dissolve": dissolve}, {"input": ref})
+            f, = json.loads((t.workdir / t.outputs[0]["geojson"]).read_text())["features"]
+            got = shape(f["geometry"])
+            self.assertTrue(got.is_valid)
+            self.assertAlmostEqual(flat(got).area / want, 1, delta=0.02)
+            self.assertEqual(f["properties"], {"count": 1} if dissolve else {"name": "Road"})
+        self.assertIn("other than 0", self.start("buffer_vector", {"distance": 0}, {"input": ref}, expect="failed").error)
+
     def test_dissolve_and_errors(self):
         d = self.start("geida_dissolve", {}, {"input": {"kind": "area"}})
         self.assertEqual(d.outputs[0]["features"], 1)

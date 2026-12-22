@@ -9,6 +9,16 @@ behaviour, configuration, setup or deployment also updates the pages concerned, 
 [Changelog](../changelog.md) and, when administrators must act, an
 [Update note](../updates/index.md).
 
+## The user guide
+
+The guide for people who use GEIDA is not part of this site: it is the page `/guide` in GEIDA itself.
+Its text is in `frontend/src/features/guide/content.ts`, in plain language and without technical details.
+Its pictures are in `frontend/public/img/guide/`, and the positions of their numbered markers in `shots.ts`.
+When a change alters a button or screen the guide describes, update the text, the picture and the `UPDATED` date.
+
+The case studies (`/case-studies`) work the same way: each has a text file in `frontend/src/features/case-studies/`, its pictures
+in `frontend/public/img/case-studies/<name>/` and its downloads in `frontend/public/files/case-studies/`.
+
 ## Preview locally
 
 The docs tools install into the same `geida` conda environment as the backend. They are
