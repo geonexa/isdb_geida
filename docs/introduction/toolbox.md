@@ -16,7 +16,8 @@ population…); the Toolbox is for the processing in between. See [Analyses](../
 
 ## Tools
 
-186 tools in 16 categories, chosen from the 1,065 of the GeoLibre engine:
+186 tools in 16 categories: 183 chosen from the 1,065 of the GeoLibre engine, and three of GEIDA's own
+(**Buffer**, **Dissolve** and **Zonal statistics by polygon**):
 
 | Category | Examples |
 |---|---|
@@ -80,7 +81,7 @@ them or a reviewer).
 | Action | Who |
 |---|---|
 | See tools and results | Anyone who can open the project |
-| Run tools, add files | The project's owner, editors and reviewers |
+| Run tools, add files | The project's owner (at any time, also after submitting or publishing) and reviewers |
 | Rename or delete a result, delete a file | The person who made it, or a reviewer |
 
 ## How it works
@@ -89,18 +90,22 @@ The tools are GeoLibre's (whitebox_next_gen in Rust plus GeoLibre's own tools, M
 single WebAssembly program, `geolibre-cli.wasm`. The server runs it with **wasmtime** in the analysis worker,
 in a temporary folder per run; GEIDA prepares the inputs (cut, reprojected, as GeoPackage and GeoTIFF), and keeps
 the outputs (GeoPackage + GeoJSON for vectors, GeoTIFF + PNG preview and legend for rasters, CSV for tables).
-A few tools are GEIDA's own, in Python: **Zonal statistics by polygon** and **Dissolve** (the engine's dissolve
-returns no features in version 1.7.1).
+Three tools are GEIDA's own, in Python: **Zonal statistics by polygon**; **Dissolve** (the engine's dissolve
+returns no features in version 1.7.1); and **Buffer** (the engine's buffer gives broken shapes for long winding lines such as
+roads).
 
 - Code: `backend/apps/toolbox/` (engine, catalogue, inputs, runner, API) and `frontend/src/features/toolbox/`.
 - **Zonal statistics by polygon** (`zonal.py`, `apps/analysis/ops/zonal.py`, library exactextract) reads the raster where it is,
   at its own resolution, part by part, so its size doesn't matter much; the polygons do. Classes give areas in km². Cells on
   a polygon's edge count by the share inside. It has its own queue (`heavy`, one run at a time on the server) and can be
   stopped. The Analytics page has the same tool: **Processing > Raster > Zonal statistics**.
+- **Buffer** (`_buffer` in `runner.py`, library shapely) takes a distance in metres (a negative one shrinks polygons) and the shape
+  of line ends (round, flat or square). It keeps the attributes, or joins overlapping zones into one with **Join overlapping zones into one**.
 - Records: `ToolRun` and `ToolUpload` tables; files in `media/tools/<run id>/` and `media/tools/uploads/<id>/`.
 - An engine tool is stopped after 10 minutes (`TOOLBOX_TIME_LIMIT`), zonal statistics after an hour (`ANALYSIS_TIME_LIMIT`). Some engine tools are slow on very detailed
-  polygons (e.g. buffering district boundaries); simplify them first.
+  polygons; simplify them first.
 - The tool list and its corrections to the engine's descriptions are in `backend/apps/toolbox/catalog.py`.
-  To add a tool, add its id to a category there; the form is built automatically.
+  To add an engine tool, add its id to a category there; the form is built automatically. A tool of GEIDA's own also needs
+  an entry in `GEIDA_TOOLS` (its form) and, in `runner.py`, `GEIDA_RUNNERS` (its function).
 
 Settings: [Configuration](../setup/configuration.md) (`GEOLIBRE_WASM`, `TOOLBOX_TIME_LIMIT`).

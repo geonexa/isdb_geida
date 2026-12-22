@@ -10,7 +10,10 @@ read and what it may be used for.
     downloaded or used in analyses. Analyses and downloads use only sources that deliver
     *values* (cloud-optimised GeoTIFFs, OpenStreetMap features).
 
-## Raster layers (Data Catalog and the project's data layers)
+## Raster layers (the catalogue)
+
+The catalogue lists the layers read as cloud-optimised files. It was made for the Data Catalog page, hidden for now; the
+analyses, the Toolbox and the maps' basemaps read the same catalogue.
 
 Cloud-optimised GeoTIFFs (COGs) are drawn and cut by TiTiler (`TITILER_URL`). Tiled
 datasets (WorldCover, Copernicus DEM) are combined per request as an in-line GDAL VRT;
@@ -18,7 +21,7 @@ Copernicus DEM tiles are found through the Earth Search STAC API (`STAC_API_URL`
 
 | Group | Layer | Source | Resolution | Period | Use |
 |---|---|---|---|---|---|
-| Climate and water | Precipitation | FAO WaPOR v3 L1 (CHIRPS) | 5 km | 2017–2025, annual | Analysis |
+| Climate and water | Precipitation | FAO WaPOR v3 L1 (CHIRPS) | 5 km | 2018–2025, annual | Analysis |
 | | Actual evapotranspiration, transpiration, evaporation, interception | FAO WaPOR v3 L1 | 300 m | 2018–2025, annual | Analysis |
 | | Reference evapotranspiration | FAO WaPOR v3 L1 | 25 km | 2018–2025, annual | Analysis |
 | | Surface water occurrence | JRC Global Surface Water | 30 m | 1984–2021 | Display; clips from JRC COG tiles |
@@ -56,15 +59,13 @@ mosaicked, cut and reprojected to the area's UTM zone in one step (`apps/analysi
 WaPOR scale factors are applied. Areas above 150 million pixels are read coarser, and the run log
 says so. Clips are cached in `DATA_DIR/<layer>/` and shared by analyses on the same
 area. A layer added for viewing is ready for analysis.
-A layer's optional `phases` list sets the project phases it is offered in (Analyses →
-Data layers); without it, a layer is offered in all three.
 Display-only services and their capabilities are documented in
 [Open map services](../open-map-services.md).
 
 ### Analysis datasets outside the catalogue
 
 Read the same way (in place, by area, native resolution, cached in `DATA_DIR/<id>/`), defined in
-`backend/apps/analysis/data/land.py` and `sentinel2.py`:
+`backend/apps/analysis/data/` (`land.py`, `people.py`, `sentinel2.py` and the files named below):
 
 | Dataset id | Content | Source and access | Resolution | Period | Licence |
 |---|---|---|---|---|---|
@@ -75,7 +76,12 @@ Read the same way (in place, by area, native resolution, cached in `DATA_DIR/<id
 | `modis_mod13q1` | NDVI and EVI every 16 days, with pixel reliability (`data/modis.py`) | MODIS Terra MOD13Q1 v061, cloud-optimised files on Microsoft Planetary Computer, window reads | 250 m | 2001 to now | Free and open (NASA) |
 | `modis_myd11a2` | Land surface temperature by day and night, every 8 days (`data/modis.py`) | MODIS Aqua MYD11A2 v061, same service | 1 km | 2003–2024 (later years are biased by the satellite's drift) | Free and open (NASA) |
 | `esa_cci_lc` | Yearly land cover with rainfed and irrigated cropland (`data/cci.py`) | ESA CCI v2.0.7 and Copernicus C3S v2.1.1 on Microsoft Planetary Computer, window reads | 300 m | 1992–2020 | Free with attribution |
-
+| Copernicus DEM 90 m | Elevation where the 30 m model has no tiles: Azerbaijan, Armenia and their borders (`data/elevation.py`); results say so | AWS Open Data | 90 m | Static | Copernicus DEM licence |
+| `soilgrids` | Clay, sand, silt, pH, organic carbon, nitrogen and other soil properties by depth (`data/soil.py`) | ISRIC SoilGrids 2.0, tiles on ISRIC's server | 250 m | Static | CC BY 4.0 |
+| JRC surface water, yearly | Permanent and seasonal water of each year (`data/surface_water.py`) | JRC Global Surface Water v1.4, window reads | 30 m | 1984–2021 | Free with attribution |
+| `jrc_flood_hazard` | River flood depth for return periods of 10 to 500 years, permanent water (`data/flood.py`) | JRC CEMS-GloFAS v2.1; a copy on Source Cooperative when JRC's server is closed | 90 m | Published 2024 | ODbL 1.0 |
+| `gem_pga_475` | Expected earthquake shaking: 10% chance in 50 years, on rock (`data/quakes.py`) | GEM Global Seismic Hazard Map 2023.1, Zenodo | About 5 km | 2023 | CC BY-NC-SA 4.0 |
+| `usgs_earthquakes` | Past earthquakes (`data/quakes.py`) | USGS ComCat API | Points | To now | Public domain |
 | `worldpop`, `worldpop_under_5`, `worldpop_age_5_14`, `worldpop_women_15_49`, `worldpop_age_65_plus` | People per cell, everyone or an age / sex group | WorldPop API v3 (`POST /raster`, cut to the area; groups and pyramids from `/groups`, `/agesex`, `/batch`, `/trend`); without a key 1,000 requests a day and areas up to 100,000 km² (`WORLDPOP_API_KEY` raises them) | 100 m | 2015–2030, yearly | CC BY 4.0 |
 | `ghsl_pop`, `ghsl_smod`, `ghsl_built` | Residents per cell, degree of urbanisation (8 classes), built-up surface | GHSL R2023A (JRC): zipped Mollweide tiles downloaded once per area into `DATA_DIR/ghsl/` (no partial reads on JRC's server), read inside the zip; population resampled with sum | 100 m, 1 km, 100 m | 1975–2030, every 5 years | CC BY 4.0 |
 | `map_tt_cities`, `map_tt_health_motor`, `map_tt_health_walk` | Travel time (minutes) to cities of 50,000+, to health care by car or on foot | Malaria Atlas Project WCS, cut to the area | ~1 km | 2015, 2019 | CC BY 4.0 |
@@ -105,13 +111,13 @@ sources. Not in use yet. The first three:
 
 ## OpenStreetMap
 
-OpenStreetMap (OSM) is the source of every analysis module today.
+OpenStreetMap (OSM) is the source of the infrastructure analyses, and of the facilities, roads and rivers used in others.
 
 | Aspect | How GEIDA does it |
 |---|---|
 | Source | Geofabrik country extracts (`.osm.pbf`), downloaded once into `DATA_DIR/osm/` |
 | Region choice | The smallest Geofabrik region that contains the area; never a continent. An area crossing a border uses the country containing its centre and is flagged *partial* |
-| Reading | GDAL's OSM driver, cut per area into a GeoPackage under `data/cache/osm/<region>/<snapshot>/`. Lakes, and power, rail, telecom and pipeline networks looked for far around an area, are read once for the whole country (one to three minutes) |
+| Reading | GDAL's OSM driver, cut per area into a GeoPackage under `DATA_DIR/osm/<region>/<snapshot>/`. Lakes, and power, rail, telecom and pipeline networks looked for far around an area, are read once for the whole country (one to three minutes) |
 | Themes | 22 layers (schools, health, buildings, roads, water points, power, rail, telecoms, pipelines, …) defined in `geida_static_data/OSM_Taxonomy/osm_taxonomy.yaml` |
 | Reproducibility | The extract's snapshot date is read from its header and stored with every run |
 | Fallback | The live Overpass API, if no extract can be used (`OSM_SOURCE=overpass` forces it) |
@@ -138,7 +144,9 @@ GADM 4.1, levels 0–3, loaded into the `AdminUnit` table by `seed` (dataset `ga
 (not in git, about 4.5 GB). GADM is free for
 non-commercial use; its use at IsDB is an open licensing question.
 
-## Reference data in the repository
+## Reference data files
+
+In `REFERENCE_DATA_DIR` (outside the repository), except the last one:
 
 | File | Content |
 |---|---|

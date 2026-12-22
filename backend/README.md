@@ -1,9 +1,9 @@
 # GEIDA Backend
 
-Django 5 JSON API for the GEIDA platform: authentication, project onboarding and
-review, the IsDB CRI library, administrative boundaries, the Data Catalog layer
-service (cloud-optimised GeoTIFFs drawn by TiTiler), and the analysis-module engine that turns open
-geospatial data into indicator evidence.
+Django 6 JSON API for the GEIDA platform: authentication, project onboarding and
+review, the IsDB CRI library, administrative boundaries, the layer catalogue
+(cloud-optimised GeoTIFFs drawn by TiTiler), the analysis-module engine that turns open
+geospatial data into indicator evidence, the processing Toolbox, and project reports.
 
 Django serves only `/api/...` and `/admin/`. The React app in `../frontend` is a
 separate build; Vite (development) or Apache (production) puts both on one origin
@@ -32,24 +32,26 @@ so the session cookie and CSRF token work without CORS.
 /api/boundaries│ boundaries  GADM admin units (levels 0–3): search, GeoJSON, union   │
 /api/projects ►│ projects    onboarding (wizard, import, form), CRIs, review flow    │
 /api/analysis ►│ analysis    module registry, runs, datasets, evidence               │
+/api/toolbox ─►│ toolbox     GeoLibre tools and GEIDA's own, saved runs, uploads     │
+/api/reports ─►│ reports     project reports: PDF, web page, share links             │
                └───────┬──────────────────────────────┬──────────────────────────────┘
                        │ ORM (GeoDjango)              │ enqueue run
                        ▼                              ▼
-          PostgreSQL + PostGIS                   Redis ──► Celery worker
+          PostgreSQL + PostGIS                   Redis ──► Celery workers (queues celery, heavy)
                                                            │ loads analyses/<category>/<id>/run.py
-                                                           │ fetches open data → data/cache/
+                                                           │ fetches open data → DATA_DIR
                                                            ▼
                                                    outputs → media/runs/, Evidence rows
 ```
 
 - **Stateless API, session auth.** Login sets a Django session cookie; the React
   app reads the CSRF cookie and sends `X-CSRFToken` on every write.
-- **Long work off the request.** Analysis runs go to Celery (`config/celery.py`);
+- **Long work off the request.** Analysis runs, Toolbox tools and reports go to Celery (`config/celery.py`);
   the API only creates a `ModuleRun` and the UI polls its status.
 - **Modules are plug-ins.** The registry reads `analyses/<category>/<id>/manifest.yaml` at
   runtime; adding an analysis never touches app code.
 - **Data stays data.** CRI codes, module ids and member countries are loaded from
-  files (`seeds/`, `analyses/`), never hard-coded.
+  files (`REFERENCE_DATA_DIR`, `analyses/`), never hard-coded.
 
 ## Project layout
 
@@ -65,12 +67,15 @@ backend/
 │   ├── celery.py            Celery app (worker: `manage.py run_worker`)
 │   └── wsgi.py / asgi.py
 ├── apps/
-│   ├── accounts/            auth views, email-or-username backend, OTP codes
-│   ├── core/                site content, API helpers, startup checks, `seed`
+│   ├── accounts/            auth views, email-or-username backend, OTP codes, limits on repeated attempts
+│   ├── core/                site content, API helpers, startup checks, the admin's look
+│   ├── reference/           reference data catalogue, `seed`
 │   ├── geoportal/           layer CATALOG, COG/STAC/TiTiler layer service (raster.py), saved areas
 │   ├── boundaries/          AdminUnit model, `load_admin_units`
 │   ├── projects/            Project, ProjectArea, Indicator, CRI, documents, importer
-│   └── analysis/            Module, ModuleRun, Evidence; registry, runner, datasets
+│   ├── analysis/            Module, ModuleRun, Evidence; registry, runner, datasets
+│   ├── toolbox/             ToolRun, ToolUpload; tool catalogue, GeoLibre engine, GEIDA's own tools
+│   └── reports/             Report, ReportVersion; PDF, web report, maps and charts
 ├── analyses/                analyses: <category>/<id>/manifest.yaml + run.py
 ├── templates/               email templates
 ├── media/                   uploads and run outputs (git-ignored)
@@ -92,14 +97,17 @@ Project ──1:1── ProjectArea (MultiPolygon, EPSG:4326, area_km2)
    ├──1:n── Indicator (level, tier, baseline, target, geo role, CRI)
    ├──1:n── ProjectDocument (SharePoint links)
    ├──1:n── ProjectLog (review history)
+   ├──1:n── ToolRun (Toolbox tool, inputs, params, status, outputs)
+   ├──1:n── Report ──1:n── ReportVersion (frozen PDF + web page)
    └──1:n── ModuleRun (module, phase, params, status, outputs)
                  └──1:n── Evidence (value, unit, role, method, data, caveats,
-                                    status: pending → accepted / rejected)
+                                    status: proposed → accepted / rejected)
 Module (synced from analyses/<category>/<id>/manifest.yaml)
 ```
 
-- **Project status:** `draft` → `review` → `published`. Only published projects
-  are visible to everyone; owners see their drafts, reviewers see all.
+- **Project status:** `draft` → `review` → `published`. Published projects
+  are visible to every signed-in user, or only to the owner and reviewers when private; owners
+  see their own, reviewers see all, visitors none.
 - **Project source:** `manual` (wizard), `import` (Excel/CSV), `form` (Project
   Data Submission Form). A duplicate project code updates the existing record.
 - **Geometries** are validated and repaired on upload, reprojected to EPSG:4326,
@@ -123,9 +131,9 @@ Module (synced from analyses/<category>/<id>/manifest.yaml)
    (`ready`, `needs data`, `not available`), CRI matches first.
 2. `POST /api/analysis/runs/` queues a `ModuleRun` for a project phase.
 3. The Celery worker loads `analyses/<category>/<id>/run.py`, fetches inputs through the
-   dataset registry (local override in `data/datasets/`, else download to
-   `data/cache/`), and writes layers, tables and previews to `media/runs/<id>/`.
-   OpenStreetMap layers come from the country's Geofabrik extract in `data/osm/`,
+   dataset registry (local override in `DATA_DIR/datasets/`, else read or
+   download into `DATA_DIR`), and writes layers, tables and previews to `media/runs/<id>/`.
+   OpenStreetMap layers come from the country's Geofabrik extract in `DATA_DIR/osm/`,
    cut per area with GDAL (`apps/analysis/data/osm/`), with Overpass as fallback.
 4. Results linked to a project indicator create `Evidence` rows. A user accepts
    or rejects each value; nothing is written to the Results Framework on its own.
@@ -134,9 +142,8 @@ Module (synced from analyses/<category>/<id>/manifest.yaml)
 
 | Role | How | Can |
 |---|---|---|
-| Visitor | not signed in | browse published projects and the Geo-Portal |
-| User | registered and verified | create projects, edit own drafts, run analyses on them |
-| Analyst | group `GEIDA analysts` | + Analytics workspace (full GIS toolbox) |
+| Visitor | not signed in | read the public pages (user guide, case studies) and reports shared by link; no projects |
+| User | registered and verified | create projects, edit own drafts; on own projects run analyses and tools, review evidence and make reports in any status; use Analytics |
 | Reviewer | group `GEIDA reviewers` or staff | + see and edit all projects, publish, review evidence |
 
 Groups are created by migration `projects/0002_user_groups`; assign people in `/admin`.
@@ -150,13 +157,15 @@ sets the cookie). Unknown `/api/` paths return a JSON 404.
 |---|---|
 | Auth | `GET csrf/` · `GET me/` · `POST sign-in/` · `POST sign-out/` · `POST register/` · `GET,POST verify/` · `POST verify/resend/` · `POST password-reset/` · `GET,POST password-reset/<uid>/<token>/` |
 | Site | `GET /api/site/` |
-| Geo-Portal | `GET config/` · `GET basemaps/` · `GET layers/<id>/tiles/?year=` · `POST layers/<id>/clip/` · `GET,POST areas/` · `PATCH,DELETE areas/<id>/` |
-| Boundaries | `GET units/?iso3=&level=&parent=&q=` · `GET units/geojson/` · `GET units/<gid>/` · `GET at/?lon=&lat=` · `POST union/` |
-| Projects | `GET,POST /` · `GET meta/` · `GET cri/?q=` · `POST area/preview/` · `GET import/template/` · `POST import/preview/` · `POST import/commit/` · `GET,PATCH,DELETE <code>/` · `PUT <code>/area/` · `PUT <code>/indicators/` · `PUT <code>/documents/` · `POST <code>/<submit|return|publish>/` |
-| Analysis | `GET datasets/` · `GET modules/?project=` · `GET,POST runs/` · `GET runs/<id>/` · `POST runs/<id>/cancel/` · `GET runs/<id>/files/<name>` · `GET evidence/` · `POST evidence/<id>/<accept|reject>/` |
+| Layers and maps | `GET config/` · `GET basemaps/` · `GET layers/<id>/tiles/?year=` · `POST layers/<id>/clip/` · `GET search/?q=` · `GET,POST areas/` · `PATCH,DELETE areas/<id>/` |
+| Boundaries | `GET units/?iso3=&level=&parent=&q=` · `GET units/geojson/` · `GET units/<gid>/` · `GET at/?lon=&lat=` · `GET world/` · `POST union/` |
+| Projects | `GET,POST /` · `GET meta/` · `GET cri/?q=` · `POST area/preview/` · `GET import/template/` · `POST import/preview/` · `POST import/commit/` · `GET,PATCH,DELETE <code>/` · `PUT <code>/area/` · `PUT <code>/indicators/` · `PUT <code>/documents/` · `POST <code>/<submit\|return\|publish\|visibility>/` · `GET <code>/layers/` · `GET,PUT <code>/map-layout/` |
+| Analysis | `GET datasets/` · `GET modules/?project=` · `GET,POST runs/` · `GET,DELETE runs/<id>/` · `POST runs/delete/` · `POST runs/<id>/cancel/` · `GET runs/<id>/files/<name>` · `GET evidence/` · `POST evidence/<id>/<accept\|reject>/` |
+| Toolbox | `GET tools/` · `GET <code>/inputs/` · `GET,POST <code>/runs/` · `GET,PATCH,DELETE runs/<id>/` · `POST runs/<id>/cancel/` · `GET runs/<id>/files/<name>` · `GET,POST <code>/uploads/` |
+| Reports | `GET,POST <code>/` · `GET,PATCH,DELETE <id>/` · `POST <id>/generate/` · `POST,DELETE <id>/share/` · `GET versions/<id>/` · `GET shared/<token>/` |
 
 Prefixes: `/api/auth/`, `/api/geoportal/`, `/api/boundaries/`, `/api/projects/`,
-`/api/analysis/`.
+`/api/analysis/`, `/api/toolbox/`, `/api/reports/`. The full list is in `docs/architecture/backend.md`.
 
 ## Setup
 
@@ -193,30 +202,33 @@ check `python manage.py check`; the startup check `geida.E001` reports PROJ mism
 | `DJANGO_ENV` | `development` (default) or `production` |
 | `DJANGO_SECRET_KEY` | required in production |
 | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_HOST`, `POSTGRES_PORT` | database (development defaults: `geida`, your user, localhost) |
-| `POSTGRES_*` | database in production |
 | `TITILER_URL` | tile server that draws the raster layers (default `https://titiler.waterinag.org`) |
 | `STAC_API_URL` | STAC catalogue for tiled datasets (default Earth Search on AWS) |
-| `REDIS_URL` | Celery broker |
+| `REDIS_URL` | Celery broker, and the counters that limit sign-in attempts |
 | `CELERY_TASK_ALWAYS_EAGER` | run analyses inline (no worker) |
 | `REFERENCE_DATA_DIR` | large reference datasets + `catalog.json`, default `geida_static_data/` next to the repository |
 | `DATA_DIR` | runtime cache (clips, OSM extracts), default `.cache/` in the repository |
 | `EMAIL_*` | SMTP; empty prints emails to the console |
 
+Every key: `docs/setup/configuration.md`.
+
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `seed [--boundaries] [--countries UGA,AZE]` | load all reference data (idempotent) |
+| `seed [--only ID] [--countries UGA,AZE] [--force] [--dry-run]` | load the required reference data and register the analyses (idempotent) |
+| `seed list` | what is on disk and loaded |
 | `load_cri [csv]` | CRI library only |
 | `sync_modules` | register `analyses/*/*` manifests |
 | `load_admin_units [--countries] [--levels] [--replace]` | GADM units only |
-| `run_worker [-c N] [--noreload]` | Celery worker (auto-reload in DEBUG) |
+| `new_analysis`, `check_analyses`, `run_analysis`, `document_analyses` | create, check, run and document analyses (`analyses/README.md`) |
+| `run_worker [-c N] [--noreload]` | Celery worker for both queues (auto-reload in DEBUG) |
 | `requeue_runs [--stale N]` | re-queue runs stuck in `queued` (e.g. after Redis restarted); with `--stale`, also runs `running` for over N minutes |
 
 ## Testing
 
 ```bash
-python manage.py test                        # all apps
+python manage.py test --parallel 3           # all apps
 python manage.py test apps.analysis          # one app
 python manage.py makemigrations --check --dry-run
 ```

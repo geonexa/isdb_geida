@@ -48,8 +48,8 @@ flowchart LR
    (CRI) code. GEIDA's CRI library holds the 77 CRIs of the 2025 list.
 3. **Analysis modules** declare which CRIs they inform and in what role (see below).
    GEIDA recommends modules whose CRIs match the project's indicators.
-4. A finished run proposes **evidence** for matching indicators. A reviewer accepts or
-   rejects each value. Accepted evidence is shown against the indicator; it never
+4. A finished run proposes **evidence** for matching indicators. The project's owner or a
+   reviewer accepts or rejects each value. Accepted evidence is shown against the indicator; it never
    overwrites the baseline or target on its own.
 
 ## Geospatial roles

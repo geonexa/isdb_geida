@@ -86,7 +86,7 @@ Open two terminals with the `geida` environment active, both in `backend/`:
 === "Terminal 2: worker"
 
     ```bash
-    python manage.py run_worker          # restarts itself when code changes
+    python manage.py run_worker          # restarts itself when code changes; takes both queues
     ```
 
 !!! tip "No Redis?"
@@ -114,6 +114,7 @@ To point the frontend at another backend: `GEIDA_BACKEND=http://host:port npm ru
 |---|---|
 | http://localhost:5173 | Home page with the IsDB and GEIDA logos |
 | http://localhost:5173/admin | Django admin sign-in |
+| http://localhost:5173/guide | The user guide with its pictures |
 | `/projects` → *New project* | The wizard opens; drawing an area shows its size |
 | A project → *Analyses* → run *Area profile* | The run moves from queued to done within a minute or two (the first run for a country downloads its OSM extract) |
 | `cd backend && python manage.py test` | All tests pass |
@@ -126,7 +127,7 @@ With `make` installed, the root `Makefile` wraps the same steps (activate `geida
 |---|---|
 | `make setup` | Create `.env` if missing, migrate, seed, `npm install` |
 | `make backend` / `make worker` / `make frontend` | Start each process |
-| `make seed-all` | Reference data plus GADM boundaries |
+| `make seed` / `make seed-list` | Load the reference data / show what is on disk and loaded |
 | `make test` | Backend tests and GeoLibre unit tests |
 | `make check` | Django checks, missing migrations, frontend type-check |
 | `make build` | Production frontend build into `frontend/dist` |

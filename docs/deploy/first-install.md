@@ -92,11 +92,11 @@ npm run build                               # -> frontend/dist (needs ~6 GB RAM)
 
 ```bash
 cd ~/isdb_geida
-# Review User=, WorkingDirectory= and the conda path in both files first.
-sudo cp deploy/systemd/geida-api.service deploy/systemd/geida-worker.service /etc/systemd/system/
+# Review User=, WorkingDirectory= and the conda path in the three files first.
+sudo cp deploy/systemd/*.service /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl enable --now redis-server geida-api geida-worker
-systemctl status geida-api geida-worker --no-pager
+sudo systemctl enable --now redis-server geida-api geida-worker geida-worker-heavy
+systemctl status geida-api geida-worker geida-worker-heavy --no-pager
 ```
 
 ## 9. Apache and HTTPS
@@ -120,6 +120,7 @@ directory is private: `chmod o+x /home/ecduser`.
 | Web app | Open the site | Home page loads over HTTPS |
 | Admin | `/admin`, sign in as the superuser | Admin dashboard |
 | Worker | Run *Area profile* on a test project | Run finishes; `journalctl -u geida-worker` shows it |
+| Heavy worker | Run *Zonal statistics by polygon* in the project's Toolbox | Run finishes; `journalctl -u geida-worker-heavy` shows it |
 | Email | Register a test account | Verification code arrives |
 
 Then create the reviewer accounts ([Users and roles](../introduction/roles.md))

@@ -148,8 +148,10 @@ python manage.py test                                             # everything
 
 ## 6. Document and release
 
-- Add the module to [Analysis modules](../architecture/analysis-modules.md) and to the
-  table in `backend/analyses/README.md`.
+- Add its id to its category's `analyses` list in `categories.yaml` (the order in the Analyses tab), to the table in
+  [Features](../introduction/features.md#analyses) and to the tree in [Analysis modules](../architecture/analysis-modules.md).
+- Run `python manage.py document_analyses`; the test suite fails if `docs/analyses/` is out of date.
+- If users should know when to choose it, add it to the user guide (*Choose the right analysis*).
 - Add a [Changelog](../changelog.md) entry.
 - Bump `version` in the manifest on every change that alters results; past runs keep the
   version they ran with.

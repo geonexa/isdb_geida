@@ -9,7 +9,10 @@ On a development machine:
 
 - [ ] Backend tests pass: `cd backend && python manage.py test`
 - [ ] No missing migrations: `python manage.py makemigrations --check --dry-run`
+- [ ] Analyses are valid and their pages up to date: `python manage.py check_analyses` and
+      `python manage.py document_analyses --check`
 - [ ] Frontend type-check passes: `cd frontend && npm run typecheck`
+- [ ] The user guide (`/guide`) still matches the screens that changed
 - [ ] The [Changelog](../changelog.md) has an entry for the release, under its date
 - [ ] If administrators must do anything by hand (new `.env` value, new dataset, data
       migration), an [Update note](../updates/index.md) explains it
@@ -37,17 +40,17 @@ flowchart TD
     F --> G{--backend?}
     G -->|no| H[npm ci and npm run build]
     G -->|yes| I
-    H --> I[restart geida-api, geida-worker<br/>reload Apache]
+    H --> I[restart geida-api, geida-worker,<br/>geida-worker-heavy, reload Apache]
 ```
 
 It stops at the first failing step (`set -euo pipefail`), so a broken migration never
-leaves services restarted on half-updated code. The worker waits up to five minutes for a
-running analysis to finish before it restarts.
+leaves services restarted on half-updated code. The workers wait up to five minutes for a
+running analysis to finish before they restart. The script asks for the `sudo` password at that step.
 
 ## After the release
 
 ```bash
-systemctl status geida-api geida-worker --no-pager
+systemctl status geida-api geida-worker geida-worker-heavy --no-pager
 curl -sI https://geida.terrawatch.net/api/site/ | head -1      # HTTP/2 200
 journalctl -u geida-api -n 50 --no-pager
 ```

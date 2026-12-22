@@ -9,43 +9,30 @@ adding a folder; the platform code does not change. The step-by-step guide is in
 backend/analyses/
 ├── categories.yaml          the eight catalogue categories
 ├── planned.yaml             analyses not built yet (listed as "Planned" per category and phase)
-├── infrastructure/          one folder per category (its id from categories.yaml)
-│   ├── area_profile/
-│   │   ├── manifest.yaml    what the analysis is, needs and produces
-│   │   └── run.py           def run(ctx): ...
-│   ├── schools_inventory/
-│   ├── health_inventory/
-│   ├── buildings/
-│   └── road_network/
-├── terrain/                 raster analyses on the Copernicus DEM (each with METHOD.md and tests/)
-│   ├── elevation_profile/
-│   ├── slope/               (+ legend.yaml)
-│   ├── aspect/              (+ legend.yaml)
-│   ├── hillshade/           (+ legend.yaml)
-│   └── contours/
-├── land/                    land cover, vegetation, crops, forests (each with METHOD.md and tests/)
-│   ├── land_cover/          WorldCover or Esri yearly land cover
-│   ├── land_cover_change/   Esri yearly land cover, two years
-│   ├── vegetation_indices/  Sentinel-2 composite (NDVI, EVI, SAVI, NDMI)
-│   ├── biomass/             FAO WaPOR L2 biomass
-│   ├── forest_loss/         Hansen Global Forest Change
-│   └── field_boundaries/    Fields of The World
-├── water/                   hydrology from the DEM (WhiteboxTools)
-│   ├── stream_network/      streams, Strahler order, drainage density
-│   ├── sub_basins/          sub-catchments and where streams leave the area
-│   └── catchment/           catchment upstream of a point picked on the map, with its profile
-├── people/                  population, settlements, access (each with METHOD.md and tests/)
-│   ├── population/          GHSL population, density classes
-│   ├── population_change/   GHSL population, two epochs
-│   ├── settlements/         GHSL degree of urbanisation + OSM places
-│   ├── service_access/      distance to OSM schools, clinics, markets, water points, roads
-│   └── travel_time/         Malaria Atlas Project travel time to cities / health care
+├── _template/               what `new_analysis` copies
+├── terrain/                 elevation_profile, hillshade, slope, aspect, contours, terrain_profile, soil_properties
+│   └── slope/               one folder per analysis:
+│       ├── manifest.yaml    what the analysis is, needs and produces
+│       ├── run.py           def run(ctx): ...
+│       ├── METHOD.md        method, data, outputs, limitations
+│       ├── legend.yaml      classes and colours (where needed)
+│       └── tests/
+├── water/                   water_bodies, surface_water, precipitation, evapotranspiration, et_deficit,
+│                            water_productivity, wapor_series, catchment, sub_basins, stream_network
+├── land/                    land_cover, land_cover_change, forest_loss, vegetation_indices, vegetation_anomaly,
+│                            biomass, cropland_irrigation, field_boundaries (hidden)
+├── hazards/                 flood_hazard, earthquake, heat
+├── people/                  population, population_change, settlements, service_access, travel_time
+├── infrastructure/          area_profile, buildings, schools_inventory, health_inventory, public_facilities,
+│                            road_network, transport_hubs, power_grid, utility_networks
+├── planning/                suitability
 └── _parked/                 not loaded (folders starting with "_")
-    └── terrain/terrain/      superseded by terrain/*; kept for its tests
+    └── terrain/terrain/     superseded by terrain/*; kept for its tests
 ```
 
 The manifest's `category` must match its category folder, and analysis ids are unique
-across categories (runs and evidence refer to them).
+across categories (runs and evidence refer to them). An analysis with `hidden: true` in its manifest isn't listed and can't
+be started; its earlier results still open.
 
 ## Lifecycle
 
@@ -127,11 +114,16 @@ them. Past runs and evidence of removed modules remain viewable.
 | `core/testing.py` | `AnalysisTestCase` for each analysis' own tests |
 | `core/errors.py` | `AnalysisError` (also `ModuleError`): a failure message shown to the user |
 | `core/envcheck.py` | Checks the worker can read rasters (rasterio, PROJ) and which engines (GDAL, GRASS, WhiteboxTools) are present |
-| `data/` | The shared catalogue (`catalog.py`, also read by the Data Catalog); catalogue layers as analysis datasets clipped to the area (`cog.py`); dataset definitions and fetchers with local overrides (`registry.py`); derived-product cache (`cache.py`); OpenStreetMap extracts (`osm/`); land datasets outside the catalogue: Esri yearly land cover, Hansen forest change, Fields of The World (`land.py`); Sentinel-2 cloud-free composites (`sentinel2.py`); GHSL population, settlement and built-up tiles and Malaria Atlas Project travel-time maps (`people.py`) |
+| `data/` | The shared catalogue (`catalog.py`, also read by the Data Catalog); catalogue layers as analysis datasets clipped to the area (`cog.py`); dataset definitions and fetchers with local overrides (`registry.py`); derived-product cache (`cache.py`); OpenStreetMap extracts (`osm/`); land datasets outside the catalogue: Esri yearly land cover, Hansen forest change, Fields of The World (`land.py`); Sentinel-2 cloud-free composites (`sentinel2.py`); WorldPop, GHSL and Malaria Atlas Project travel-time maps (`people.py`); WaPOR periods and windows (`wapor.py`); JRC surface water (`surface_water.py`) and river floods (`flood.py`); SoilGrids (`soil.py`); MODIS (`modis.py`); ESA CCI land cover (`cci.py`); earthquakes (`quakes.py`); airports, seaports and power plants (`sites.py`); the periods each source offers (`periods.py`) |
 | `ops/terrain.py` | Slope, aspect and hillshade (Horn's 3×3 method, as gdaldem), classes, smoothing, contours (GDAL) |
 | `ops/landcover.py` | Class maps: WorldCover and Esri class tables, legends, class areas, shares per unit, transition matrices |
 | `ops/people.py` | Population helpers: people per class or band, population-weighted mean and median, distance to features on the grid |
 | `ops/hydro.py` | Hydrology with WhiteboxTools: conditioned DEM, D8 flow and accumulation (cached per clip), streams with Strahler order, vector output as lon/lat |
+| `ops/water.py`, `ops/timeseries.py` | WaPOR water depths per dekad, month, season or year; trend tests |
+| `ops/seasons.py` | A year compared with the normal of several years (MODIS) |
+| `ops/soil.py`, `ops/profile.py` | Soil depth averages, texture and pH classes; profiles along a line |
+| `ops/surroundings.py` | Sites and lines in and around an area, and the nearest of each kind |
+| `ops/zonal.py` | Statistics of a raster of any size per polygon (exactextract), also used by the Toolbox |
 | `engines/whitebox.py` | Runs WhiteboxTools tools (errors into the run), plain GeoTIFF inputs |
 | `management/commands/document_analyses.py` | Writes `docs/analyses/` from the manifests and `METHOD.md` files (`--check` fails when out of date) |
 | `ops/grid.py` | Rasters on a run grid in the area's UTM zone: read, write (COG), reproject, masks, statistics |

@@ -16,7 +16,9 @@ Its text is in `frontend/src/features/guide/content.ts`, in plain language and w
 Its pictures are in `frontend/public/img/guide/`, and the positions of their numbered markers in `shots.ts`.
 When a change alters a button or screen the guide describes, update the text, the picture and the `UPDATED` date.
 
-The case studies (`/case-studies`) work the same way: each has a text file in `frontend/src/features/case-studies/`, its pictures
+Both use the same building blocks (`frontend/src/features/guide/blocks.tsx`).
+
+The case studies (`/case-studies`) work the same way: each has a text file in `frontend/src/features/case-studies/`, listed in `content.ts`, its pictures
 in `frontend/public/img/case-studies/<name>/` and its downloads in `frontend/public/files/case-studies/`.
 
 ## Preview locally
@@ -71,6 +73,7 @@ The built `site/` folder is plain static HTML, so it can also be served elsewher
 docs/
 ├── index.md                    Home
 ├── introduction/               what GEIDA is, project cycle, features, roles, glossary
+├── analyses/                   one page per category, generated (see Generated pages)
 ├── architecture/               components, backend, frontend, data sources, modules, security
 ├── setup/                      prerequisites, local development, configuration, reference data, troubleshooting
 ├── deploy/                     overview, first-time installation, releases, operations
@@ -78,6 +81,7 @@ docs/
 ├── changelog.md                every change, by release date
 ├── updates/                    release notes with upgrade steps, one page per update
 ├── plan.md, decisions.md       roadmap and decision log (in the repository, not published)
+├── planning/                   working plans, dated (in the repository, not published)
 ├── specs/                      feature specifications (Reference; some kept unpublished)
 ├── open-map-services.md        external map services (Reference)
 └── assets/                     logos and the stylesheet

@@ -11,6 +11,10 @@ How to add an entry: [Maintaining the documentation](development/documentation.m
 
 Changes merged but not yet deployed go here, then move under a dated heading at release.
 
+### Changed
+- Documentation brought up to date with the platform: the hidden Data Catalog, the user guide and case studies, who can run
+  analyses, GEIDA's own Toolbox tools, the second worker, every analysis and data source, the `seed` options and the tests.
+
 ## 2026-12-22 (evening)
 
 ### Added

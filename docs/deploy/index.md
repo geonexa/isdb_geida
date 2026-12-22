@@ -1,7 +1,7 @@
 # Deployment overview
 
 GEIDA runs on a single Linux server. Apache serves the built web app and proxies the API
-to Gunicorn; a Celery worker runs analyses; PostgreSQL with PostGIS stores the data;
+to Gunicorn; two Celery workers run analyses and tools; PostgreSQL with PostGIS stores the data;
 Redis queues the runs.
 
 ```mermaid
@@ -12,7 +12,9 @@ flowchart LR
     A -->|/api /admin| G[geida-api<br/>Gunicorn 127.0.0.1:8012]
     G --> P[(PostgreSQL + PostGIS)]
     G --> R[(Redis)]
-    R --> W[geida-worker<br/>Celery]
+    R --> W[geida-worker<br/>analyses, tools, reports]
+    R --> H[geida-worker-heavy<br/>zonal statistics]
+    H --> P
     W --> P
     W --> D[DATA_DIR<br/>OSM extracts, cache]
     W --> M[backend/media<br/>run outputs]
@@ -35,7 +37,8 @@ flowchart LR
 |---|---|
 | `deploy/apache/geida.conf` | Apache virtual host: HTTPS, single-page-app fallback, cache headers, proxy to Gunicorn |
 | `deploy/systemd/geida-api.service` | Gunicorn service for the Django API (3 workers, port 8012) |
-| `deploy/systemd/geida-worker.service` | Celery worker service for analysis runs (2 processes) |
+| `deploy/systemd/geida-worker.service` | Celery worker for analyses, Toolbox tools and reports (queue `celery`, 2 processes) |
+| `deploy/systemd/geida-worker-heavy.service` | Celery worker for zonal statistics of large rasters (queue `heavy`, one at a time, at most 6 GB of memory) |
 | `deploy/scripts/deploy.sh` | Release script: pull, update dependencies, migrate, seed, build, restart |
 
 The files assume user **`ecduser`**, the repository at

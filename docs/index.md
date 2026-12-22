@@ -75,10 +75,11 @@ concept note (PCN) to post-evaluation (PPER).</p>
 | **Owner** | Islamic Development Bank (IsDB) |
 | **Developed by** | Terra, Expo City Dubai |
 | **Live site** | [geida.terrawatch.net](https://geida.terrawatch.net) (staging) |
-| **Backend** | Django 6 + GeoDjango JSON API, Celery + Redis worker, PostgreSQL + PostGIS (development and production) |
+| **Backend** | Django 6 + GeoDjango JSON API, Celery + Redis workers, PostgreSQL + PostGIS (development and production) |
 | **Frontend** | React 19, TypeScript, Vite 8, MapLibre GL, GeoLibre GIS workspace |
 | **Raster data** | Cloud-optimised GeoTIFFs, drawn and cut by TiTiler |
 | **Vector data** | OpenStreetMap (Geofabrik extracts), GADM administrative boundaries |
+| **User guide** | [geida.terrawatch.net/guide](https://geida.terrawatch.net/guide), for people who use GEIDA (this site is for those who build and run it) |
 | **Source code** | `isdb_geida` repository: `backend/`, `frontend/`, `docs/`, `deploy/` |
 
 !!! tip "New to the project?"

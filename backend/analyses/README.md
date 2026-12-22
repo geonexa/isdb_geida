@@ -11,7 +11,7 @@ analyses/<category>/<id>/
 
 - `<category>` is an id from `categories.yaml`; the manifest's `category` must match it.
 - `<id>` is unique across all categories and never changes (runs and evidence use it).
-- Folders starting with `_` are skipped (`_parked/`, later `_template/`).
+- Folders starting with `_` are skipped (`_parked/`, `_template/`).
 - New analysis: `python manage.py new_analysis <category> <id>` (from `_template/`);
   check with `check_analyses`, run with `run_analysis <id> --project <CODE>`, test with
   `python manage.py test analyses.<category>.<id>`.
@@ -22,7 +22,7 @@ analyses/<category>/<id>/
   (`AnalysisError` for messages shown to the user).
 
 The platform reads the manifests (`python manage.py sync_modules`, also on every
-module list request), lists modules by theme and phase, checks per project whether
+module list request), lists modules by category and phase, checks per project whether
 a module is **ready / needs data / not available**, builds the input form from
 `parameters`, and surfaces a module first when the project's Results Framework
 uses one of its CRI codes.
@@ -32,23 +32,24 @@ Runs are queued (`ModuleRun`) on Celery + Redis and executed by the worker
 
 ## Modules
 
-The catalogue is OpenStreetMap-only for now (spec: `docs/specs/osm-analysis-catalogue.md`).
-Modules are grouped by the eight categories in `categories.yaml`; each manifest names one.
-Analyses not built yet are listed in `planned.yaml` (id, title, question, category, phases) and
-show as "Planned" in the Analyses tab; a module with the same id replaces its entry.
-Plan: `docs/planning/analysis-catalogue-plan.md`.
+Modules are grouped by the eight categories in `categories.yaml`, which also sets their order in the
+Analyses tab; each manifest names one. Analyses not built yet are listed in `planned.yaml` (id, title,
+question, category, phases) and show as "Planned" in the Analyses tab; a module with the same id
+replaces its entry. Plan: `docs/planning/analysis-catalogue-plan.md`.
 
-| id | category | question | data |
-|---|---|---|---|
-| `area_profile` | Infrastructure and services | What is mapped in the project area? | all OSM layers |
-| `schools_inventory` | Infrastructure and services | Which schools are mapped, by level and unit? (CRI 9.3 verify) | OSM schools |
-| `health_inventory` | Infrastructure and services | Which health facilities are mapped, by type and unit? (CRI 8.1 verify) | OSM health |
-| `buildings` | Infrastructure and services | How many buildings, what kind, how dense? | OSM building footprints |
-| `public_facilities` | Infrastructure and services | Which offices, police, post, markets, banks and places of worship are mapped? | OSM |
-| `road_network` | Infrastructure and services | Road km by class and surface, density per unit (CRI 2.2 verify) | OSM roads |
-| `transport_hubs` | Infrastructure and services | Railways, airports and seaports in and around the area, and the nearest (CRI 2.3 verify) | OSM, OurAirports, World Bank |
-| `power_grid` | Infrastructure and services | Lines by voltage, substations, plants, distance to the grid (CRI 1.3 verify) | OSM, WRI |
-| `utility_networks` | Infrastructure and services | Telecom sites, water works and pipelines | OSM |
+| category | analyses |
+|---|---|
+| `terrain` | `elevation_profile`, `hillshade`, `slope`, `aspect`, `contours`, `terrain_profile`, `soil_properties` |
+| `water` | `water_bodies`, `surface_water`, `precipitation`, `evapotranspiration`, `et_deficit`, `water_productivity`, `wapor_series`, `catchment`, `sub_basins`, `stream_network` |
+| `land` | `land_cover`, `land_cover_change`, `forest_loss`, `vegetation_indices`, `vegetation_anomaly`, `biomass`, `cropland_irrigation`, `field_boundaries` (hidden) |
+| `hazards` | `flood_hazard`, `earthquake`, `heat` |
+| `people` | `population`, `population_change`, `settlements`, `service_access`, `travel_time` |
+| `infrastructure` | `area_profile`, `buildings`, `schools_inventory`, `health_inventory`, `public_facilities`, `road_network`, `transport_hubs`, `power_grid`, `utility_networks` |
+| `planning` | `suitability` |
+| `monitoring` | none yet (planned) |
+
+The question, data, settings and method of each are in `docs/analyses/`, written from the manifests and
+`METHOD.md` files by `python manage.py document_analyses`.
 
 **Parked** (`_parked/`): `terrain` (superseded by the terrain analyses). `area_baseline` and
 `school_access` were removed (replaced by Population, Slope, Land cover and Access to services). Folders starting with `_` aren't read by the
@@ -136,7 +137,7 @@ See `analyses/planning/suitability/`.
 | `ctx.log()`, `ctx.progress(pct)` | shown live in the UI |
 | `ctx.raster(name, year=None, buffer_m=0)` | a raster input clipped to the area as a `Raster` (float32, NaN = no data) on the **run grid**: the area's UTM zone, set by the first raster read; later rasters are resampled onto it. Catalogue layers (`elevation`, `eta`, `precipitation`, `landcover`, …) are read for `year`, at native resolution, straight from their COGs (GDAL range reads) |
 | `ctx.grid`, `ctx.epsg`, `ctx.area_mask(raster)`, `ctx.area_in(epsg)`, `ctx.zone_masks(raster, level)` | the run grid, its UTM zone, the area (and admin units) as pixel masks or GeoJSON in that zone |
-| `ctx.cached(name, parts, compute)` | a derived raster from the cache (`data/cache/derived/`), or `compute()` it and store it; `parts` lists what it depends on |
+| `ctx.cached(name, parts, compute)` | a derived raster from the cache (`DATA_DIR/derived/`), or `compute()` it and store it; `parts` lists what it depends on |
 | `ctx.add_raster(name, title, raster, legend=None, unit="")` | a raster result: values as a cloud-optimised GeoTIFF (download), a PNG preview on the map, legend (a dict, a file such as `legend.yaml`, or a ramp from the data) and statistics inside the area. Ramp legends are shown as value ranges with readable bounds; `open_max: true` adds a "max and above" row |
 | `ctx.add_metric/add_table/add_image/add_vector/add_file`, `ctx.summary(text)` | results |
 | `ctx.propose_evidence(cri, label, value, unit, role, caveats, reference_date)` | evidence records (users accept them; nothing is written into the Results Framework automatically) |
@@ -165,15 +166,18 @@ Registered in `backend/apps/analysis/data/registry.py`:
 - **Rasters**: every Data Catalog layer with files (`elevation`, `landcover`, `eta`, `biomass-global`, …), `copernicus_dem_30`,
   `esa_worldcover_2021`; land (`lulc_annual`, `hansen_*`, `ftw_fields_*`) and people (`worldpop`, `worldpop_<age group>`,
   `ghsl_pop`, `ghsl_smod`, `ghsl_built`, `map_tt_*`) datasets in `data/land.py` and `data/people.py`.
+- **Soils**: `soilgrids` (`data/soil.py`). WaPOR series, surface water, floods, MODIS, earthquakes and site lists are read by
+  their own modules in `data/` and named in the manifest's `data`.
 - **OpenStreetMap**: one dataset per layer of `geida_static_data/OSM_Taxonomy/osm_taxonomy.yaml`, named
   `osm_<layer>`: `osm_schools`, `osm_health`, `osm_markets`, `osm_worship`,
   `osm_public_services`, `osm_finance`, `osm_buildings`, `osm_places`, `osm_roads`,
   `osm_paths`, `osm_railways`, `osm_waterways`, `osm_water_bodies`, `osm_water_points`,
-  `osm_power_lines`, `osm_power_assets`. Polygon layers also have `osm_<layer>_points`
+  `osm_power_lines`, `osm_power_assets`, `osm_rail_stations`, `osm_rail_unused`, `osm_harbours`,
+  `osm_telecoms`, `osm_water_utilities`, `osm_pipelines`. Polygon layers also have `osm_<layer>_points`
   (one point on each surface) for counting and distances.
 
 OSM layers come from the Geofabrik extract for the project's country (downloaded once
-to `DATA_DIR/osm/`, cut per area with GDAL, cached in `DATA_DIR/osm/`),
+to `DATA_DIR/osm/`, cut per area with GDAL, cached there too),
 with the live Overpass API as fallback; see `apps/analysis/data/osm/`. The run records the
 extract's snapshot date in its datasets list, so evidence names the exact OSM state.
 To change what a layer contains, edit the taxonomy file, not module code.

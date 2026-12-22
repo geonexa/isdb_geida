@@ -47,13 +47,14 @@ After changing `.env`, restart the API and the worker (in development, stop and 
 
 | Variable | Default | Description |
 |---|---|---|
-| `REDIS_URL` | `redis://localhost:6379/0` | Celery broker |
+| `REDIS_URL` | `redis://localhost:6379/0` | Celery broker, and the counters that limit sign-in attempts and emails |
 | `CELERY_TASK_ALWAYS_EAGER` | `false` | `true` runs analyses inside the web request (no Redis or worker). Development only |
 | `ANALYSIS_TIME_LIMIT` | `3600` | Hard time limit for one run, in seconds. A soft limit 60 seconds earlier lets the module stop cleanly |
 | `TOOLBOX_TIME_LIMIT` | `600` | Time limit for one Toolbox tool run, in seconds; the engine is stopped and the run fails with a clear message |
 | `GEOLIBRE_WASM` | (empty) | Path to the Toolbox engine, `geolibre-cli.wasm` (GeoLibre 1.7.1). Empty: copied from `frontend/node_modules/geolibre-wasm` on a developer machine, otherwise downloaded once from the npm CDN into `DATA_DIR/engines/`. Set it on servers without internet access |
 
-Toolbox runs use the same queue and worker as analyses. The worker needs the `wasmtime` Python package
+Toolbox runs use the same queue and worker as analyses, except zonal statistics, which has its own (`heavy`, set in
+`CELERY_TASK_QUEUES`). The worker needs the `wasmtime` Python package
 (`requirements.txt`). JSON request bodies may be up to 10 MB (`DATA_UPLOAD_MAX_MEMORY_SIZE`, set in
 `config/settings/base.py`), for map export layouts with pictures; Toolbox uploads (multipart) may be up to 200 MB.
 
@@ -66,6 +67,7 @@ Toolbox runs use the same queue and worker as analyses. The worker needs the `wa
 | `EMAIL_HOST` | `smtp.gmail.com` | SMTP server |
 | `EMAIL_PORT` | `587` | SMTP port |
 | `EMAIL_USE_TLS` | `true` | Use STARTTLS |
+| `EMAIL_BACKEND` | SMTP if `EMAIL_HOST_USER` is set, otherwise the console | Django email backend, to force another one |
 | `DEFAULT_FROM_EMAIL` | the SMTP user | Sender, for example `GEIDA <no-reply@geida.terrawatch.net>` |
 
 Emails are sent for account verification codes and password resets.

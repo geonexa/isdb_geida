@@ -30,12 +30,16 @@ GEIDA turns that guidance into a working platform.
 
 | Area | Path | For |
 |---|---|---|
-| **Home and content pages** | `/`, `/<section>` | Everyone: what GEIDA does, the Knowledge Hub, training links |
+| **Home** | `/` | Everyone: what GEIDA does |
+| **User guide** | `/guide` | Everyone: how to use GEIDA, step by step |
+| **Case studies** | `/case-studies` | Everyone: GEIDA used on a real project question, with maps and reports |
 | **Projects** | `/projects` | Signed-in users: onboarding, Results Framework, review |
-| **Project workspace** | `/projects/<code>` | Project teams: map, analyses and data layers, evidence, documents, map export |
-| **Data Catalog (Geo-Portal)** | `/geoportal` | Everyone: browse raster and vector layers for any member country, draw areas, download clipped data |
-| **Analytics** | `/analytics` | Full GIS workspace (layers, styling, processing, models) |
+| **Project workspace** | `/projects/<code>` | Signed-in users: map, analyses, Toolbox, evidence, reports, documents, map export |
+| **Analytics** | `/analytics` | Signed-in users: full GIS workspace (layers, styling, processing, models) |
 | **Admin** | `/admin` | Administrators: users, groups, reference data |
+
+The user guide, the case studies and training are in the **Knowledge Hub** menu. The Data Catalog (`/geoportal`) is hidden
+for now: its address leads to Projects, and its data are used by the analyses and the Toolbox.
 
 See [Features](features.md) for each area in detail and [Users and roles](roles.md) for
 who can do what.

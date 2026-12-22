@@ -48,8 +48,14 @@ The platform downloads open data on demand. A development machine needs outbound
 | `download.geofabrik.de` | OpenStreetMap country extracts |
 | `titiler.waterinag.org` (or your `TITILER_URL`) | Raster tiles and clips |
 | `earth-search.aws.element84.com` | Copernicus DEM tile search |
-| `storage.googleapis.com` and AWS S3 (`*.s3.amazonaws.com`) | Raster files read by analyses: FAO WaPOR (Google Cloud Storage), ESA WorldCover and Copernicus DEM (AWS) |
-| `server.arcgisonline.com`, `tiles.maps.eox.at`, `*.tile.opentopomap.org` | Basemaps |
+| `storage.googleapis.com` and AWS S3 (`*.s3.amazonaws.com`) | Raster files read by analyses: FAO WaPOR, JRC water occurrence and Hansen forest (Google Cloud Storage), ESA WorldCover and Copernicus DEM (AWS) |
+| `planetarycomputer.microsoft.com` and its storage (`*.blob.core.windows.net`) | Yearly land cover, MODIS, ESA CCI land cover |
+| `api.worldpop.org`, `jeodpp.jrc.ec.europa.eu`, `data.malariaatlas.org` | Population, settlements, surface water and floods, travel time |
+| `files.isric.org`, `zenodo.org`, `earthquake.usgs.gov`, `data.source.coop` | Soils, earthquake hazard, past earthquakes, copy of the flood maps |
+| `davidmegginson.github.io`, `datacatalogfiles.worldbank.org`, `raw.githubusercontent.com` | Lists of airports, seaports and power plants |
+| `nominatim.openstreetmap.org` (or your `GEOCODER_URL`) | Place search |
+| `cdn.jsdelivr.net` | Toolbox engine, once (or set `GEOLIBRE_WASM`) |
+| `server.arcgisonline.com`, `tiles.maps.eox.at`, `*.tile.opentopomap.org`, `wayback.maptiles.arcgis.com` | Basemaps, satellite images by date |
 | `conda.anaconda.org`, `registry.npmjs.org`, `pypi.org` | Package installation |
 
 !!! warning "Use conda-forge only"

@@ -34,6 +34,9 @@
     - Or set `CELERY_TASK_ALWAYS_EAGER=true` in `.env` for development.
     - After Redis restarted, re-queue: `python manage.py requeue_runs`.
 
+??? failure "Zonal statistics stays *queued* on a server, other runs work"
+    It has its own worker: `sudo systemctl status geida-worker-heavy`. On a development machine `run_worker` takes both queues.
+
 ??? failure "An analysis fails with `OSMUnavailable`"
     Neither the Geofabrik extract nor Overpass could be reached. Check internet access to
     `download.geofabrik.de`, or copy the country's `.osm.pbf` into `DATA_DIR/osm/`.
@@ -52,6 +55,10 @@
 ??? failure "`npm run build` is killed or runs out of memory"
     The full build (type-check plus GeoLibre bundles) needs about 6 GB of RAM. Close other
     applications, or build on a larger machine and copy `frontend/dist/` to the server.
+
+??? failure "There is no **Run** button"
+    Only the project's owner and reviewers can run analyses and Toolbox tools (`can_run` in the project's `permissions`).
+    Other users who can open the project see its results.
 
 ??? failure "Raster layers don't appear on the map"
     Raster layers come from TiTiler (`TITILER_URL`). Check that it answers:

@@ -40,6 +40,9 @@ stateDiagram-v2
     Published --> [*]
 ```
 
+The owner can run analyses and Toolbox tools, review evidence and make reports in every status; only the project record
+locks when it is submitted.
+
 - **Draft**: visible to the owner and reviewers only.
 - **Under review**: waiting in the review queue (`/projects/review`).
 - **Published**: visible to every signed-in user, or only to the owner and reviewers when the owner
@@ -59,7 +62,7 @@ of the side panel always shows the project's code, status and title, with a ⋮ 
 | **Overview** | Key facts, area of influence, project details |
 | **Results** | The Results Framework and the evidence attached to each indicator |
 | **Analyses** | First the project phase (preparation, implementation, completion), then the catalogue for that phase in collapsible category sections (recommended modules open first; a search opens every section with matches), with past runs and their outputs. Analyses with data for several dates ask for the time step (for example monthly, annual or annual average) and the period; WaPOR data is offered from 2018 to two months ago. Every item is an analysis: no data layer is listed on its own, its values are used by the analyses (for example MODIS in Seasonal profile and anomaly and in Heat, ESA CCI land cover in Cropland and irrigated area). **Satellite image animation** (Monitoring and impact, every phase) plays Esri Wayback images of the area through time: choose the first and last date, drag the slider or press Play (0.5 to 3 s per frame, loop on or off); each frame stays until its tiles have loaded, the next two frames load in the background, and the map shows the current date |
-| **Toolbox** | 186 vector and raster processing tools (buffer, clip, intersect, dissolve, zonal statistics, reclassify, raster to polygons, distances, interpolation…; GeoLibre engine plus GEIDA's own) run on the server on the project's layers: area and admin units, Data Catalog rasters, OpenStreetMap layers, analysis results, earlier Toolbox results and uploaded files. Every run is saved; results can be shown on the map, downloaded (GeoPackage, GeoJSON, GeoTIFF, CSV), used as inputs, renamed and deleted. See [Toolbox](toolbox.md) |
+| **Toolbox** | 186 vector and raster processing tools (buffer, clip, intersect, dissolve, zonal statistics, reclassify, raster to polygons, distances, interpolation…; GeoLibre engine, plus GEIDA's own buffer, dissolve and zonal statistics) run on the server on the project's layers: area and admin units, Data Catalog rasters, OpenStreetMap layers, analysis results, earlier Toolbox results and uploaded files. Every run is saved; results can be shown on the map, downloaded (GeoPackage, GeoJSON, GeoTIFF, CSV), used as inputs, renamed and deleted. See [Toolbox](toolbox.md) |
 | **Evidence** | Values proposed by analyses, to accept or reject |
 | **Reports** | Reports built from the project's analyses, generated as a PDF and a web report, shared by link. See [Project reports](#project-reports) |
 | **Documents** | Links to the project's documents |
@@ -128,7 +131,7 @@ generated before 15 Dec 2026 keep their earlier web page.
 A version never changes: figures, maps and texts are copied when it is generated, so deleting or re-running an
 analysis doesn't change it. **Share** (the report's author or a reviewer) creates a link that opens the latest
 version without signing in, for 7, 30 or 90 days or without an end date; it can be copied or revoked. Deleting
-a report removes its versions and stops its link. The project's owner, editors and reviewers create and generate
+a report removes its versions and stops its link. The project's owner and reviewers create and generate
 reports; everyone who can open the project can read them.
 
 ## Analyses
@@ -141,14 +144,14 @@ phase's analyses. Analyses not built yet are listed as **Planned** (`backend/ana
 
 | Category | Question | Modules today |
 |---|---|---|
-| Terrain and site conditions | What is the physical setting of the site? | `elevation_profile`, `slope`, `aspect`, `hillshade`, `contours` |
-| Water resources | Catchments, rivers, rainfall, ET, water accounting | `stream_network`, `sub_basins`, `catchment` |
-| Land, vegetation and agriculture | Land cover, vegetation, crops, forests | `land_cover`, `land_cover_change`, `vegetation_indices`, `biomass`, `forest_loss` |
-| Climate and natural hazards | Climate, drought, floods, landslides, exposure | planned |
+| Terrain and site conditions | What is the physical setting of the site? | `elevation_profile`, `hillshade`, `slope`, `aspect`, `contours`, `terrain_profile`, `soil_properties` |
+| Water resources | Catchments, rivers, surface water, rainfall, evapotranspiration, water productivity | `water_bodies`, `surface_water`, `precipitation`, `evapotranspiration`, `et_deficit`, `water_productivity`, `wapor_series`, `catchment`, `sub_basins`, `stream_network` |
+| Land, vegetation and agriculture | Land cover, vegetation, crops, forests | `land_cover`, `land_cover_change`, `forest_loss`, `vegetation_indices`, `vegetation_anomaly`, `biomass`, `cropland_irrigation` |
+| Climate and natural hazards | River floods, earthquakes, heat, and what is exposed | `flood_hazard`, `earthquake`, `heat` |
 | People and socio-economics | Population, settlements, access, wealth | `population`, `population_change`, `settlements`, `service_access`, `travel_time` |
 | Infrastructure and services | Buildings, schools, health, public facilities, transport, power, utilities | `area_profile`, `buildings`, `schools_inventory`, `health_inventory`, `public_facilities`, `road_network`, `transport_hubs`, `power_grid`, `utility_networks` |
 | Site selection and planning | Suitability, candidate sites, service gaps | `suitability` |
-| Monitoring and impact | Change since baseline, progress, before / after | planned |
+| Monitoring and impact | Change since baseline, progress, before / after | Satellite image animation; analyses planned |
 
 Each module is marked **ready**, **needs data** or **not available** for a project, so
 staff see before running it whether the data exist. Runs are queued and executed by a
@@ -166,16 +169,23 @@ are recorded in the Activity log.
 Every analysis is described in [Analyses](../analyses/index.md): question, input data,
 settings, workflow, method, outputs and limitations.
 
-## Data Catalog (Geo-Portal)
+## User guide and case studies
 
-`/geoportal` is a full-screen map for browsing, inspecting and visualising data without a
-project (analysis happens in a project's [Analyses](../analyses/index.md) and [Toolbox](toolbox.md) tabs):
+Both are in the **Knowledge Hub** menu and open without signing in.
 
-- **Layers**: climate and water (precipitation, evapotranspiration, surface water),
-  vegetation and land (biomass, land cover), terrain (elevation, slope, hillshade),
-  boundaries, and view-only layers from open map services.
-- **Areas**: draw or upload an area, save it, and download a layer clipped to it as a
-  GeoTIFF.
+- **User guide** (`/guide`): ten topics in plain language with screenshots and a search, from creating a project to reports
+  and common problems. Each topic has its own address (`/guide/toolbox`).
+- **Case studies** (`/case-studies`): GEIDA used on a real project question. The first follows a project team in Moroto,
+  Uganda, from the need to the concept note, with its maps and reports to download.
+
+How to edit them: [Maintaining the documentation](../development/documentation.md#the-user-guide).
+
+## Data Catalog (hidden)
+
+The Data Catalog, a full-screen map for browsing and downloading layers without a project, is hidden for now: `/geoportal`
+leads to Projects. Its code is kept (`frontend/src/features/geoportal/`), and its catalogue of layers and basemaps is in
+use: the analyses, the Toolbox and every map read it. To show the page again, see the comments in
+`frontend/src/app/router.tsx` and `backend/apps/core/modules.py`.
 
 ## Analytics
 
@@ -200,5 +210,6 @@ short list approved for GEIDA (NetCDF, KML / KMZ, Overpass Turbo, plot sampling)
 ## Accounts
 
 - Registration with an emailed verification code.
+- Limits on repeated sign-in attempts, new accounts and emails (see [Security](../architecture/security.md)).
 - Sign-in with email or username; password reset by email.
 - Roles are assigned by administrators in `/admin` (see [Users and roles](roles.md)).

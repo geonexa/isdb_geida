@@ -12,7 +12,7 @@ screen, including the GeoLibre GIS workspace. It talks only to the Django API un
 | UI | React 19, React Router 7 |
 | Build | Vite 8 (one build for GEIDA and GeoLibre) |
 | Server state | TanStack React Query |
-| Maps | MapLibre GL (project maps, map export), OpenLayers (Data Catalog), GeoLibre (Analytics) |
+| Maps | MapLibre GL (project maps, map export), GeoLibre (Analytics), OpenLayers (Data Catalog, hidden for now) |
 | Icons | lucide-react |
 | Styles | Plain CSS with design tokens (`shared/styles/geida.css`); GeoLibre's Tailwind is scoped to the Analytics page |
 
@@ -27,8 +27,10 @@ frontend/src/
 ├── features/              one folder per product area
 │   ├── auth/              session user (AuthContext) and account pages
 │   ├── site/              home page, content sections, 404
-│   ├── projects/          list, wizard, import, workspace, ProjectMap
-│   ├── geoportal/         Data Catalog (OpenLayers engine)
+│   ├── guide/             user guide: text (content.ts), picture markers (shots.ts), shared blocks (blocks.tsx)
+│   ├── case-studies/      case studies: one text file each (moroto.ts), listed in content.ts
+│   ├── projects/          list, wizard, import, workspace (analyses, evidence, reports), ProjectMap
+│   ├── geoportal/         Data Catalog (OpenLayers engine), hidden for now
 │   ├── toolbox/           project Toolbox tab: tools, saved results, files (runs on the server, apps/toolbox)
 │   ├── gis/               mounts the GeoLibre workspace at /analytics
 │   └── print/             map layout editor and export
@@ -36,7 +38,7 @@ frontend/src/
     ├── api/               client.ts (fetch wrapper), API types
     ├── components/        Field, Toasts, Confirm, BasemapPicker, icons
     ├── lib/               DOM and site-content helpers
-    ├── map/               shared basemap list and remembered choice
+    ├── map/               shared basemap list and remembered choice, place search, drawing tools (draw/)
     └── styles/            design system, basemap picker, catalog window
 ```
 
@@ -48,17 +50,19 @@ to `shared/`; imports across features use the `@/` alias (`@/shared/api/client`)
 | Path | Page | Access |
 |---|---|---|
 | `/` | Home | Public |
-| `/:slug` | Content section (EO Toolkit, Knowledge Hub, …) | Public |
-| `/projects` | Project list | Public (published); own drafts when signed in |
+| `/:slug` | Content section from the site menu | Public |
+| `/guide`, `/guide/:topic` | User guide | Public |
+| `/case-studies`, `/case-studies/:slug` | Case studies | Public |
+| `/projects` | Project list | Signed in |
 | `/projects/new`, `/projects/:code/edit` | Onboarding wizard | Signed in |
 | `/projects/import` | Bulk import | Signed in |
 | `/projects/review` | Review queue | Reviewers |
-| `/projects/:code` | Project workspace | Depends on project status |
-| `/geoportal` | Data Catalog | Public |
+| `/projects/:code` | Project workspace | Signed in, by project status |
 | `/analytics` | GIS workspace (GeoLibre) | Signed-in users only |
 | `/accounts/sign-in`, `/accounts/register`, `/accounts/verify`, `/accounts/password-reset/…` | Accounts | Public |
 
-`/geo-portal` and `/geo-portal/classic` redirect to `/geoportal`.
+`/user-guide` redirects to `/guide`; `/geoportal`, `/geo-portal` and `/geo-portal/classic` redirect to `/projects` while the
+Data Catalog is hidden. Signed-in pages are wrapped in `RequireSignIn`, which sends visitors to sign in and back.
 
 ## Data flow
 
@@ -68,7 +72,9 @@ to `shared/`; imports across features use the `@/` alias (`@/shared/api/client`)
    `shared/api/client.ts`.
 3. Writes use the same client. It sends `X-CSRFToken` and turns Django's error JSON
    into an `ApiError` with field errors.
-4. Running analyses are re-fetched every 2.5 seconds until they finish.
+4. Buttons follow the `permissions` that come with each project (`can_edit`, `can_run`, …), never the role alone; the server
+   checks the same rights again.
+5. Running analyses are re-fetched every 2.5 seconds until they finish.
 
 ## Maps
 
@@ -110,5 +116,6 @@ Keep changes inside `frontend/gis/` small and limited to what a GEIDA feature ne
 | `npm run build` | Copy the processing engine, type-check everything, build into `dist/` |
 | `npm run typecheck` | Type-check GEIDA and GeoLibre |
 | `npx tsc -p tsconfig.app.json --noEmit` | Type-check GEIDA sources only (seconds) |
+| `npm run test:map` | Tests of the map drawing tools |
 | `npm run test:gis` | GeoLibre unit tests |
 | `npm run preview` | Serve the built `dist/` locally |

@@ -1,9 +1,9 @@
 # GEIDA Frontend
 
-The GEIDA single-page app: public site, accounts, project onboarding and project
-workspace, the Geo-Portal, and the Analytics GIS workspace (GeoLibre). React 19,
-TypeScript and Vite 8, with MapLibre GL for project maps and OpenLayers for the
-classic Geo-Portal.
+The GEIDA single-page app: public site, user guide, case studies, accounts, project
+onboarding and project workspace, and the Analytics GIS workspace (GeoLibre). React 19,
+TypeScript and Vite 8, with MapLibre GL for the maps. The Data Catalog (`features/geoportal`,
+OpenLayers) is hidden for now.
 
 It talks only to the Django API under `/api/`. In development Vite proxies `/api`
 and `/admin` to Django on :8000; in production Apache serves `dist/` and proxies
@@ -28,16 +28,16 @@ index.html ─► src/app/main.tsx
                ├─ AuthProvider (session user)      │
                ├─ ToastProvider                    │ shared state
                └─ RouterProvider (src/app/router)  ┘
-                    ├─ Layout (Navbar, Footer) ─► site, projects, geoportal pages
+                    ├─ Layout (Navbar, Footer) ─► site, guide, case studies, projects
                     ├─ AuthLayout              ─► sign-in, register, verify, reset
-                    └─ lazy chunks: Analytics (GisApp), Geo-Portal, Projects
+                    └─ lazy chunks: Analytics (GisApp), Projects, guide, case studies
                               │
                               └─ shared/api/client.ts ──► /api/* (Django)
 ```
 
 - **Feature folders.** Each product area owns its pages, components, types and
   styles under `src/features/<name>/`; cross-cutting code sits in `src/shared/`.
-- **Lazy by default.** Heavy areas (GIS workspace, Geo-Portal, project pages) are
+- **Lazy by default.** Heavy areas (GIS workspace, project pages, user guide) are
   split into their own chunks and loaded on first visit.
 - **One API client.** `shared/api/client.ts` adds the session cookie and the
   `X-CSRFToken` header, and turns Django error JSON into `ApiError` (with field errors).
@@ -54,20 +54,23 @@ frontend/
 │   ├── features/
 │   │   ├── auth/                 AuthContext, pages/ (SignIn, Register, Verify, PasswordReset)
 │   │   ├── site/                 Home, ModulePage (content sections), NotFound
+│   │   ├── guide/                user guide: content.ts (text), shots.ts (picture markers), blocks.tsx (shared)
+│   │   ├── case-studies/         case studies: content.ts (list), moroto.ts (one file each)
 │   │   ├── projects/             list, wizard (steps/), detail workspace (workspace/),
-│   │   │                         import, analyses panel, ProjectMap (MapLibre), projects.css
-│   │   ├── geoportal/            GeoPortalPage, OpenLayers engine/, geoportal.css
+│   │   │                         import, analyses, reports, ProjectMap (MapLibre), projects.css
+│   │   ├── toolbox/              project Toolbox tab (tools run on the server)
+│   │   ├── geoportal/            Data Catalog (hidden): GeoPortalPage, OpenLayers engine/
 │   │   ├── gis/                  GisWorkspacePage: mounts the GeoLibre workspace
 │   │   └── print/                map export composer (PrintDialog), off-screen capture, PNG/PDF/SVG/print
 │   ├── shared/
 │   │   ├── api/                  client.ts (fetch wrapper), types.ts (API types)
 │   │   ├── components/           Field, Toasts, icons, BasemapPicker
 │   │   ├── lib/                  dom and site helpers
-│   │   ├── map/                  basemaps.ts: shared basemap list (API), remembered choice
-│   │   └── styles/               geida.css (design system), basemap.css (picker, also used by the Geo-Portal)
+│   │   ├── map/                  basemaps.ts (shared basemap list, remembered choice), place search, draw/ (drawing tools)
+│   │   └── styles/               geida.css (design system), basemap.css (basemap picker)
 │   └── vite-env.d.ts
 ├── gis/                          GeoLibre workspace source (MIT, vendored): apps/web, packages/*
-├── public/                       images, member-country GeoJSON, processing worker
+├── public/                       images (img/guide, img/case-studies), case study PDFs (files/), member-country GeoJSON
 ├── scripts/                      build helpers (engine copy, GIS env, CSS scoping)
 ├── patches/                      patch-package fixes for dependencies
 ├── vite.config.ts                one Vite app for GEIDA + GeoLibre, dev proxy
@@ -79,22 +82,23 @@ frontend/
 | Path | Page | Access |
 |---|---|---|
 | `/` | Home | public |
-| `/:slug` | content section (eToolkit, Knowledge Hub, …) | public |
-| `/projects` | project list | public (published), own drafts when signed in |
+| `/:slug` | content section from the site menu | public |
+| `/guide`, `/guide/:topic` | user guide | public |
+| `/case-studies`, `/case-studies/:slug` | case studies | public |
+| `/projects` | project list | signed in |
 | `/projects/new`, `/projects/:code/edit` | onboarding wizard | signed in |
-| `/projects/:code` | project workspace (overview, map, indicators, analyses) | by project status |
+| `/projects/:code` | project workspace (map, results, analyses, Toolbox, evidence, reports) | signed in, by project status |
 | `/projects/import` | bulk import | signed in |
 | `/projects/review` | review queue | reviewers |
-| `/geoportal` | Geo-Portal (Earth Engine layers, area tools) | public |
-| `/analytics` | GIS workspace (GeoLibre) | analysts |
+| `/analytics` | GIS workspace (GeoLibre) | signed in |
 | `/accounts/sign-in`, `register`, `verify`, `password-reset/...` | accounts | public |
 
-`/geo-portal` and `/geo-portal/classic` redirect to `/geoportal`.
+`/user-guide` redirects to `/guide`; `/geoportal`, `/geo-portal` and `/geo-portal/classic` redirect to `/projects`.
 
 ## Data flow
 
 1. `AuthProvider` loads `GET /api/auth/me/` once and exposes the user and their
-   roles (`is_reviewer`, `is_analyst`) to every page.
+   role (`is_reviewer`) to every page. What the user may do on a project comes with the project (`permissions`).
 2. Pages fetch with `api()` from `@/shared/api/client`, wrapped in React Query
    hooks (`features/*/data.ts(x)`) that cache server state.
 3. Writes go through the same client, which fetches a CSRF cookie first if missing.
@@ -148,6 +152,7 @@ type-check and GeoLibre bundles). Apache serves it; see `../deploy/README.md`.
 | `npm run build` | copy engine, type-check everything, build → `dist/` |
 | `npm run typecheck` | type-check GEIDA and GeoLibre (`tsc -b`) |
 | `npx tsc -p tsconfig.app.json --noEmit` | type-check GEIDA sources only (seconds) |
+| `npm run test:map` | tests of the map drawing tools |
 | `npm run test:gis` | GeoLibre unit tests |
 | `npm run preview` | serve the built `dist/` locally |
 
@@ -161,8 +166,7 @@ type-check and GeoLibre bundles). Apache serves it; see `../deploy/README.md`.
   feature styles next to the feature, imported by its entry component.
 - **Types:** API shapes in `shared/api/types.ts` or the feature's `types.ts`;
   `strict` TypeScript, no unused locals.
-- **Maps:** MapLibre for new map views; the OpenLayers Geo-Portal is legacy and
-  will be folded into MapLibre. Every map uses the same basemaps (`useBasemaps()`,
+- **Maps:** MapLibre for every map; the hidden Data Catalog still uses OpenLayers. Every map uses the same basemaps (`useBasemaps()`,
   from the backend catalogue) and `<BasemapPicker>`; the choice is remembered in
-  `localStorage["geida.basemap"]`, shared with the Geo-Portal. Add a basemap in
-  `backend/apps/geoportal/catalog.py` (`BASEMAPS`) and every map gets it.
+  `localStorage["geida.basemap"]`. Add a basemap in
+  `backend/apps/analysis/data/catalog.py` (`BASEMAPS`) and every map gets it.

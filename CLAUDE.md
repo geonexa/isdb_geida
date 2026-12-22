@@ -13,7 +13,7 @@ The plan is `docs/plan.md`; specs are in `docs/specs/`.
 
 ## Stack and commands
 
-- Backend: Django 5 + GeoDjango, conda env `geida` (`backend/environment.yml`).
+- Backend: Django 6 + GeoDjango, conda env `geida` (`backend/environment.yml`).
   PostgreSQL + PostGIS in development and production. Celery + Redis run analyses.
 - Frontend: React 19 + TypeScript + Vite 8 + MapLibre. `frontend/gis/` is the
   GeoLibre workspace (MIT, vendored and ours to change).
@@ -24,6 +24,8 @@ The plan is `docs/plan.md`; specs are in `docs/specs/`.
 | Missing migrations | `cd backend && python manage.py makemigrations --check --dry-run` |
 | Frontend type-check | `cd frontend && npx tsc -p tsconfig.app.json --noEmit` (GEIDA only, fast) or `npm run typecheck` (all) |
 | Frontend build | `cd frontend && npm run build` |
+| Map drawing tests | `cd frontend && npm run test:map` |
+| Analyses | `cd backend && python manage.py check_analyses && python manage.py document_analyses --check` |
 | Reference data | `cd backend && python manage.py seed` |
 
 ## Where things go
@@ -35,6 +37,8 @@ The plan is `docs/plan.md`; specs are in `docs/specs/`.
 - Seeding: one catalogue, `REFERENCE_DATA_DIR/catalog.json`, one `manage.py seed` (also registers the analyses). Runtime cache in `DATA_DIR` (`isdb_geida/.cache/`, git-ignored). Never commit rasters or GADM.
 - New page or feature in the UI → `frontend/src/features/<name>/`; reusable
   pieces → `frontend/src/shared/`; app shell and routes → `frontend/src/app/`.
+- User guide (`/guide`) and case studies (`/case-studies`): plain-language text in `features/guide/content.ts` and
+  `features/case-studies/`; update them when a screen they show changes (`docs/development/documentation.md`).
 - Import with the `@/` alias across features; relative imports only within one.
 
 ## Rules

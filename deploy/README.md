@@ -1,7 +1,7 @@
 # Deployment
 
 GEIDA runs on one Linux server: Apache serves the React build and proxies the
-API to Gunicorn; a Celery worker runs analyses; PostgreSQL + PostGIS stores the
+API to Gunicorn; two Celery workers run analyses and tools; PostgreSQL + PostGIS stores the
 data; Redis queues the runs.
 
 ```
@@ -10,7 +10,7 @@ data; Redis queues the runs.
                       │                             │ (Django)     │──┐
                       └── /, /assets ─► frontend/dist└──────────────┘  │  PostgreSQL
                                                     ┌──────────────┐  ├─ + PostGIS
-                                    Redis ◄──────── │ geida-worker │──┘
+                                    Redis ◄──────── │ geida-worker │──┘   and geida-worker-heavy
                                                     │ (Celery)     │
                                                     └──────────────┘
 ```
@@ -19,7 +19,7 @@ data; Redis queues the runs.
 |---|---|
 | `apache/geida.conf` | Virtual host: TLS, SPA fallback, cache headers, proxy to Gunicorn |
 | `systemd/geida-api.service` | Gunicorn for the Django API |
-| `systemd/geida-worker.service` | Celery worker for analyses and Toolbox tools |
+| `systemd/geida-worker.service` | Celery worker for analyses, Toolbox tools and reports |
 | `systemd/geida-worker-heavy.service` | Celery worker for zonal statistics of large rasters (one at a time, limited memory) |
 | `scripts/deploy.sh` | Pull, migrate, seed, build, restart — run for every release |
 
@@ -94,5 +94,6 @@ The restructure moved folders that the server's copy still has in the old place:
 ```bash
 systemctl status geida-api geida-worker geida-worker-heavy
 curl -sI https://geida.terrawatch.net/api/site/ | head -1      # HTTP/2 200
-journalctl -u geida-worker -n 50                               # analysis runs
+journalctl -u geida-worker -n 50                               # analyses, tools, reports
+journalctl -u geida-worker-heavy -n 50                         # zonal statistics
 ```

@@ -32,6 +32,8 @@ flowchart LR
 | Reference data a fresh database needs | A folder in `REFERENCE_DATA_DIR` plus an entry in its `catalog.json` ([guide](../setup/reference-data.md)) |
 | Seed data | `REFERENCE_DATA_DIR/catalog.json` (outside the repository); `manage.py seed`, which also registers the analyses. Never commit rasters or GADM |
 | New page or feature in the web app | `frontend/src/features/<name>/` |
+| User guide or case study text | `frontend/src/features/guide/content.ts`, `frontend/src/features/case-studies/` ([how](documentation.md#the-user-guide)) |
+| A Toolbox tool | `backend/apps/toolbox/catalog.py` ([how](../introduction/toolbox.md#how-it-works)) |
 | Reusable UI pieces | `frontend/src/shared/` |
 | Routes and application shell | `frontend/src/app/` |
 | A basemap or catalogue layer | `backend/apps/analysis/data/catalog.py` (also makes COG layers available to analyses) |

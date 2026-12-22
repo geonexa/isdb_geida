@@ -9,7 +9,7 @@ Built by Terra, Expo City Dubai, for the Islamic Development Bank.
 
 | | |
 |---|---|
-| **Backend** | Django 5 API · GeoDjango · PostgreSQL + PostGIS · Celery + Redis · TiTiler (COG + STAC) — [backend/README.md](backend/README.md) |
+| **Backend** | Django 6 API · GeoDjango · PostgreSQL + PostGIS · Celery + Redis · TiTiler (COG + STAC) — [backend/README.md](backend/README.md) |
 | **Frontend** | React 19 · TypeScript · Vite · MapLibre GL · GeoLibre workspace — [frontend/README.md](frontend/README.md) |
 | **Docs** | Full documentation site (MkDocs): introduction, architecture, setup, deployment, changelog — [docs/](docs/index.md), see below |
 | **Deploy** | Apache, systemd, release script — [deploy/README.md](deploy/README.md) |
@@ -25,7 +25,7 @@ conda env create -f environment.yml
 conda activate geida
 cp .env.example .env                 # then fill in email settings
 python manage.py migrate
-python manage.py seed                # reference data (add --boundaries for GADM)
+python manage.py seed                # reference data (needs geida_static_data/, see docs/setup/reference-data.md)
 python manage.py runserver
 
 # Frontend → http://localhost:5173 (open this one)
@@ -48,6 +48,8 @@ conda activate geida
 pip install -r docs/requirements.txt   # once
 mkdocs serve --livereload                        # http://127.0.0.1:8001
 ```
+
+The guide for people who *use* GEIDA is in the platform itself, at `/guide`.
 
 Start with *Setup → Local development*; record every release in `docs/changelog.md`.
 
