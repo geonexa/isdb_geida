@@ -175,8 +175,10 @@ Both are in the **Knowledge Hub** menu and open without signing in.
 
 - **User guide** (`/guide`): ten topics in plain language with screenshots and a search, from creating a project to reports
   and common problems. Each topic has its own address (`/guide/toolbox`).
-- **Case studies** (`/case-studies`): GEIDA used on a real project question. The first follows a project team in Moroto,
+- **Case studies** (`/case-studies`): GEIDA used on an example project. The first follows a project team in Moroto,
   Uganda, from the need to the concept note, with its maps and reports to download.
+  The second looks for the places that run short of water along the Karabakh irrigation canal in Azerbaijan. Both are
+  examples and are not related to actual projects.
 
 How to edit them: [Maintaining the documentation](../development/documentation.md#the-user-guide).
 

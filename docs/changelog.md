@@ -11,9 +11,19 @@ How to add an entry: [Maintaining the documentation](development/documentation.m
 
 Changes merged but not yet deployed go here, then move under a dated heading at release.
 
+## 2026-12-22 (night)
+
+### Added
+- A second **case study** (`/case-studies/karabakh-canal`): which farmland along the Karabakh irrigation canal in Azerbaijan runs
+  short of water in summer. It is an example only, not related to an actual project; the Moroto one
+  and its two PDF reports now say the same.
+
 ### Changed
 - Documentation brought up to date with the platform: the hidden Data Catalog, the user guide and case studies, who can run
   analyses, GEIDA's own Toolbox tools, the second worker, every analysis and data source, the `seed` options and the tests.
+
+### Fixed
+- On phones, tables with four or more columns in the guide and case studies now show the heading of the last column.
 
 ## 2026-12-22 (evening)
 

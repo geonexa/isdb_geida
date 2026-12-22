@@ -23,7 +23,7 @@ export const MOROTO: CaseStudy = {
     ["6 in 10", "people in Tapac are far from health care"],
     ["27 km", "of road checked, with no river flooding mapped"],
   ],
-  note: "This is an example. The need, the places and the data are real. The project, its targets and its dates were made up to show how GEIDA is used; it is not an approved IsDB project.",
+  note: "This is only an example and is not related to any actual project. The places and the data are real. The project, its targets and its dates were made up to show how GEIDA is used.",
   files: [
     ["Education and health report (PDF)", "/files/case-studies/moroto-education-and-health-report.pdf"],
     ["Access road report (PDF)", "/files/case-studies/moroto-tapac-road-report.pdf"],

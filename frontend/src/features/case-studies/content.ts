@@ -1,3 +1,4 @@
+import { KARABAKH_CANAL } from "@/features/case-studies/karabakh-canal";
 import { MOROTO } from "@/features/case-studies/moroto";
 import type { Block } from "@/features/guide/content";
 
@@ -16,4 +17,4 @@ export type CaseStudy = {
   cover: string; coverAlt: string; figures: [string, string][]; note: string; files: [string, string][]; chapters: Chapter[];
 };
 
-export const CASES: CaseStudy[] = [MOROTO];
+export const CASES: CaseStudy[] = [MOROTO, KARABAKH_CANAL];

@@ -111,7 +111,7 @@
   .guide-table tr { display: block; padding: 12px 0; border-bottom: 1px solid var(--line); }
   .guide-table td, .guide-table td:first-child { display: block; width: auto; padding: 2px 0; border: 0; }
   .guide-table td:first-child { font-weight: 600; }
-  .guide-table td[data-head]:nth-child(n+2):not(:last-child)::before, .guide-table td[data-head]:nth-child(3)::before { content: attr(data-head) ": "; color: var(--ink-muted); }
+  .guide-table td[data-head]:nth-child(n+2):not(:last-child)::before, .guide-table td[data-head]:nth-child(n+3)::before { content: attr(data-head) ": "; color: var(--ink-muted); }
   .guide-nav { flex-direction: column; }
   .guide-nav .is-next { justify-content: space-between; text-align: left; }
 }

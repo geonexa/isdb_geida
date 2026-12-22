@@ -28,7 +28,7 @@ frontend/src/
 │   ├── auth/              session user (AuthContext) and account pages
 │   ├── site/              home page, content sections, 404
 │   ├── guide/             user guide: text (content.ts), picture markers (shots.ts), shared blocks (blocks.tsx)
-│   ├── case-studies/      case studies: one text file each (moroto.ts), listed in content.ts
+│   ├── case-studies/      case studies: one text file each (moroto.ts, karabakh-canal.ts), listed in content.ts
 │   ├── projects/          list, wizard, import, workspace (analyses, evidence, reports), ProjectMap
 │   ├── geoportal/         Data Catalog (OpenLayers engine), hidden for now
 │   ├── toolbox/           project Toolbox tab: tools, saved results, files (runs on the server, apps/toolbox)
