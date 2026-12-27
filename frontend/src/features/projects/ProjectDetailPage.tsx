@@ -11,11 +11,12 @@ import { useToast } from "@/shared/components/Toasts";
 import { useBodyClass, useTitle } from "@/shared/lib/dom";
 import { applyVectorOverride, DEFAULT_STYLES, loadStyles, saveStyles, type LayerStyles } from "@/features/projects/layerStyle";
 import { legendSwatches } from "@/features/projects/vectorStyle";
+import { InfoTip } from "@/shared/components/InfoTip";
 import { label, StatusChip, VisibilityTag, useMeta, useProject, useSetProject } from "@/features/projects/data";
 import { ProjectMap } from "@/features/projects/ProjectMap";
 import type { Evidence, Project, RunOutput, Visibility } from "@/features/projects/types";
 import { AnalysesTab } from "@/features/projects/workspace/AnalysesTab";
-import { ACTIVE, fileUrl, STAGE_PHASE, useEvidence, useReviewEvidence, useRun, useRuns } from "@/features/projects/workspace/data";
+import { ACTIVE, type EvidenceAction, fileUrl, STAGE_PHASE, useEvidence, useReviewEvidence, useRun, useRuns } from "@/features/projects/workspace/data";
 import { DrawToolbox } from "@/shared/map/draw/DrawToolbox";
 import { maplibreSurface } from "@/shared/map/draw/surface";
 import { useDraw, type DrawTask } from "@/shared/map/draw/useDraw";
@@ -153,8 +154,11 @@ function Workspace({ p, params, setParam, meta }: {
     setParam({ run: id == null ? null : String(id), ...(id != null ? { tab: "analyses" } : {}) }, id != null && id !== runId);
   };
   const go = (t: string) => setParam({ tab: t === "overview" ? null : t });
-  const review = async (e: Evidence, a: "accept" | "reject") => {
-    try { await reviewEv(e, a); } catch (err) { toast(err instanceof ApiError ? err.message : "Couldn't update the evidence.", "error"); }
+  const review = async (e: Evidence, a: EvidenceAction) => {
+    try {
+      await reviewEv(e, a);
+      if (a === "undo") toast("Decision removed. You can accept or reject this result again.", "success");
+    } catch (err) { toast(err instanceof ApiError ? err.message : "Couldn't update the evidence.", "error"); }
   };
 
   // Map overlays from the open run. Rasters: the first one is on by default, the rest off.
@@ -391,6 +395,15 @@ function Header({ p, meta }: { p: Project; meta: ReturnType<typeof useMeta>["dat
         <div className="pw-head-line">
           <Link className="icon-btn icon-btn-xs" to="/projects" aria-label="Back to projects" title="Projects"><ChevronLeft aria-hidden="true" /></Link>
           <span className="pw-code">{p.code}</span><StatusChip status={p.status} />
+          {p.status === "review" && (
+            <InfoTip label="What does under review mean?">
+              {perms.can_review ? <span>Check the submitted project, then publish it or return it with a comment.</span> : <>
+                <span>A reviewer is checking it. They will publish it, or return it to you with a comment.</span>
+                <span>You can't edit the project until then, but you can still run analyses and make reports.</span>
+              </>}
+              {p.submitted_at && <span className="muted">Submitted on {new Date(p.submitted_at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}.</span>}
+            </InfoTip>
+          )}
           <ActionsMenu>
             {perms.can_edit && <Link role="menuitem" className="pw-menu-item" to={`/projects/${p.code}/edit`}><Pencil aria-hidden="true" />Edit project</Link>}
             {perms.can_submit && <MenuButton icon={Send} disabled={busy || p.missing_to_submit.length > 0} hint={p.missing_to_submit.length ? "Complete the project first" : ""} onClick={() => act("submit")}>Submit for review</MenuButton>}

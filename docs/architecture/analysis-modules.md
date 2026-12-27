@@ -65,8 +65,8 @@ flowchart TD
    ends; only outputs stay in the run folder (`media/runs/<id>/`).
 7. **Deleting.** The person who started a run, or a reviewer, can delete it once it has finished
    (`DELETE /api/analysis/runs/<id>/`, or several with `POST runs/delete/`). Its folder and any proposed or
-   rejected evidence go with it; a run with accepted evidence can't be deleted until that evidence is
-   rejected. The project's Activity log records each deletion.
+   rejected evidence go with it; a run with accepted evidence can't be deleted until that
+   decision is changed. The project's Activity log records each deletion.
 
 ## The manifest
 

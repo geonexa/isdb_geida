@@ -63,7 +63,7 @@ of the side panel always shows the project's code, status and title, with a ⋮ 
 | **Results** | The Results Framework and the evidence attached to each indicator |
 | **Analyses** | First the project phase (preparation, implementation, completion), then the catalogue for that phase in collapsible category sections (recommended modules open first; a search opens every section with matches), with past runs and their outputs. Analyses with data for several dates ask for the time step (for example monthly, annual or annual average) and the period; WaPOR data is offered from 2018 to two months ago. Every item is an analysis: no data layer is listed on its own, its values are used by the analyses (for example MODIS in Seasonal profile and anomaly and in Heat, ESA CCI land cover in Cropland and irrigated area). **Satellite image animation** (Monitoring and impact, every phase) plays Esri Wayback images of the area through time: choose the first and last date, drag the slider or press Play (0.5 to 3 s per frame, loop on or off); each frame stays until its tiles have loaded, the next two frames load in the background, and the map shows the current date |
 | **Toolbox** | 186 vector and raster processing tools (buffer, clip, intersect, dissolve, zonal statistics, reclassify, raster to polygons, distances, interpolation…; GeoLibre engine, plus GEIDA's own buffer, dissolve and zonal statistics) run on the server on the project's layers: area and admin units, Data Catalog rasters, OpenStreetMap layers, analysis results, earlier Toolbox results and uploaded files. Every run is saved; results can be shown on the map, downloaded (GeoPackage, GeoJSON, GeoTIFF, CSV), used as inputs, renamed and deleted. See [Toolbox](toolbox.md) |
-| **Evidence** | Values proposed by analyses, to accept or reject |
+| **Evidence** | Values proposed by analyses, to accept or reject; **Change decision** lets you decide again |
 | **Reports** | Reports built from the project's analyses, generated as a PDF and a web report, shared by link. See [Project reports](#project-reports) |
 | **Documents** | Links to the project's documents |
 | **Activity** | The history of the project record |
@@ -163,7 +163,7 @@ also be typed.
 
 The person who started a run, or a reviewer, can **delete** it once it has finished (one at a
 time, or several with **Select**). Its files and any proposed or rejected evidence go with it;
-runs with accepted evidence are kept, since that evidence is the project's record. Deletions
+runs with accepted evidence are kept until that decision is changed, since that evidence is the project's record. Deletions
 are recorded in the Activity log.
 
 Every analysis is described in [Analyses](../analyses/index.md): question, input data,
@@ -211,7 +211,9 @@ short list approved for GEIDA (NetCDF, KML / KMZ, Overpass Turbo, plot sampling)
 
 ## Accounts
 
-- Registration with an emailed verification code.
+- Registration for people of approved organisations (at first IsDB and Expo City Dubai), with an emailed verification code.
+  Administrators edit the list in `/admin`.
+- Administrators add people with any other email in `/admin`; GEIDA emails them a link to choose their password.
 - Limits on repeated sign-in attempts, new accounts and emails (see [Security](../architecture/security.md)).
 - Sign-in with email or username; password reset by email.
 - Roles are assigned by administrators in `/admin` (see [Users and roles](roles.md)).

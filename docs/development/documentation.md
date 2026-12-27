@@ -73,6 +73,7 @@ The built `site/` folder is plain static HTML, so it can also be served elsewher
 docs/
 ├── index.md                    Home
 ├── introduction/               what GEIDA is, project cycle, features, roles, glossary
+├── walkthrough/                tool demo: the Moroto example, every field explained
 ├── analyses/                   one page per category, generated (see Generated pages)
 ├── architecture/               components, backend, frontend, data sources, modules, security
 ├── setup/                      prerequisites, local development, configuration, reference data, troubleshooting

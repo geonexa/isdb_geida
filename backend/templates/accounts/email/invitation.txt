@@ -1,0 +1,15 @@
+{% autoescape off %}Dear {{ user.first_name|default:user.get_username }},
+
+A GEIDA administrator has created an account for you. You will sign in with this email address: {{ user.email }}
+
+Choose your password here:
+
+{{ reset_base }}/{{ uid }}/{{ token }}
+
+This link expires in 24 hours and can be used once. If it has expired, select "Forgot password?" on the sign-in page to get a new one.
+
+If you did not expect this account, you can ignore this email.
+
+GEIDA - IsDB Geoinformatics Data Platform
+This is an automated message. Please do not reply to this email.
+{% endautoescape %}

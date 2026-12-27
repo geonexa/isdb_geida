@@ -30,7 +30,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 
 from apps.core.api import BadRequest, error, form_errors, json_body
 
-from . import limits, otp
+from . import domains, limits, otp
 from .forms import NewPasswordForm, RegisterForm, ResetRequestForm, SignInForm, VerifyForm
 
 log = logging.getLogger(__name__)
@@ -118,6 +118,8 @@ def sign_in(request):
         if user and not user.is_active and user.check_password(password):
             if not otp.is_unverified(user) or not user.email:
                 return error("This account has been deactivated. Contact the GEIDA team.", 403)
+            if not domains.may_register(user.email):    # registered before registration was limited
+                return error(domains.NOT_ALLOWED, 403)
             # A code sent less than a minute ago in this browser is still good: don't send another.
             data = otp.pending(request)
             if data and data["user_id"] == user.pk and otp.seconds_until_resend(request):
@@ -202,6 +204,8 @@ def verify(request):
                 or not constant_time_compare(user.get_session_auth_hash(), data["auth"])):
             return error("This code is no longer valid. Sign in to get a new one.", 404)
         if not user.is_active:
+            if not domains.may_register(user.email):
+                return error(domains.NOT_ALLOWED, 403)
             user.is_active = True
             user.save(update_fields=["is_active"])
         login(request, user, backend=BACKEND)
@@ -221,6 +225,8 @@ def verify_resend(request):
             user.get_session_auth_hash(), data.get("auth", "")):
         otp.clear(request)
         return error("Your verification session has ended. Sign in again to continue.", 404)
+    if not domains.may_register(user.email):
+        return error(domains.NOT_ALLOWED, 403)
     try:
         otp.start(request, user)
     except otp.TooSoon as exc:

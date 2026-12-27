@@ -229,8 +229,7 @@ class UsersTests(AdminTestCase):
         self.assertFalse(other.is_active or otp.is_unverified(other))
 
     def test_add_user(self):
-        data = {"email": "Omar@Example.org", "first_name": "Omar", "last_name": "Ali", "usable_password": "true",
-                "password1": PW, "password2": PW}
+        data = {"email": "Omar@Example.org", "first_name": "Omar", "last_name": "Ali"}
         self.assertEqual(self.client.post(reverse("admin:auth_user_add"), data).status_code, 302)
         omar = User.objects.get(email="omar@example.org")
         self.assertEqual((omar.username, omar.is_active, role_of(omar)), ("omar@example.org", True, "user"))

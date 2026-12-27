@@ -9,7 +9,7 @@ import { useConfirm } from "@/shared/components/Confirm";
 import { useToast } from "@/shared/components/Toasts";
 import type { Evidence, Meta, ModuleCategory, ModuleInfo, PlannedAnalysis, Project, Run, SetDrawTask } from "@/features/projects/types";
 import type { ShowPlace } from "@/features/projects/workspace/mapCursor";
-import { ACTIVE, useModules, useRun, useRuns } from "@/features/projects/workspace/data";
+import { ACTIVE, type EvidenceAction, useModules, useRun, useRuns } from "@/features/projects/workspace/data";
 import { RunForm, RunIcon, RunResult, type TableOut } from "@/features/projects/workspace/RunParts";
 import type { SatLayer } from "@/features/projects/workspace/satellite";
 
@@ -39,7 +39,7 @@ type Props = {
   open: string | null; setOpen: (v: string) => void;
   query: string; setQuery: (q: string) => void;
   runId: number | null; openRun: (id: number | null) => void;
-  onReview: (e: Evidence, a: "accept" | "reject") => void;
+  onReview: (e: Evidence, a: EvidenceAction) => void;
   onOpenTable: (t: TableOut) => void;
   /** Marks a chart's hovered place on the map. */
   onPlace?: ShowPlace;

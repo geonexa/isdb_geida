@@ -411,6 +411,13 @@ button, input { font: inherit; color: inherit; }
 .btn-block[aria-busy="true"] { cursor: progress; }
 .btn-spin { width: 18px; height: 18px; animation: gis-spin .8s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .btn-spin { animation-duration: 2.4s; } }
+/* "i" button with a short explanation (InfoTip): the box is as wide as its positioned line. */
+.info-tip { display: inline-flex; }
+.info-tip-btn { display: grid; place-items: center; width: 28px; height: 28px; margin: -4px; padding: 0; border: 0; background: none; color: var(--ink-muted); cursor: pointer; }
+.info-tip-btn:hover, .info-tip-btn[aria-expanded="true"] { color: var(--ink); }
+.info-tip-btn svg { width: 17px; height: 17px; }
+.info-tip-box { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; right: 0; display: grid; gap: 6px; padding: 12px 14px; border: 1px solid var(--ink); background: var(--paper); box-shadow: 0 8px 24px rgba(0, 0, 0, .14); color: var(--ink); font-size: .86rem; font-weight: 400; line-height: 1.45; }
+
 .link-btn { border: 0; background: none; padding: 0; font-weight: 600; color: var(--ink); cursor: pointer; box-shadow: inset 0 -1px 0 currentColor; }
 .link-btn:disabled { color: var(--ink-muted); box-shadow: none; cursor: default; }
 .alert { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; margin-bottom: 20px; font-size: .95rem; border: 1px solid var(--line); background: var(--sand); }

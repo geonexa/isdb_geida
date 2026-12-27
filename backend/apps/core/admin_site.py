@@ -16,6 +16,7 @@ from django.utils import timezone
 MENU = [
     ("Users and access", [
         ("auth.User", "Users"),
+        ("accounts.AllowedDomain", "Allowed email domains"),
         ("auth.Group", "Groups"),
         ("admin.LogEntry", "Admin activity"),
     ]),

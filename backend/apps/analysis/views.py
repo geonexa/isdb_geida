@@ -9,7 +9,7 @@ Analysis API.
     POST /api/analysis/runs/<id>/cancel/
     GET  /api/analysis/runs/<id>/files/<name>
     GET  /api/analysis/evidence/?project=CODE
-    POST /api/analysis/evidence/<id>/accept/  |  /reject/
+    POST /api/analysis/evidence/<id>/accept/  |  /reject/  |  /undo/   (undo: proposed again)
 """
 import json
 import logging
@@ -60,7 +60,7 @@ def _run_dict(r, detail=False, user=None):
 
 def _evidence_dict(e):
     return {
-        "id": e.id, "run": e.run_id, "cri": e.cri_code, "indicator": e.indicator_id,
+        "id": e.id, "run": e.run_id, "analysis": e.run.module.title, "cri": e.cri_code, "indicator": e.indicator_id,
         "indicator_statement": e.indicator.statement if e.indicator else "",
         "phase": e.phase, "instrument": e.instrument, "label": e.label, "value": e.value, "unit": e.unit,
         "value_male": e.value_male, "value_female": e.value_female, "reference_date": e.reference_date,
@@ -283,7 +283,7 @@ def run_detail(request, run_id):
 
 # Deleting runs ---------------------------------------------------------------------------------------------
 # The person who started a run, or a reviewer, can delete it once it has finished. Runs with accepted evidence
-# stay (that evidence is the project's record): a reviewer rejects the evidence first. Proposed and rejected
+# stay (that evidence is the project's record) until that decision is changed. Proposed and rejected
 # evidence goes with the run; its files are removed; the project's Activity log records the deletion.
 
 def _delete_problem(user, r):
@@ -295,7 +295,7 @@ def _delete_problem(user, r):
     accepted = [e.cri_code for e in r.evidence.all() if e.status == "accepted"]
     if accepted:
         return (f"Run #{r.pk} has accepted evidence (CRI {', '.join(sorted(set(accepted)))}), which is the project's "
-                "record. Reject that evidence first.")
+                "record. Select Change decision on that evidence first.")
     return None
 
 
@@ -370,7 +370,7 @@ def evidence_list(request):
     p = _project(request, request.GET.get("project"))
     if p is None:
         return error("Project not found.", status=404)
-    qs = p.evidence.select_related("indicator", "reviewed_by")
+    qs = p.evidence.select_related("indicator", "reviewed_by", "run__module")
     if request.GET.get("status"):
         qs = qs.filter(status=request.GET["status"])
     return JsonResponse({"evidence": [_evidence_dict(e) for e in qs[:500]]})
@@ -382,14 +382,21 @@ def evidence_review(request, evidence_id, action):
     if e is None or not can_view(request.user, e.project):
         return error("Evidence not found.", status=404)
     if not (is_reviewer(request.user) or e.project.owner_id == request.user.id):
-        return error("Only the project owner or a reviewer can accept evidence.", status=403)
-    if action not in ("accept", "reject"):
+        return error("Only the project owner or a reviewer can review evidence.", status=403)
+    if action not in ("accept", "reject", "undo"):
         return error("Unknown action.", status=404)
-    e.status = "accepted" if action == "accept" else "rejected"
-    e.reviewed_by, e.reviewed_at = request.user, timezone.now()
+    detail = {"cri": e.cri_code, "value": e.value, "unit": e.unit, "run": e.run_id}
+    if action == "undo":
+        if e.status == "proposed":
+            return error("This evidence hasn't been accepted or rejected.")
+        detail["was"] = e.status
+        e.status, e.reviewed_by, e.reviewed_at = "proposed", None, None
+    else:
+        e.status = "accepted" if action == "accept" else "rejected"
+        e.reviewed_by, e.reviewed_at = request.user, timezone.now()
     e.save(update_fields=["status", "reviewed_by", "reviewed_at"])
     from apps.projects.models import ProjectLog
 
-    ProjectLog.objects.create(project=e.project, user=request.user, action=f"evidence {e.status}",
-                              detail={"cri": e.cri_code, "value": e.value, "unit": e.unit, "run": e.run_id})
+    ProjectLog.objects.create(project=e.project, user=request.user, detail=detail,
+                              action="evidence decision removed" if action == "undo" else f"evidence {e.status}")
     return JsonResponse({"evidence": _evidence_dict(e)})

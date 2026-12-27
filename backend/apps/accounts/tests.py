@@ -9,6 +9,7 @@ from django.core.cache import caches
 from django.test import Client, TestCase, override_settings
 
 from . import limits
+from .models import AllowedDomain
 
 PW = "Str0ng-pass-2026"
 LOCMEM = {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}
@@ -16,8 +17,15 @@ LOCMEM = {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}
 
 @override_settings(CACHES={"default": LOCMEM, "limits": {**LOCMEM, "LOCATION": "limits"}})
 class AccountsTestCase(TestCase):
+    domains = ["example.org"]       # that may register
+
     def setUp(self):
         caches["limits"].clear()
+        self.allow(*self.domains)
+
+    def allow(self, *domains):
+        AllowedDomain.objects.all().delete()
+        AllowedDomain.objects.bulk_create(AllowedDomain(domain=d, organisation=d) for d in domains)
 
     def post(self, url, body=None, client=None, **headers):
         return (client or self.client).post(url, json.dumps(body or {}), content_type="application/json", **headers)
@@ -156,6 +164,109 @@ class RegisterTests(AccountsTestCase):
         for name in ("Win at http://evil.example", "www.evil.example", "evil.com", "<b>Hi</b>"):
             self.assertIn("first_name", self.register(first_name=name).json()["errors"], name)
         self.assertEqual(self.register(first_name="Jean-Luc St. O'Neil", last_name="محمد").status_code, 201)
+
+
+class DomainTests(AccountsTestCase):
+    domains = ["isdb.org", "expocitydubai.ae"]
+
+    def test_only_the_two_domains_can_register(self):
+        for email in ("amina@isdb.org", "Omar@ExpoCityDubai.AE"):
+            self.assertEqual(self.register(email).status_code, 201, email)
+        for email in ("a@gmail.com", "a@isdb.org.evil.com", "a@evilisdb.org", "a@mail.isdb.org", "a@expocitydubai.com",
+                      '"a@isdb.org"@evil.com'):
+            r = self.register(email)
+            self.assertEqual(r.status_code, 400, email)
+            message = r.json()["errors"]["email"][0]
+            self.assertIn("doesn't have access to this platform", message)
+            self.assertNotRegex(message.lower(), "isdb|expo")          # not who does have access
+        self.assertEqual((get_user_model().objects.count(), len(mail.outbox)), (2, 2))
+
+    def test_active_accounts_of_other_domains_keep_working(self):
+        get_user_model().objects.create_user("guest@example.org", "guest@example.org", PW)
+        self.assertEqual(self.sign_in(email="guest@example.org").status_code, 200)
+        self.assertEqual(self.register("guest@example.org", client=Client()).status_code, 409)     # told to sign in
+        self.post("/api/auth/password-reset/", {"email": "guest@example.org"})
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_old_unverified_accounts_can_not_be_verified(self):
+        self.allow("example.org")
+        self.register()
+        self.allow(*self.domains)
+        self.next_minute()
+        self.assertEqual(self.post("/api/auth/verify/", {"code": self.code()}).status_code, 403)
+        r = self.sign_in(client=Client())
+        self.assertEqual(r.status_code, 403)
+        self.assertNotIn("verify", r.json())
+        self.assertEqual(self.register().status_code, 400)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertFalse(get_user_model().objects.get().is_active)
+
+
+class DomainAdminTests(AccountsTestCase):
+    def allow(self, *domains):
+        """Keep the list a new installation starts with."""
+
+    def save(self, domain, organisation="Partner"):
+        return self.admin.post("/admin/accounts/alloweddomain/add/", {"domain": domain, "organisation": organisation}, follow=True)
+
+    def test_administrator_edits_the_list(self):
+        listed = lambda: list(AllowedDomain.objects.values_list("domain", flat=True))
+        self.assertEqual(listed(), ["isdb.org", "expocitydubai.ae"])
+        self.assertEqual(self.register("a@partner.org").status_code, 400)
+        self.admin = Client()
+        self.admin.force_login(get_user_model().objects.create_superuser("boss", "boss@isdb.org", PW))
+        self.save(" @Partner.ORG ")
+        self.assertEqual(listed(), ["isdb.org", "expocitydubai.ae", "partner.org"])
+        self.assertEqual(self.register("a@partner.org").status_code, 201)
+        for bad, message in (("name@partner.org", "already exists"), ("partner", "Enter an email domain"), ("a b.org", "Enter an email domain"),
+                             ("http://x.org/", "Enter an email domain"), ("Gmail.com", "open registration to everybody")):
+            self.assertContains(self.save(bad), message)
+        self.assertEqual(len(listed()), 3)
+        AllowedDomain.objects.all().delete()
+        self.assertEqual(self.register("b@isdb.org").status_code, 400)
+
+    def test_only_administrators_or_permitted_staff(self):
+        staff = get_user_model().objects.create_user("staff", "staff@isdb.org", PW, is_staff=True)
+        self.client.force_login(staff)
+        self.assertEqual(self.client.get("/admin/accounts/alloweddomain/").status_code, 403)
+        self.assertEqual(self.client.post("/admin/accounts/alloweddomain/add/", {"domain": "x.org", "organisation": "X"}).status_code, 403)
+
+
+class InvitationTests(AccountsTestCase):
+    domains = ["isdb.org"]
+
+    def setUp(self):
+        super().setUp()
+        self.admin = Client()
+        self.admin.force_login(get_user_model().objects.create_superuser("boss", "boss@isdb.org", PW))
+
+    def add(self):
+        # Tests never commit: run the hook at once, inside the request as on the server.
+        with mock.patch("apps.accounts.admin.transaction.on_commit", side_effect=lambda f: f()):
+            return self.admin.post("/admin/auth/user/add/", {"email": "Guest@Example.org", "first_name": "Lina", "last_name": "Ali"},
+                                   follow=True)
+
+    def test_added_person_chooses_a_password_and_signs_in(self):
+        self.assertContains(self.admin.get("/admin/auth/user/add/"), "You can add any email here")
+        self.assertContains(self.add(), "Invitation sent to guest@example.org")
+        message = mail.outbox[0]
+        self.assertEqual((message.to, message.subject), (["guest@example.org"], "Your GEIDA account"))
+        path = re.search(r"/accounts/password-reset/(\S+)", message.body).group(1)
+        self.assertIn(path, message.alternatives[0][0])
+        new = {"new_password1": PW, "new_password2": PW}
+        self.assertEqual(self.post(f"/api/auth/password-reset/{path}/", new).status_code, 200)
+        self.assertEqual(self.post(f"/api/auth/password-reset/{path}/", new).status_code, 400)      # works once
+        self.assertEqual(self.sign_in(email="guest@example.org").status_code, 200)
+
+    def test_expired_invitation_can_be_replaced(self):
+        self.add()
+        self.post("/api/auth/password-reset/", {"email": "guest@example.org"})
+        self.assertEqual(mail.outbox[-1].subject, "Reset your GEIDA password")
+
+    def test_failed_email_keeps_the_account(self):
+        with mock.patch("apps.accounts.emails.send", side_effect=OSError("down")), self.assertLogs("apps.accounts.admin", "ERROR"):
+            self.assertContains(self.add(), "invitation email could not be sent")
+        self.assertTrue(get_user_model().objects.get(email="guest@example.org").is_active)
 
 
 class SignInTests(AccountsTestCase):

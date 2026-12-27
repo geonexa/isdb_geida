@@ -143,3 +143,8 @@ nav:
           - Analysis modules: specs/analysis-modules.md
           - OSM analysis catalogue: specs/osm-analysis-catalogue.md
           - Moroto case study gap analysis: specs/moroto-case-study-gap-analysis.md
+  - Tool demo:
+      - walkthrough/index.md
+      - Create the project: walkthrough/create-the-project.md
+      - Run the analyses: walkthrough/run-the-analyses.md
+      - Use the results: walkthrough/use-the-results.md

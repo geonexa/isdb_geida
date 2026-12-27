@@ -1,0 +1,16 @@
+{% extends "accounts/email/base.html" %}
+{% block preview %}Choose a password to start using GEIDA. The link expires in 24 hours.{% endblock %}
+{% block heading %}Welcome to GEIDA{% endblock %}
+{% block body %}{% with link=reset_base|add:"/"|add:uid|add:"/"|add:token %}
+      <p style="margin:0 0 14px;">Dear {{ user.first_name|default:user.get_username }},</p>
+      <p style="margin:0 0 24px;">A GEIDA administrator has created an account for you. You will sign in with this email address: <strong>{{ user.email }}</strong>. Select the button below to choose your password.</p>
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+        <tr><td bgcolor="#0b3b47" style="background-color:#0b3b47;">
+          <a href="{{ link }}" style="display:inline-block;padding:14px 28px;color:#ffffff;font-size:15px;line-height:20px;font-weight:700;text-decoration:none;">Choose password</a>
+        </td></tr>
+      </table>
+      <p style="margin:24px 0 14px;">This link expires in <strong>24 hours</strong> and can be used once. If it has expired, select "Forgot password?" on the sign-in page to get a new one.</p>
+      <p style="margin:0 0 14px;color:#667073;font-size:13px;line-height:21px;">If the button does not work, copy this address into your browser:<br>
+        <a href="{{ link }}" style="color:#0b3b47;word-break:break-all;">{{ link }}</a></p>
+      <p style="margin:0;color:#667073;font-size:13px;line-height:21px;">If you did not expect this account, you can ignore this email.</p>
+{% endwith %}{% endblock %}

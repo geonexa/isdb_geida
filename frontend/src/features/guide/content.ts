@@ -42,12 +42,13 @@ export const TOPICS: Topic[] = [
         blocks: [
           { steps: [
             "Open [Create account](/accounts/register) from the round button at the top right.",
-            "Enter your name, work email and a password of at least 8 characters.",
+            "Enter your name, your work email and a password of at least 8 characters.",
             "Tick the box to agree, then select **Create account**.",
             "Open the email from GEIDA and type the 6-digit code on the next screen.",
           ] },
           { shot: "register", alt: "The Create your account page with name, work email and password" },
           { note: "No email after a few minutes? Look in your spam folder, or ask for a new code on the same screen." },
+          { p: "Only people from approved organisations can register. If your email is not accepted, contact the GEIDA team. When they add you, you will get an email with a link to choose your password. The link works once, for 24 hours. If it has expired, use **Forgot password?** on the sign-in page." },
         ],
       },
       {
@@ -60,7 +61,7 @@ export const TOPICS: Topic[] = [
       {
         id: "roles", title: "What you can do",
         blocks: [
-          { p: "Everyone who registers can create projects and analyse them. Some people have extra rights, given by a GEIDA administrator." },
+          { p: "Everyone with an account can create projects and analyse them. Some people have extra rights, given by a GEIDA administrator." },
           { head: ["You are", "You can"], rows: [
             ["**A user**", "Create projects, run analyses and make reports on your own projects, and view the projects others have shared."],
             ["**A reviewer**", "Do all of that on every project, check submitted projects, and publish them or send them back."],
@@ -85,7 +86,7 @@ export const TOPICS: Topic[] = [
             "**Import**: add several projects from an Excel file.",
             "**All projects** or only **My projects**.",
             "Search, or filter by country, sector, stage and status.",
-            "Select a row to open the project.",
+            "Select a row to open the project. Select a column heading to sort the list; select it again to reverse the order.",
             "The same projects on the map. Select a point to open one.",
           ] },
         ],
@@ -315,10 +316,10 @@ export const TOPICS: Topic[] = [
           { shot: "evidence", alt: "The Evidence tab with one value to accept or reject and one accepted" },
           { steps: [
             "Open **Evidence** and read the value and what it is for.",
-            "Select the run number to see the full result.",
+            "Select **View result** to see the map, figures and tables behind it.",
             "Select **Accept** or **Reject**. On a submitted or published project, a reviewer does this.",
           ] },
-          { p: "An accepted value appears in the **Results** tab, in the **GEIDA** column. Your baseline and target do not change." },
+          { p: "An accepted value appears in the **Results** tab, in the **GEIDA** column. Your baseline and target do not change. Changed your mind? Select **Change decision** to accept or reject it again." },
           { shot: "results-tab", alt: "The Results tab: baseline, target and the value from GEIDA" },
         ],
       },
@@ -326,7 +327,7 @@ export const TOPICS: Topic[] = [
         id: "delete-run", title: "Run again or delete",
         blocks: [
           { p: "You can run the same analysis as often as you like with other settings. Each run is kept with its own number." },
-          { p: "To delete a run, open it and select the bin button. To delete several, choose **Select** beside **Runs in this phase**. You can delete the runs you started, except those with accepted evidence. A deleted run can't be brought back." },
+          { p: "To delete a run, open it and select the bin button. To delete several, choose **Select** beside **Runs in this phase**. You can delete the runs you started, except those with accepted evidence: select **Change decision** on that evidence first. A deleted run can't be brought back." },
         ],
       },
     ],
@@ -542,7 +543,7 @@ export const TOPICS: Topic[] = [
         blocks: [
           { head: ["Status", "Who can see it", "What happens next"], rows: [
             ["**Draft**", "You and the reviewers", "Finish it, then submit it."],
-            ["**Under review**", "You and the reviewers", "A reviewer publishes it or returns it. Until then you can't edit it, but you can still run analyses."],
+            ["**Under review**", "You and the reviewers", "A reviewer publishes it or returns it. Until then you can't edit it, but you can still run analyses. The **i** beside the label explains this."],
             ["**Published**", "Everyone signed in to GEIDA, or only you and the reviewers if it is private", "Keep running analyses and making reports. To edit the project, ask a reviewer to return it to you."],
           ] },
         ],

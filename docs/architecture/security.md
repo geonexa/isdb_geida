@@ -6,7 +6,13 @@
   also `Secure`, as is the CSRF cookie.
 - Every write needs the CSRF token in the `X-CSRFToken` header. The web app reads it from
   the `csrftoken` cookie set by `GET /api/auth/me/` or `GET /api/auth/csrf/`.
-- New accounts verify their email with a one-time code before they can sign in.
+- Only emails of the domains in `/admin` → *Allowed email domains* (at first `isdb.org` and `expocitydubai.ae`) can register,
+  checked on the server (`apps/accounts/domains.py`). Public mail services such as Gmail can't be added,
+  and visitors are never told which organisations have access. They verify their email with a one-time code before they can sign in.
+- Administrators can add a person with any email in `/admin`. The account is active at once with a random password nobody
+  sees, and the person gets a link to choose their own (once, within 24 hours).
+- Every active account can sign in, whatever its email. An account of another domain that was registered earlier but never
+  verified can no longer be verified; an administrator can activate it.
 - Repeated attempts are limited (`apps/accounts/limits.py`): 10 sign-ins to one account from one address in 15 minutes, 50 to
   one account in an hour, 100 from one address in 15 minutes (the `/admin` sign-in included), 30 new accounts or password
   resets from one address in an hour, and 5 emails to one mailbox in an hour. The counters are in Redis; if it can't be

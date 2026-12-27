@@ -12,7 +12,7 @@ from django.contrib.auth.forms import (
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 
-from . import emails, otp
+from . import domains, emails, otp
 
 log = logging.getLogger(__name__)
 User = get_user_model()
@@ -89,6 +89,8 @@ class RegisterForm(StyledMixin, UserCreationForm):
     def clean_email(self):
         email = self.cleaned_data["email"].strip().lower()
         user = User.objects.filter(Q(email__iexact=email) | Q(username__iexact=email)).order_by("id").first()
+        if (user is None or otp.is_unverified(user)) and not domains.may_register(email):
+            raise forms.ValidationError(domains.NOT_ALLOWED, code="domain")
         if user and otp.is_unverified(user) and user.username == user.email == email:
             # Registered but never verified (a typo, a lost code, or someone else using this address):
             # registering again replaces it. Codes sent for the earlier password stop working.

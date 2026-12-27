@@ -2,6 +2,7 @@ import { ArrowRight, CircleAlert, ExternalLink, FileText, Sparkles } from "lucid
 
 import { km2, label, MISSING_LABELS } from "@/features/projects/data";
 import type { Evidence, Meta, Project, Run } from "@/features/projects/types";
+import type { EvidenceAction } from "@/features/projects/workspace/data";
 import { EvidenceList } from "@/features/projects/workspace/RunParts";
 
 const fmtDate = (s: string | null) => (s ? new Date(s).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : "—");
@@ -103,7 +104,7 @@ export function ResultsTab({ p, meta, onFindModule }: { p: Project; meta?: Meta;
 }
 
 export function EvidenceTab({ items, meta, canReview, onReview, onOpenRun }: {
-  items: Evidence[]; meta?: Meta; canReview: boolean; onReview: (e: Evidence, a: "accept" | "reject") => void; onOpenRun: (id: number) => void;
+  items: Evidence[]; meta?: Meta; canReview: boolean; onReview: (e: Evidence, a: EvidenceAction) => void; onOpenRun: (id: number) => void;
 }) {
   if (!items.length) {
     return <p className="muted">No evidence yet. Analysis modules linked to CRIs propose values here. Nothing is written into the Results Framework until someone accepts it.</p>;

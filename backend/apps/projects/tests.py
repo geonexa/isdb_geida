@@ -373,6 +373,14 @@ class VisibilityTests(TestCase):
                                 found = [p["code"] for p in self.client.get(f"/api/projects/{query}").json()["projects"]]
                                 self.assertEqual(found == ["AZE1"], listed, query)
 
+    def test_list_has_location_and_date(self):
+        Project.objects.update(location="Barda district")
+        self.client.force_login(self.owner)
+        item = self.client.get("/api/projects/").json()["projects"][0]
+        self.assertEqual((item["location"], item["created"]), ("Barda district", Project.objects.get().created.isoformat()))
+        detail = self.client.get("/api/projects/AZE1/").json()["project"]
+        self.assertEqual((detail["location"], detail["created"]), (item["location"], item["created"]))
+
     def test_change(self):
         Project.objects.update(status="published")
         self.assertEqual(self.post(self.other, {"visibility": "private"}).status_code, 403)

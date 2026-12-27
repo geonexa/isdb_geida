@@ -300,6 +300,32 @@ class ModuleRunTests(TestCase):
         a, b = self.start("road_network"), self.start("road_network")
         self.assertEqual(self.out(a, "by_class")["rows"], self.out(b, "by_class")["rows"])
 
+    def test_undo_evidence(self):
+        run = self.start("schools_inventory")
+        ev = Evidence.objects.filter(run=run).first() or Evidence.objects.create(
+            project=self.p, run=run, cri_code="9.3", phase="preparation", instrument="PPRR", label="x", role="verify")
+        def review(action):
+            return self.client.post(f"/api/analysis/evidence/{ev.pk}/{action}/")
+        listed = self.client.get("/api/analysis/evidence/?project=UGA1072").json()["evidence"]
+        self.assertEqual({e["analysis"] for e in listed}, {"Schools in the area"})
+        self.assertEqual(review("undo").status_code, 400)               # nothing to undo yet
+        Project.objects.filter(pk=self.p.pk).update(status="published")   # the owner still decides
+        for action in ("accept", "reject"):
+            self.assertEqual(review(action).status_code, 200)
+            self.assertEqual(review("undo").json()["evidence"]["status"], "proposed")
+            ev.refresh_from_db()
+            self.assertEqual((ev.reviewed_by, ev.reviewed_at), (None, None))
+        self.assertEqual(set(self.p.log.filter(action="evidence decision removed").values_list("detail__was", flat=True)), {"accepted", "rejected"})
+        review("accept")
+        self.client.force_login(get_user_model().objects.create_user("x3", "x3@example.org", "pw-123456!"))
+        self.assertEqual(review("undo").status_code, 403)
+        ev.refresh_from_db()
+        self.assertEqual(ev.status, "accepted")
+        self.client.force_login(self.user)
+        self.assertEqual(self.client.delete(f"/api/analysis/runs/{run.pk}/").status_code, 400)
+        review("undo")
+        self.assertEqual(self.client.delete(f"/api/analysis/runs/{run.pk}/").status_code, 200)
+
     def test_delete_runs(self):
         a = self.start("schools_inventory")
         b = self.start("schools_inventory")

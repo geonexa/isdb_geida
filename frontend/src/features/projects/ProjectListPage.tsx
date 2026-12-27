@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import type { FeatureCollection } from "geojson";
-import { FileUp, FolderKanban, Plus, Search } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronsUpDown, FileUp, FolderKanban, Plus, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
@@ -12,6 +12,29 @@ import { ProjectMap } from "@/features/projects/ProjectMap";
 import type { BBox, ProjectItem } from "@/features/projects/types";
 
 type Tab = "all" | "mine" | "review";
+type SortKey = "code" | "title" | "location" | "sector" | "stage" | "area" | "created" | "status";
+type Sort = { key: SortKey; desc: boolean };
+
+const COLUMNS: { key: SortKey; title: string }[] = [
+  { key: "code", title: "Code" }, { key: "title", title: "Title" }, { key: "location", title: "Location" },
+  { key: "sector", title: "Sector" }, { key: "stage", title: "Stage" }, { key: "area", title: "Area" },
+  { key: "created", title: "Created" }, { key: "status", title: "Status" },
+];
+const BIG_FIRST: SortKey[] = ["area", "created"];      // the first click shows the largest or newest
+const fmtDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+
+/** The projects in the chosen order; those without a value come last in both directions. */
+function sortProjects(items: ProjectItem[], sort: Sort | null, value: (p: ProjectItem, key: SortKey) => string | number | null) {
+  if (!sort) return items;
+  return [...items].sort((x, y) => {
+    const a = value(x, sort.key), b = value(y, sort.key);
+    const noA = a === null || a === "", noB = b === null || b === "";
+    if (noA || noB) return Number(noA) - Number(noB);
+    const d = typeof a === "number" && typeof b === "number" ? a - b
+      : String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: "base" });
+    return sort.desc ? -d : d;
+  });
+}
 
 export default function ProjectListPage({ tab: initialTab = "all" }: { tab?: Tab }) {
   useTitle("Projects");
@@ -26,6 +49,7 @@ export default function ProjectListPage({ tab: initialTab = "all" }: { tab?: Tab
   const [stage, setStage] = useState("");
   const [status, setStatus] = useState("");
   const [visibility, setVisibility] = useState("");
+  const [sort, setSort] = useState<Sort | null>(null);    // null: the last changed first, as the server sends them
 
   const params = new URLSearchParams();
   if (q) params.set("q", q);
@@ -43,6 +67,25 @@ export default function ProjectListPage({ tab: initialTab = "all" }: { tab?: Tab
   });
   const projects = list.data?.projects ?? [];
   const reviewer = !!user?.is_reviewer;
+
+  // Stages and statuses sort in the order a project goes through them, not by name.
+  const step = (options: { value: string }[] | undefined, v: string) => {
+    const i = options?.findIndex((o) => o.value === v) ?? -1;
+    return i < 0 ? null : i;
+  };
+  const rows = sortProjects(projects, sort, (p, key) => {
+    switch (key) {
+      case "location": return `${p.country_name} ${p.location}`.trim();      // by country, then by place
+      case "sector": return label(meta.data?.sectors, p.sector);
+      case "stage": return step(meta.data?.stages, p.stage);
+      case "status": return step(meta.data?.statuses, p.status);
+      case "area": return p.area?.area_km2 ?? null;
+      case "created": return Date.parse(p.created);
+      default: return p[key];
+    }
+  });
+  const sortBy = (key: SortKey) =>
+    setSort((s) => (s?.key === key ? { key, desc: !s.desc } : { key, desc: BIG_FIRST.includes(key) }));
 
   const points = useMemo<FeatureCollection>(() => ({
     type: "FeatureCollection",
@@ -127,18 +170,31 @@ export default function ProjectListPage({ tab: initialTab = "all" }: { tab?: Tab
           ) : (
             <table className="ptable">
               <thead>
-                <tr><th>Code</th><th>Title</th><th>Country</th><th>Sector</th><th>Stage</th><th>Area</th><th>Status</th></tr>
+                <tr>
+                  {COLUMNS.map((c) => {
+                    const on = sort?.key === c.key;
+                    const Icon = !on ? ChevronsUpDown : sort.desc ? ArrowDown : ArrowUp;
+                    return (
+                      <th key={c.key} scope="col" aria-sort={!on ? undefined : sort.desc ? "descending" : "ascending"}>
+                        <button type="button" className={`psort${on ? " is-on" : ""}`} title={`Sort by ${c.title.toLowerCase()}`} onClick={() => sortBy(c.key)}>
+                          {c.title}<Icon aria-hidden="true" />
+                        </button>
+                      </th>
+                    );
+                  })}
+                </tr>
               </thead>
               <tbody>
-                {projects.map((p) => (
+                {rows.map((p) => (
                   <tr key={p.code} onClick={() => navigate(`/projects/${p.code}`)} tabIndex={0}
                       onKeyDown={(e) => { if (e.key === "Enter") navigate(`/projects/${p.code}`); }}>
                     <td className="pcode">{p.code}</td>
-                    <td>{p.title}<span className="psub">{p.source !== "manual" ? `From ${p.source === "form" ? "submission form" : "import"} · ` : ""}{p.owner}</span><span className="psub plist-more">{[p.country_name, p.stage].filter(Boolean).join(" · ")}</span></td>
-                    <td>{p.country_name}</td>
+                    <td className="ptitle">{p.title}<span className="psub">{p.source !== "manual" ? `From ${p.source === "form" ? "submission form" : "import"} · ` : ""}{p.owner}</span><span className="psub plist-more">{[p.country_name, p.location, p.stage, fmtDate(p.created)].filter(Boolean).join(" · ")}</span></td>
+                    <td>{p.country_name}{p.location && <span className="psub ploc" title={p.location}>{p.location}</span>}</td>
                     <td>{label(meta.data?.sectors, p.sector)}</td>
                     <td>{p.stage}</td>
                     <td className="nowrap">{p.area ? `${Math.round(p.area.area_km2).toLocaleString()} km²` : <span className="muted">—</span>}</td>
+                    <td className="nowrap">{fmtDate(p.created)}</td>
                     <td><StatusChip status={p.status} /><VisibilityTag project={p} /></td>
                   </tr>
                 ))}

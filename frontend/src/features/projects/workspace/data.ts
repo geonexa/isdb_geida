@@ -48,9 +48,12 @@ export function useEvidence(code: string) {
 }
 
 /** Accept/reject evidence and refresh everything that shows it. */
+/** "undo" (Change decision) makes accepted or rejected evidence "proposed" again. */
+export type EvidenceAction = "accept" | "reject" | "undo";
+
 export function useReviewEvidence(code: string) {
   const qc = useQueryClient();
-  return async (e: Evidence, action: "accept" | "reject") => {
+  return async (e: Evidence, action: EvidenceAction) => {
     await api(`/api/analysis/evidence/${e.id}/${action}/`, { method: "POST", body: {} });
     qc.invalidateQueries({ queryKey: ["evidence", code] });
     qc.invalidateQueries({ queryKey: ["run", e.run] });

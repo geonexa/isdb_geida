@@ -66,6 +66,14 @@ concept note (PCN) to post-evaluation (PPER).</p>
 
     [:octicons-arrow-right-24: Read the updates](updates/index.md)
 
+-   :material-format-list-numbered:{ .lg .middle } **Tool demo**
+
+    ---
+
+    One example project from the first form to the report, with every field explained.
+
+    [:octicons-arrow-right-24: Follow the Moroto example](walkthrough/index.md)
+
 </div>
 
 ## At a glance

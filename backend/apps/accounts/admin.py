@@ -5,25 +5,34 @@ roles, activate, deactivate and send a password reset link.
 Only administrators (superusers) change roles or touch other staff accounts, and nobody changes their own role or
 deactivates themselves, so there is always at least one administrator left.
 """
+import logging
+import secrets
+
 from django import forms
 from django.conf import settings
 from django.contrib import admin, messages
 from django.contrib.admin.models import LogEntry
 from django.contrib.auth import get_user_model
 from django.contrib.auth.admin import GroupAdmin, UserAdmin
-from django.contrib.auth.forms import AdminUserCreationForm, UserChangeForm
+from django.contrib.auth.forms import UserChangeForm
 from django.contrib.auth.models import Group
+from django.contrib.auth.tokens import default_token_generator
 from django.contrib.contenttypes.models import ContentType
+from django.db import transaction
 from django.db.models import Q
+from django.utils.encoding import force_bytes
+from django.utils.http import urlsafe_base64_encode
 from django.utils.translation import ngettext
 
 from apps.core.admin_site import menu_name
 from apps.core.admin_ui import ReadOnlyAdmin, pill
 from apps.projects.access import REVIEWER_GROUP
 
-from . import otp
+from . import emails, otp
 from .forms import ResetRequestForm
+from .models import AllowedDomain
 
+log = logging.getLogger(__name__)
 User = get_user_model()
 ROLES = [
     ("user", "User"),
@@ -60,8 +69,14 @@ def email_taken(email, pk=None):
     return User.objects.filter(Q(email__iexact=email) | Q(username__iexact=email)).exclude(pk=pk).exists()
 
 
-class AddUserForm(AdminUserCreationForm):
-    """An account made by an administrator: signs in with its email and is active at once."""
+def reset_base(request):
+    base = settings.FRONTEND_URL or request.build_absolute_uri("/").rstrip("/")
+    return f"{base}/accounts/password-reset"
+
+
+class AddUserForm(forms.ModelForm):
+    """An account made by an administrator, with an email of any domain: active at once. The person gets a link to
+    choose their own password."""
     email = forms.EmailField()
 
     class Meta:
@@ -74,6 +89,12 @@ class AddUserForm(AdminUserCreationForm):
             raise forms.ValidationError("An account with this email already exists.")
         self.instance.username = email
         return email
+
+    def save(self, commit=True):
+        # A password nobody knows, not an "unusable" one: Django sends no reset link to accounts without a password,
+        # and the person needs one when the invitation has expired.
+        self.instance.set_password(secrets.token_urlsafe(32))
+        return super().save(commit)
 
 
 class ChangeUserForm(UserChangeForm):
@@ -156,8 +177,10 @@ class GeidaUserAdmin(UserAdmin):
     date_hierarchy = None
     readonly_fields = ("last_login", "date_joined")
     actions = ["make_user", "make_reviewer", "make_admin", "activate", "deactivate", "send_reset"]
-    add_fieldsets = ((None, {"fields": ("email", "first_name", "last_name", "usable_password", "password1", "password2"),
-                             "description": "The account is active at once. Set its role on the next page."}),)
+    add_fieldsets = ((None, {"fields": ("email", "first_name", "last_name"),
+                             "description": "You can add any email here, also of organisations that can't register themselves. "
+                                            "GEIDA emails them a link to choose their password. The account is active at "
+                                            "once; set its role on the next page."}),)
     ACCOUNT = ("Account", {"fields": ("first_name", "last_name", "email", "username", "password")})
     DATES = ("Dates", {"fields": ("last_login", "date_joined")})
     ADVANCED = ("Permissions for Staff, and other groups", {
@@ -216,6 +239,23 @@ class GeidaUserAdmin(UserAdmin):
         if obj == request.user:
             fields += ("is_active",)
         return fields
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        if not change:
+            transaction.on_commit(lambda: self._invite(request, obj))
+
+    def _invite(self, request, user):
+        context = {"user": user, "reset_base": reset_base(request), "uid": urlsafe_base64_encode(force_bytes(user.pk)),
+                   "token": default_token_generator.make_token(user)}
+        try:
+            emails.send("invitation", "Your GEIDA account", context, user.email)
+        except Exception:  # noqa: BLE001
+            log.exception("Couldn't send the invitation to user %s", user.pk)
+            self.message_user(request, "The account was created, but the invitation email could not be sent. Try the action "
+                              "“Send a password reset link” in the list of users later.", messages.WARNING)
+        else:
+            self.message_user(request, f"Invitation sent to {user.email}.", messages.SUCCESS)
 
     def save_related(self, request, form, formsets, change):
         super().save_related(request, form, formsets, change)
@@ -286,16 +326,24 @@ class GeidaUserAdmin(UserAdmin):
 
     @admin.action(description="Send a password reset link", permissions=["change"])
     def send_reset(self, request, queryset):
-        base = settings.FRONTEND_URL or request.build_absolute_uri("/").rstrip("/")
-
         def change(user):
             form = ResetRequestForm(data={"email": user.email})
             if not user.is_active or not form.is_valid() or not list(form.get_users(user.email)):
                 return False
             form.save(request=request, use_https=request.is_secure(),
-                      extra_email_context={"reset_base": f"{base}/accounts/password-reset"})
+                      extra_email_context={"reset_base": reset_base(request)})
         self._each(request, queryset, change, "password reset link requested. If an email doesn't arrive, check the mail "
                    "settings in the server log.", "Password reset link sent.")
+
+
+@admin.register(AllowedDomain)
+class AllowedDomainAdmin(admin.ModelAdmin):
+    list_display = ("domain", "organisation", "created")
+    search_fields = ("domain", "organisation")
+    fieldsets = ((None, {"fields": ("domain", "organisation"),
+                         "description": "Everyone with an email of this organisation can create a GEIDA account. To let in one "
+                                        "person only, add them under Users. Removing a domain stops new accounts; existing "
+                                        "ones keep working until you deactivate them."}),)
 
 
 class ActionFilter(admin.SimpleListFilter):

@@ -44,6 +44,7 @@ export type ProjectItem = {
   title: string;
   country_iso3: string;
   country_name: string;
+  location: string;            // as described by the project team, may be empty
   sector: string;
   sector_label: string;
   stage: string;
@@ -53,6 +54,7 @@ export type ProjectItem = {
   source: "manual" | "import" | "form";
   hub: string;
   owner: string;
+  created: string;
   updated: string;
   area: AreaBrief | null;
   indicator_count: number | null;
@@ -84,14 +86,12 @@ export type Project = ProjectItem & {
   start_date: string | null;
   end_date: string | null;
   otl: string;
-  location: string;
   themes: string[];
   components: Component[];
   source_info: Record<string, string>;
   review_comment: string;
   submitted_at: string | null;
   published_at: string | null;
-  created: string;
   area: (AreaBrief & {
     notes: string[];
     source_name: string;
@@ -215,7 +215,8 @@ export type RunOutput =
       /** [lon, lat] of every x value (a chart along a line): hovering marks the place on the map. */
       places?: LngLat[] };
 export type Evidence = {
-  id: number; run: number; cri: string; indicator: number | null; indicator_statement: string; phase: string; instrument: string;
+  /** analysis: the name of the analysis the value came from. */
+  id: number; run: number; analysis: string; cri: string; indicator: number | null; indicator_statement: string; phase: string; instrument: string;
   label: string; value: number | null; unit: string; reference_date: string; role: string; caveats: string;
   method: { module: string; version: string; params: Record<string, unknown> }; data: DatasetInfo[];
   status: "proposed" | "accepted" | "rejected"; reviewed_by: string; reviewed_at: string | null; created: string;

@@ -77,7 +77,7 @@ export default function Register() {
           <Field label="First name" autoComplete="given-name" autoFocus value={form.first_name} onChange={set("first_name")} errors={errors.first_name} />
           <Field label="Last name" autoComplete="family-name" value={form.last_name} onChange={set("last_name")} errors={errors.last_name} />
         </div>
-        <Field label="Work email" type="email" autoComplete="email" placeholder="name@isdb.org" value={form.email} onChange={set("email")} errors={errors.email} />
+        <Field label="Work email" type="email" autoComplete="email" placeholder="name@organisation.org" value={form.email} onChange={set("email")} errors={errors.email} />
         <Field label="Password" type="password" autoComplete="new-password" help="At least 8 characters. Avoid common words and numbers only."
           value={form.password1} onChange={set("password1")} errors={errors.password1} />
         <Field label="Confirm password" type="password" autoComplete="new-password" value={form.password2} onChange={set("password2")} errors={errors.password2} />

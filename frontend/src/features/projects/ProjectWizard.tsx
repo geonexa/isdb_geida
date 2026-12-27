@@ -77,9 +77,6 @@ export default function ProjectWizard() {
           })}
         </ol>
       </header>
-      {p?.review_comment && p.status === "draft" && (
-        <div className="alert alert-warn wizard-alert" role="note"><CircleAlert aria-hidden="true" /><div><strong>Returned by reviewer:</strong> {p.review_comment}</div></div>
-      )}
       {!ready ? (
         <p className="muted wizard-loading">Loading…</p>
       ) : step === 1 ? (

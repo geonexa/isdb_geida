@@ -1,12 +1,13 @@
-import { CircleAlert, CircleCheck, Clock, Download, LoaderCircle, MapPin, Pentagon, Play, Plus, Spline, Table2, X } from "lucide-react";
+import { CircleAlert, CircleCheck, CircleX, Clock, Download, LoaderCircle, MapPin, Pentagon, Play, Plus, Spline, Table2, X } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 
 import { api } from "@/shared/api/client";
+import { InfoTip } from "@/shared/components/InfoTip";
 
 import { label } from "@/features/projects/data";
 import type { CriteriaLayer, Criterion, DatasetInfo, Evidence, Meta, ModuleInfo, ModuleParam, ParamWhen, Run, RunOutput, SetDrawTask, YearOption } from "@/features/projects/types";
-import { ACTIVE, fileUrl, fmtNum } from "@/features/projects/workspace/data";
+import { ACTIVE, type EvidenceAction, fileUrl, fmtNum } from "@/features/projects/workspace/data";
 import type { ShowPlace } from "@/features/projects/workspace/mapCursor";
 import { isComplete, measure, toMultiPolygon, type DrawTool, type Shape } from "@/shared/map/draw/geometry";
 
@@ -463,7 +464,7 @@ function CriteriaEditor({ layers, value, onChange }: { layers: CriteriaLayer[]; 
 /** Run results for the side panel: metrics, summary, evidence, tables (opened in the drawer), files. */
 export function RunResult({ run, meta, canReview, onReview, onOpenTable, onPlace }: {
   run: Run; meta?: Meta; canReview: boolean;
-  onReview: (e: Evidence, a: "accept" | "reject") => void; onOpenTable: (t: TableOut) => void; onPlace?: ShowPlace;
+  onReview: (e: Evidence, a: EvidenceAction) => void; onOpenTable: (t: TableOut) => void; onPlace?: ShowPlace;
 }) {
   const [showLog, setShowLog] = useState(false);
   const [showData, setShowData] = useState(false);
@@ -530,7 +531,7 @@ export function RunResult({ run, meta, canReview, onReview, onOpenTable, onPlace
 
 /** Evidence as cards: fits the narrow side panel. */
 export function EvidenceList({ items, meta, canReview, onReview, onOpenRun }: {
-  items: Evidence[]; meta?: Meta; canReview: boolean; onReview: (e: Evidence, a: "accept" | "reject") => void; onOpenRun?: (run: number) => void;
+  items: Evidence[]; meta?: Meta; canReview: boolean; onReview: (e: Evidence, a: EvidenceAction) => void; onOpenRun?: (run: number) => void;
 }) {
   return (
     <ul className="ev-list">
@@ -539,22 +540,32 @@ export function EvidenceList({ items, meta, canReview, onReview, onOpenRun }: {
           <div className="ev-top">
             <span className="cri-tag is-match">CRI {e.cri}</span>
             <span className={`role role-${e.role}`}>{label(meta?.geo_roles, e.role)}</span>
-            <span className="ev-inst">{e.instrument}</span>
+            {onOpenRun && <span className="ev-inst">{e.analysis}</span>}
           </div>
           <p className="ev-value">{e.value != null ? e.value.toLocaleString() : "—"} <span>{e.unit}</span></p>
           <p className="ev-label">{e.label}</p>
           <p className="muted small">{e.indicator_statement ? `For: ${e.indicator_statement}` : "No matching indicator in the Results Framework"}{e.reference_date ? ` · data ${e.reference_date}` : ""}</p>
           {e.caveats && <p className="ev-caveat">{e.caveats}</p>}
+          {(e.status !== "proposed" || !canReview) && (
+            <div className={`ev-decision is-${e.status}`}>
+              {e.status === "accepted" ? <CircleCheck aria-hidden="true" /> : e.status === "rejected" ? <CircleX aria-hidden="true" /> : <Clock aria-hidden="true" />}
+              {e.status === "proposed" ? "Waiting for a reviewer" : `${e.status === "accepted" ? "Accepted" : "Rejected"}${e.reviewed_by ? ` by ${e.reviewed_by}` : ""}`}
+              {e.status === "proposed" && (
+                <InfoTip label="What happens next?">
+                  <span>This analysis result is under review. A reviewer will accept or reject it.</span>
+                  <span>If accepted, it appears next to your indicator in Results.</span>
+                </InfoTip>
+              )}
+            </div>
+          )}
           <div className="ev-actions">
-            {e.status === "proposed" && canReview ? (
+            {onOpenRun && <button type="button" className="btn btn-outline btn-sm" title={`Run #${e.run}`} onClick={() => onOpenRun(e.run)}>View result</button>}
+            {canReview && (e.status === "proposed" ? (
               <>
                 <button type="button" className="btn btn-dark btn-sm" onClick={() => onReview(e, "accept")}>Accept</button>
                 <button type="button" className="btn btn-outline btn-sm" onClick={() => onReview(e, "reject")}>Reject</button>
               </>
-            ) : (
-              <span className={`pchip pchip-${e.status === "accepted" ? "published" : e.status === "rejected" ? "error" : "review"}`}>{e.status}{e.reviewed_by ? ` · ${e.reviewed_by}` : ""}</span>
-            )}
-            {onOpenRun && <button type="button" className="link-btn small" onClick={() => onOpenRun(e.run)}>run #{e.run}</button>}
+            ) : <button type="button" className="link-btn small" title="Go back to Accept or Reject" onClick={() => onReview(e, "undo")}>Change decision</button>)}
           </div>
         </li>
       ))}

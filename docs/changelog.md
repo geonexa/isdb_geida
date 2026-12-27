@@ -11,6 +11,25 @@ How to add an entry: [Maintaining the documentation](development/documentation.m
 
 Changes merged but not yet deployed go here, then move under a dated heading at release.
 
+## 2026-12-27
+
+### Added
+- People added in `/admin` get an **invitation email** with a link to choose their own password. Administrators no longer set one
+  for them, and can add any email.
+- **Allowed email domains** in `/admin`: administrators choose which organisations can register, without a restart.
+- **Change decision** on accepted or rejected evidence: it goes back to *proposed*, and the Activity log records it.
+- Evidence cards name the analysis and have a **View result** button, in place of the project stage and the run number.
+- An **i** button beside *Under review* on a project, and beside *Waiting for a reviewer* on evidence, explains what happens next.
+- Documentation: a **Tool demo** section that follows the Moroto example from the project form to the report and explains every field.
+- **Projects list**: the location under the country, a column with the date the project was created, and every column sorts from its heading
+  (select it again to reverse the order).
+
+### Changed
+- The reviewer's comment on a returned project shows on its **Overview** only, no longer above the edit form.
+- **Registration is for IsDB and Expo City Dubai emails only** (`@isdb.org`, `@expocitydubai.ae`), until
+  administrators add others. Existing active accounts with other emails keep working; those never verified can no longer be
+  verified by email.
+
 ## 2026-12-22 (night)
 
 ### Added
